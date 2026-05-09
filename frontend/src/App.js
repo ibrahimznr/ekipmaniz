@@ -29,6 +29,9 @@ import SansTopuTahmin from '@/pages/SansTopuTahmin';
 // Metraj
 import MetrajCetveli from '@/pages/MetrajCetveli';
 
+// G-Draft
+import GDraft from '@/pages/GDraft';
+
 // Public Pages
 import PublicRaporView from '@/pages/PublicRaporView';
 
@@ -205,6 +208,15 @@ function App() {
               element={
                 <ProtectedRoute>
                   <MetrajCetveli />
+                </ProtectedRoute>
+              }
+            />
+            {/* G-Draft Route */}
+            <Route
+              path="/gdraft"
+              element={
+                <ProtectedRoute>
+                  <GDraft />
                 </ProtectedRoute>
               }
             />

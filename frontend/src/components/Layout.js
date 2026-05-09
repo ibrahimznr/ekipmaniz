@@ -19,7 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LayoutDashboard, FileText, Shield, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Dices, Dice5, Calculator } from 'lucide-react';
+import { LayoutDashboard, FileText, Shield, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Dices, Dice5, Calculator, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/utils/api';
 import LanguageSelector from '@/components/LanguageSelector';
@@ -307,6 +307,25 @@ const Layout = ({ children }) => {
             }`} />
             {sidebarOpen && (
               <span className="font-medium">Metraj Cetveli</span>
+            )}
+          </button>
+
+          {/* G-Draft - Doğalgaz Röleve */}
+          <button
+            onClick={() => navigate('/gdraft')}
+            className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition-all duration-200 ${
+              location.pathname === '/gdraft'
+                ? 'bg-gradient-to-r from-sky-600 to-blue-700 text-white shadow-md'
+                : 'text-gray-700 hover:bg-gray-100'
+            } ${!sidebarOpen ? 'justify-center' : ''}`}
+            title={!sidebarOpen ? 'G-Draft' : ''}
+            data-testid="nav-gdraft"
+          >
+            <Pencil className={`h-5 w-5 flex-shrink-0 ${
+              location.pathname === '/gdraft' ? 'text-white' : 'text-sky-500'
+            }`} />
+            {sidebarOpen && (
+              <span className="font-medium">G-Draft Röleve</span>
             )}
           </button>
 
@@ -631,6 +650,21 @@ const Layout = ({ children }) => {
               >
                 <Calculator className="h-5 w-5 mr-3" />
                 Metraj Cetveli
+              </Button>
+
+              {/* G-Draft */}
+              <Button
+                variant={location.pathname === '/gdraft' ? 'default' : 'ghost'}
+                onClick={() => {
+                  navigate('/gdraft');
+                  setMobileMenuOpen(false);
+                }}
+                className={`w-full justify-start h-12 ${location.pathname === '/gdraft'
+                  ? 'bg-gradient-to-r from-sky-600 to-blue-700 text-white'
+                  : 'text-gray-700 hover:bg-gray-100'}`}
+              >
+                <Pencil className="h-5 w-5 mr-3" />
+                G-Draft Röleve
               </Button>
 
               {/* Settings Button */}

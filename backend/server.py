@@ -46,7 +46,8 @@ from routers import (
     notifications_router,
     kombinasyonlar_router,
     arsiv_router,
-    metraj_router
+    metraj_router,
+    gdraft_router
 )
 
 ROOT_DIR = Path(__file__).parent
@@ -92,6 +93,7 @@ api_router.include_router(notifications_router)
 api_router.include_router(kombinasyonlar_router)
 api_router.include_router(arsiv_router)
 api_router.include_router(metraj_router)
+api_router.include_router(gdraft_router)
 
 # Include the main API router
 app.include_router(api_router)

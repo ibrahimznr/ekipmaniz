@@ -7,6 +7,7 @@ from .makine import Makine, MakineCreate, MakineUpdate
 from .operator import Operator, OperatorCreate, OperatorUpdate
 from .cephe_iskelesi import CepheIskelesi, CepheIskelesiCreate, CepheIskelesiUpdate
 from .notification import Notification, NotificationCreate, NotificationType, FeedbackCreate, AdminMessageCreate
+from .gdraft import GDraft, GDraftCreate, GDraftUpdate
 
 __all__ = [
     'User', 'UserCreate', 'UserLogin', 'UserResponse', 'VerifyEmail', 'Token',
@@ -17,5 +18,6 @@ __all__ = [
     'Makine', 'MakineCreate', 'MakineUpdate',
     'Operator', 'OperatorCreate', 'OperatorUpdate',
     'CepheIskelesi', 'CepheIskelesiCreate', 'CepheIskelesiUpdate',
-    'Notification', 'NotificationCreate', 'NotificationType', 'FeedbackCreate', 'AdminMessageCreate'
+    'Notification', 'NotificationCreate', 'NotificationType', 'FeedbackCreate', 'AdminMessageCreate',
+    'GDraft', 'GDraftCreate', 'GDraftUpdate'
 ]
