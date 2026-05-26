@@ -174,20 +174,39 @@ async def _generate_pdf(doc: dict) -> Path:
     pdf_id = doc["id"]
     pdf_path = UPLOAD_DIR / f"{pdf_id}.pdf"
 
-    # Try to register a Unicode-friendly font
+    # Try to register a Unicode-friendly font (Turkish characters)
     font_name = "Helvetica"
-    try:
-        # DejaVu is bundled with reportlab on most installs via /usr/share/fonts
-        for candidate in [
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-            "/usr/share/fonts/dejavu/DejaVuSans.ttf",
-        ]:
-            if os.path.exists(candidate):
-                pdfmetrics.registerFont(TTFont("DejaVu", candidate))
-                font_name = "DejaVu"
+    bold_font = "Helvetica-Bold"
+    font_candidates = [
+        ("DejaVu", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                   "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+        ("DejaVu", "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+                   "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf"),
+        ("Liberation", "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+                       "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
+        ("FreeSans", "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+                     "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"),
+    ]
+    for fam, regular_path, bold_path in font_candidates:
+        try:
+            if os.path.exists(regular_path):
+                pdfmetrics.registerFont(TTFont(fam, regular_path))
+                font_name = fam
+                if os.path.exists(bold_path):
+                    bold_name = f"{fam}-Bold"
+                    pdfmetrics.registerFont(TTFont(bold_name, bold_path))
+                    bold_font = bold_name
+                else:
+                    bold_font = fam
+                # Register bold mapping so <b> tags inside Paragraphs work
+                try:
+                    from reportlab.pdfbase.pdfmetrics import registerFontFamily
+                    registerFontFamily(fam, normal=fam, bold=bold_font, italic=fam, boldItalic=bold_font)
+                except Exception:
+                    pass
                 break
-    except Exception:
-        pass
+        except Exception:
+            continue
 
     styles = getSampleStyleSheet()
     title_style = ParagraphStyle(
