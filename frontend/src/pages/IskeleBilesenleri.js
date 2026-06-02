@@ -44,7 +44,8 @@ import {
   Hash,
   Calendar,
   CheckCircle,
-  XCircle
+  XCircle,
+  FileArchive
 } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -157,6 +158,44 @@ const IskeleBilesenleri = () => {
       }
     } catch (error) {
       toast.error('Excel dışa aktarma başarısız');
+    }
+  };
+
+  const handleExportZip = async () => {
+    const toastId = toast.loading('ZIP arşivi hazırlanıyor... (görseller dahil)');
+    try {
+      const token = localStorage.getItem('token');
+      const params = new URLSearchParams();
+      if (filters.proje_id && filters.proje_id !== 'all') params.append('proje_id', filters.proje_id);
+      if (filters.firma_adi && filters.firma_adi !== 'all') params.append('firma_adi', filters.firma_adi);
+      if (filters.uygunluk && filters.uygunluk !== 'all') params.append('uygunluk', filters.uygunluk);
+      if (searchTerm) params.append('search', searchTerm);
+
+      const response = await axios.get(
+        `${API}/iskele-bilesenleri/export/zip?${params.toString()}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          responseType: 'blob',
+        }
+      );
+
+      const blob = new Blob([response.data], { type: 'application/zip' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      link.download = `iskele_bilesenleri_${ts}.zip`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+
+      toast.success('ZIP arşivi indirildi (medya dahil)', { id: toastId });
+    } catch (error) {
+      const msg = error.response?.status === 404
+        ? 'Filtreye uygun bileşen bulunamadı'
+        : (error.response?.data?.detail || 'ZIP dışa aktarma başarısız');
+      toast.error(msg, { id: toastId });
     }
   };
 
@@ -335,6 +374,15 @@ const IskeleBilesenleri = () => {
             >
               <Download className="h-4 w-4 mr-2" />
               Excel Dışa Aktar
+            </Button>
+            <Button
+              onClick={handleExportZip}
+              variant="outline"
+              className="border-amber-600 text-amber-700 hover:bg-amber-50"
+              title="Filtrelenen tüm bileşenleri görselleriyle birlikte ZIP olarak indir"
+            >
+              <FileArchive className="h-4 w-4 mr-2" />
+              Tümünü Dışa Aktar (ZIP)
             </Button>
           </div>
         </div>

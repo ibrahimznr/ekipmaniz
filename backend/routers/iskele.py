@@ -1,10 +1,14 @@
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form, Query
 from fastapi.responses import StreamingResponse
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 from datetime import datetime, timezone
 from pydantic import BaseModel
 import io
 import uuid
+import zipfile
+import json
+import csv
+import base64
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -466,6 +470,160 @@ async def export_iskele_excel(current_user: dict = Depends(get_current_user)):
         excel_file,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f"attachment; filename=iskele_bilesenleri_{datetime.now().strftime('%Y%m%d')}.xlsx"}
+    )
+
+
+@router.get("/iskele-bilesenleri/export/zip")
+async def export_iskele_zip(
+    proje_id: Optional[str] = None,
+    firma_adi: Optional[str] = None,
+    uygunluk: Optional[str] = None,
+    search: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    Tümünü Dışa Aktar (ZIP):
+    - Filtreli iskele bileşenlerini ve onlara bağlı medya dosyalarını tek bir ZIP içinde streamler.
+    - data/components.json -> tüm detay veriler
+    - data/components.csv -> CSV özet
+    - medya/<malzeme_kodu>__<id8>/img_<n>.<ext> -> her bileşenin görselleri
+    - README.txt -> arşivin açıklaması
+    """
+    # Build query with filters
+    query: Dict[str, Any] = {}
+    if current_user.get("role") == "viewer" and current_user.get("firma_adi"):
+        query["firma_adi"] = current_user.get("firma_adi")
+    if proje_id and proje_id != "all":
+        query["proje_id"] = proje_id
+    if firma_adi and firma_adi != "all":
+        query["firma_adi"] = firma_adi
+    if uygunluk and uygunluk != "all":
+        query["uygunluk"] = uygunluk
+
+    bilesenleri = await db.iskele_bilesenleri.find(query, {"_id": 0}).to_list(5000)
+
+    # Apply free-text search on common fields
+    if search:
+        s = search.lower()
+        bilesenleri = [
+            b for b in bilesenleri
+            if s in (b.get("bileşen_adi", "") or "").lower()
+            or s in (b.get("malzeme_kodu", "") or "").lower()
+            or s in (b.get("firma_adi", "") or "").lower()
+            or s in (b.get("proje_adi", "") or "").lower()
+        ]
+
+    if not bilesenleri:
+        raise HTTPException(status_code=404, detail="Filtreye uygun bileşen bulunamadı")
+
+    def _safe_segment(text: str, fallback: str = "bilesen") -> str:
+        if not text:
+            return fallback
+        cleaned = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in str(text)).strip("_")
+        return (cleaned or fallback)[:60]
+
+    def _ext_from_mime(mime: str) -> str:
+        mapping = {
+            "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg",
+            "image/gif": "gif", "image/webp": "webp", "application/pdf": "pdf",
+        }
+        return mapping.get(mime, "bin")
+
+    def _stream_zip():
+        """Generator yielding ZIP chunks (memory-efficient streaming)."""
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, mode="w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
+            # README
+            readme = (
+                "Ekipmanİz - İskele Bileşenleri Toplu Dışa Aktarım\n"
+                f"Oluşturulma: {datetime.now(timezone.utc).isoformat()}\n"
+                f"Kayıt Sayısı: {len(bilesenleri)}\n\n"
+                "Yapı:\n"
+                " - data/components.json : Tüm detay veriler (gorseller hariç).\n"
+                " - data/components.csv  : Tablolaştırılmış özet.\n"
+                " - medya/<malzeme_kodu>__<id>/ : Her bileşenin görselleri.\n"
+            )
+            zf.writestr("README.txt", readme.encode("utf-8"))
+
+            # Strip base64 from JSON to keep it small, but keep file references
+            slim_components = []
+            csv_rows = [["bilesen_adi", "malzeme_kodu", "bilesen_adedi", "firma_adi",
+                         "proje_adi", "gecerlilik_tarihi", "uygunluk", "aciklama",
+                         "olusturma_tarihi", "medya_dosya_sayisi", "medya_klasoru"]]
+
+            for b in bilesenleri:
+                bid = b.get("id", "unknown")
+                kod = _safe_segment(b.get("malzeme_kodu") or b.get("bileşen_adi"), "bilesen")
+                folder = f"medya/{kod}__{bid[:8]}"
+
+                gorseller = b.get("gorseller", []) or []
+                medya_refs = []
+                for idx, img in enumerate(gorseller, start=1):
+                    try:
+                        if isinstance(img, str) and img.startswith("data:"):
+                            # Parse data URL: data:<mime>;base64,<data>
+                            header, b64data = img.split(",", 1)
+                            mime = header.split(";")[0].replace("data:", "") or "application/octet-stream"
+                            ext = _ext_from_mime(mime)
+                            file_bytes = base64.b64decode(b64data)
+                            file_name = f"{folder}/img_{idx:02d}.{ext}"
+                            zf.writestr(file_name, file_bytes)
+                            medya_refs.append({"file": file_name, "mime": mime, "size": len(file_bytes)})
+                        elif isinstance(img, str) and (img.startswith("http") or img.startswith("/")):
+                            # External or local URL — keep reference (do not download)
+                            medya_refs.append({"file": img, "mime": None, "size": None, "external": True})
+                    except Exception as e:
+                        medya_refs.append({"file": None, "error": str(e)})
+
+                slim = {k: v for k, v in b.items() if k != "gorseller"}
+                slim["medya_klasoru"] = folder if medya_refs else None
+                slim["medya"] = medya_refs
+                slim_components.append(slim)
+
+                csv_rows.append([
+                    b.get("bileşen_adi", ""), b.get("malzeme_kodu", ""),
+                    b.get("bileşen_adedi", ""), b.get("firma_adi", ""),
+                    b.get("proje_adi", ""), b.get("gecerlilik_tarihi", ""),
+                    b.get("uygunluk", ""), (b.get("aciklama", "") or "").replace("\n", " "),
+                    b.get("created_at", ""), len(medya_refs),
+                    folder if medya_refs else "",
+                ])
+
+            # JSON
+            zf.writestr("data/components.json",
+                        json.dumps({
+                            "exported_at": datetime.now(timezone.utc).isoformat(),
+                            "filter": {
+                                "proje_id": proje_id, "firma_adi": firma_adi,
+                                "uygunluk": uygunluk, "search": search,
+                            },
+                            "total": len(slim_components),
+                            "items": slim_components,
+                        }, ensure_ascii=False, indent=2).encode("utf-8"))
+
+            # CSV
+            csv_buf = io.StringIO()
+            writer = csv.writer(csv_buf, quoting=csv.QUOTE_MINIMAL)
+            writer.writerows(csv_rows)
+            zf.writestr("data/components.csv", csv_buf.getvalue().encode("utf-8-sig"))
+
+        buffer.seek(0)
+        # Yield in chunks to avoid memory pressure on huge archives
+        chunk_size = 1024 * 64
+        while True:
+            chunk = buffer.read(chunk_size)
+            if not chunk:
+                break
+            yield chunk
+
+    filename = f"iskele_bilesenleri_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
+    return StreamingResponse(
+        _stream_zip(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
     )
 
 @router.get("/iskele-bilesenleri/excel/template")
