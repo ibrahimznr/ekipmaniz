@@ -1,14 +1,19 @@
-from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form, Query
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form, Query, BackgroundTasks
+from fastapi.responses import StreamingResponse, JSONResponse, FileResponse
 from typing import List, Optional, Dict, Any
 from datetime import datetime, timezone
 from pydantic import BaseModel
+from pathlib import Path
 import io
+import os
 import uuid
 import zipfile
 import json
 import csv
 import base64
+import logging
+
+logger = logging.getLogger(__name__)
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -473,23 +478,40 @@ async def export_iskele_excel(current_user: dict = Depends(get_current_user)):
     )
 
 
-@router.get("/iskele-bilesenleri/export/zip")
-async def export_iskele_zip(
-    proje_id: Optional[str] = None,
-    firma_adi: Optional[str] = None,
-    uygunluk: Optional[str] = None,
-    search: Optional[str] = None,
-    current_user: dict = Depends(get_current_user),
-):
-    """
-    Tümünü Dışa Aktar (ZIP):
-    - Filtreli iskele bileşenlerini ve onlara bağlı medya dosyalarını tek bir ZIP içinde streamler.
-    - data/components.json -> tüm detay veriler
-    - data/components.csv -> CSV özet
-    - medya/<malzeme_kodu>__<id8>/img_<n>.<ext> -> her bileşenin görselleri
-    - README.txt -> arşivin açıklaması
-    """
-    # Build query with filters
+EXPORT_THRESHOLD_ITEMS = 200           # Bu eşiğin üzerinde arka plan jobu tetiklenir
+EXPORT_THRESHOLD_BYTES = 250 * 1024 * 1024  # 250 MB (tahmini)
+EXPORT_DIR = ROOT_PATH = None  # Tanım aşağıda
+
+
+def _get_export_dir() -> Path:
+    """Lazy import to avoid module-level path issues."""
+    from pathlib import Path as _Path
+    d = _Path(__file__).parent.parent.parent / "uploads" / "exports"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _safe_segment(text: str, fallback: str = "bilesen") -> str:
+    if not text:
+        return fallback
+    cleaned = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in str(text)).strip("_")
+    return (cleaned or fallback)[:60]
+
+
+def _ext_from_mime(mime: str) -> str:
+    return {
+        "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg",
+        "image/gif": "gif", "image/webp": "webp", "application/pdf": "pdf",
+    }.get(mime, "bin")
+
+
+def _build_iskele_query(
+    current_user: dict,
+    proje_id: Optional[str],
+    firma_adi: Optional[str],
+    uygunluk: Optional[str],
+    search: Optional[str],
+) -> Dict[str, Any]:
     query: Dict[str, Any] = {}
     if current_user.get("role") == "viewer" and current_user.get("firma_adi"):
         query["firma_adi"] = current_user.get("firma_adi")
@@ -499,132 +521,371 @@ async def export_iskele_zip(
         query["firma_adi"] = firma_adi
     if uygunluk and uygunluk != "all":
         query["uygunluk"] = uygunluk
-
-    bilesenleri = await db.iskele_bilesenleri.find(query, {"_id": 0}).to_list(5000)
-
-    # Apply free-text search on common fields
     if search:
-        s = search.lower()
-        bilesenleri = [
-            b for b in bilesenleri
-            if s in (b.get("bileşen_adi", "") or "").lower()
-            or s in (b.get("malzeme_kodu", "") or "").lower()
-            or s in (b.get("firma_adi", "") or "").lower()
-            or s in (b.get("proje_adi", "") or "").lower()
+        # MongoDB regex search (case-insensitive) — daha verimli, in-memory filter'a göre
+        regex = {"$regex": search, "$options": "i"}
+        query["$or"] = [
+            {"bileşen_adi": regex}, {"malzeme_kodu": regex},
+            {"firma_adi": regex}, {"proje_adi": regex},
         ]
+    return query
 
-    if not bilesenleri:
+
+async def _iter_bilesenler_batched(query: Dict[str, Any], batch_size: int = 100):
+    """
+    Motor async cursor — RAM'i koruyarak `batch_size` paketler halinde yield eder.
+    Tüm koleksiyonu .to_list() ile çekmek yerine asenkron sayfalandırma.
+    """
+    cursor = db.iskele_bilesenleri.find(query, {"_id": 0}).batch_size(batch_size)
+    async for doc in cursor:
+        yield doc
+
+
+def _component_to_zip_entries(b: dict):
+    """
+    Tek bir bileşen için ZIP'e yazılacak medya entry'lerini ve özet bilgileri üretir.
+    Generator: (path, bytes_iterator) tuple'ları yield eder + en sonda summary dict.
+    """
+    bid = b.get("id", "unknown")
+    kod = _safe_segment(b.get("malzeme_kodu") or b.get("bileşen_adi"), "bilesen")
+    folder = f"medya/{kod}__{bid[:8]}"
+
+    gorseller = b.get("gorseller", []) or []
+    medya_refs = []
+    media_entries = []
+
+    for idx, img in enumerate(gorseller, start=1):
+        try:
+            if isinstance(img, str) and img.startswith("data:"):
+                header, b64data = img.split(",", 1)
+                mime = header.split(";")[0].replace("data:", "") or "application/octet-stream"
+                ext = _ext_from_mime(mime)
+                file_bytes = base64.b64decode(b64data)
+                file_name = f"{folder}/img_{idx:02d}.{ext}"
+                media_entries.append((file_name, file_bytes))
+                medya_refs.append({"file": file_name, "mime": mime, "size": len(file_bytes)})
+            elif isinstance(img, str) and (img.startswith("http") or img.startswith("/")):
+                medya_refs.append({"file": img, "mime": None, "size": None, "external": True})
+        except Exception as e:
+            medya_refs.append({"file": None, "error": str(e)})
+
+    slim = {k: v for k, v in b.items() if k != "gorseller"}
+    slim["medya_klasoru"] = folder if medya_refs else None
+    slim["medya"] = medya_refs
+
+    csv_row = [
+        b.get("bileşen_adi", ""), b.get("malzeme_kodu", ""),
+        b.get("bileşen_adedi", ""), b.get("firma_adi", ""),
+        b.get("proje_adi", ""), b.get("gecerlilik_tarihi", ""),
+        b.get("uygunluk", ""), (b.get("aciklama", "") or "").replace("\n", " "),
+        b.get("created_at", ""), len(medya_refs),
+        folder if medya_refs else "",
+    ]
+    return media_entries, slim, csv_row
+
+
+async def _estimate_export_size(query: Dict[str, Any]) -> tuple:
+    """
+    Sayım + tahmini bayt boyutu. Her bileşenin görsellerinin yaklaşık base64 uzunluğunu
+    okuyarak büyüklük tahmini yapar (gorseller alanını fetch etmeden $size + agg ile).
+    """
+    total_count = await db.iskele_bilesenleri.count_documents(query)
+    # Tahmini medya boyutu — aggregation ile gorseller dizi uzunluğunu topla
+    pipeline = [
+        {"$match": query},
+        {"$project": {"media_count": {"$size": {"$ifNull": ["$gorseller", []]}}}},
+        {"$group": {"_id": None, "total_media": {"$sum": "$media_count"}}},
+    ]
+    cursor = db.iskele_bilesenleri.aggregate(pipeline)
+    media_total = 0
+    async for row in cursor:
+        media_total = row.get("total_media", 0)
+    # Kaba tahmin: ortalama 200 KB / görsel (base64 decode sonrası)
+    estimated_bytes = media_total * 200 * 1024
+    return total_count, media_total, estimated_bytes
+
+
+def _make_readme(total_items: int, filter_info: dict) -> bytes:
+    return (
+        f"Ekipmanİz - İskele Bileşenleri Toplu Dışa Aktarım\n"
+        f"Oluşturulma: {datetime.now(timezone.utc).isoformat()}\n"
+        f"Kayıt Sayısı: {total_items}\n"
+        f"Filtre: {json.dumps(filter_info, ensure_ascii=False)}\n\n"
+        f"Yapı:\n"
+        f" - data/components.json : Tüm detay veriler.\n"
+        f" - data/components.csv  : Tablolaştırılmış özet (UTF-8 BOM).\n"
+        f" - medya/<malzeme_kodu>__<id>/ : Her bileşenin görselleri.\n"
+        f" - errors.log : (varsa) işlem sırasında oluşan hata kayıtları.\n"
+    ).encode("utf-8")
+
+
+async def _stream_zip_generator(
+    query: Dict[str, Any], filter_info: dict, batch_size: int = 100
+):
+    """
+    zipstream-ng ile streaming ZIP üretici.
+    DB'den batch_size paketler halinde okur, ZipStream'e ekler.
+    Tek iterasyon ile ZIP chunk'larını response'a yield eder.
+    """
+    from zipstream import ZipStream, ZIP_DEFLATED
+
+    zs = ZipStream(compress_type=ZIP_DEFLATED)
+
+    slim_components: List[dict] = []
+    csv_rows: List[list] = [[
+        "bilesen_adi", "malzeme_kodu", "bilesen_adedi", "firma_adi",
+        "proje_adi", "gecerlilik_tarihi", "uygunluk", "aciklama",
+        "olusturma_tarihi", "medya_dosya_sayisi", "medya_klasoru",
+    ]]
+    errors: List[str] = []
+
+    # Motor batch cursor — RAM'i koruyarak okur
+    processed = 0
+    async for b in _iter_bilesenler_batched(query, batch_size=batch_size):
+        try:
+            media_entries, slim, csv_row = _component_to_zip_entries(b)
+            for fname, fbytes in media_entries:
+                zs.add(fbytes, fname)
+            slim_components.append(slim)
+            csv_rows.append(csv_row)
+            processed += 1
+        except Exception as e:
+            errors.append(f"[{b.get('id', '?')}] {e}")
+            logger.exception("Bileşen işlenirken hata: %s", e)
+
+    # README + JSON + CSV
+    zs.add(_make_readme(processed, filter_info), "README.txt")
+
+    zs.add(json.dumps({
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "filter": filter_info,
+        "total": processed,
+        "items": slim_components,
+    }, ensure_ascii=False, indent=2).encode("utf-8"), "data/components.json")
+
+    csv_buf = io.StringIO()
+    csv.writer(csv_buf, quoting=csv.QUOTE_MINIMAL).writerows(csv_rows)
+    zs.add(csv_buf.getvalue().encode("utf-8-sig"), "data/components.csv")
+
+    if errors:
+        zs.add(("\n".join(errors)).encode("utf-8"), "errors.log")
+
+    # ZipStream iterable — chunk'lar üretildikçe yield et
+    for chunk in zs:
+        yield chunk
+
+
+async def _build_zip_to_disk(task_id: str, query: Dict[str, Any], filter_info: dict):
+    """
+    Arka plan jobu: zipstream-ng ile ZIP'i diske yazar.
+    İlerleme her N bileşende bir MongoDB'deki export_tasks belgesine güncellenir.
+    """
+    from zipstream import ZipStream, ZIP_DEFLATED
+    export_dir = _get_export_dir()
+    output_path = export_dir / f"{task_id}.zip"
+
+    total_items = await db.iskele_bilesenleri.count_documents(query)
+    await db.export_tasks.update_one(
+        {"id": task_id},
+        {"$set": {"status": "processing", "total_items": total_items, "progress": 0}},
+    )
+
+    zs = ZipStream(compress_type=ZIP_DEFLATED)
+
+    slim_components: List[dict] = []
+    csv_rows: List[list] = [[
+        "bilesen_adi", "malzeme_kodu", "bilesen_adedi", "firma_adi",
+        "proje_adi", "gecerlilik_tarihi", "uygunluk", "aciklama",
+        "olusturma_tarihi", "medya_dosya_sayisi", "medya_klasoru",
+    ]]
+    errors: List[Dict[str, Any]] = []
+    media_count = 0
+
+    try:
+        # Önce tüm verileri ZipStream'e ekle (batch okuma)
+        processed = 0
+        async for b in _iter_bilesenler_batched(query, batch_size=100):
+            try:
+                media_entries, slim, csv_row = _component_to_zip_entries(b)
+                for fname, fbytes in media_entries:
+                    zs.add(fbytes, fname)
+                    media_count += 1
+                slim_components.append(slim)
+                csv_rows.append(csv_row)
+                processed += 1
+            except Exception as e:
+                errors.append({"id": b.get("id", "?"), "error": str(e)})
+                logger.exception("Bileşen işlenirken hata")
+
+            # İlerleme güncellemesi (her 10 bileşende)
+            if processed % 10 == 0 or processed == total_items:
+                progress = int((processed / total_items) * 100) if total_items else 100
+                await db.export_tasks.update_one(
+                    {"id": task_id},
+                    {"$set": {
+                        "processed_items": processed,
+                        "progress": min(progress, 95),  # son %5 finalize için
+                        "media_count": media_count,
+                    }},
+                )
+
+        # README + JSON + CSV
+        zs.add(_make_readme(processed, filter_info), "README.txt")
+        zs.add(json.dumps({
+            "exported_at": datetime.now(timezone.utc).isoformat(),
+            "filter": filter_info,
+            "total": processed,
+            "items": slim_components,
+        }, ensure_ascii=False, indent=2).encode("utf-8"), "data/components.json")
+
+        csv_buf = io.StringIO()
+        csv.writer(csv_buf, quoting=csv.QUOTE_MINIMAL).writerows(csv_rows)
+        zs.add(csv_buf.getvalue().encode("utf-8-sig"), "data/components.csv")
+
+        if errors:
+            zs.add(json.dumps(errors, ensure_ascii=False, indent=2).encode("utf-8"), "errors.json")
+
+        # Diske yaz - ZipStream'i iterate ederek chunk chunk
+        with open(output_path, "wb") as out_fh:
+            for chunk in zs:
+                out_fh.write(chunk)
+
+        file_size = output_path.stat().st_size
+        await db.export_tasks.update_one(
+            {"id": task_id},
+            {"$set": {
+                "status": "completed",
+                "progress": 100,
+                "processed_items": processed,
+                "media_count": media_count,
+                "file_path": str(output_path),
+                "file_size_bytes": file_size,
+                "errors": errors,
+                "completed_at": datetime.now(timezone.utc).isoformat(),
+            }},
+        )
+        logger.info(f"Export task {task_id} tamamlandı: {processed} bileşen, {media_count} medya, {file_size/(1024*1024):.1f} MB")
+    except Exception as e:
+        logger.exception("Export task failed: %s", task_id)
+        await db.export_tasks.update_one(
+            {"id": task_id},
+            {"$set": {
+                "status": "failed",
+                "error": str(e),
+                "completed_at": datetime.now(timezone.utc).isoformat(),
+            }},
+        )
+        try:
+            if output_path.exists():
+                output_path.unlink()
+        except Exception:
+            pass
+
+
+@router.get("/iskele-bilesenleri/export/zip")
+async def export_iskele_zip(
+    background_tasks: BackgroundTasks,
+    proje_id: Optional[str] = None,
+    firma_adi: Optional[str] = None,
+    uygunluk: Optional[str] = None,
+    search: Optional[str] = None,
+    force_background: bool = False,
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    Optimize Edilmiş Toplu Dışa Aktarım:
+    - Eşik (200 bileşen / 250 MB) altında: zipstream-ng + Motor batch cursor ile DOĞRUDAN STREAM
+    - Eşik üstünde: BackgroundTasks ile arka plan jobu başlatır, 202 ile task_id döner
+    """
+    query = _build_iskele_query(current_user, proje_id, firma_adi, uygunluk, search)
+
+    total_count, media_total, estimated_bytes = await _estimate_export_size(query)
+
+    if total_count == 0:
         raise HTTPException(status_code=404, detail="Filtreye uygun bileşen bulunamadı")
 
-    def _safe_segment(text: str, fallback: str = "bilesen") -> str:
-        if not text:
-            return fallback
-        cleaned = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in str(text)).strip("_")
-        return (cleaned or fallback)[:60]
+    should_background = (
+        force_background
+        or total_count >= EXPORT_THRESHOLD_ITEMS
+        or estimated_bytes >= EXPORT_THRESHOLD_BYTES
+    )
 
-    def _ext_from_mime(mime: str) -> str:
-        mapping = {
-            "image/png": "png", "image/jpeg": "jpg", "image/jpg": "jpg",
-            "image/gif": "gif", "image/webp": "webp", "application/pdf": "pdf",
-        }
-        return mapping.get(mime, "bin")
+    filter_info = {
+        "proje_id": proje_id, "firma_adi": firma_adi,
+        "uygunluk": uygunluk, "search": search,
+    }
 
-    def _stream_zip():
-        """Generator yielding ZIP chunks (memory-efficient streaming)."""
-        buffer = io.BytesIO()
-        with zipfile.ZipFile(buffer, mode="w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
-            # README
-            readme = (
-                "Ekipmanİz - İskele Bileşenleri Toplu Dışa Aktarım\n"
-                f"Oluşturulma: {datetime.now(timezone.utc).isoformat()}\n"
-                f"Kayıt Sayısı: {len(bilesenleri)}\n\n"
-                "Yapı:\n"
-                " - data/components.json : Tüm detay veriler (gorseller hariç).\n"
-                " - data/components.csv  : Tablolaştırılmış özet.\n"
-                " - medya/<malzeme_kodu>__<id>/ : Her bileşenin görselleri.\n"
-            )
-            zf.writestr("README.txt", readme.encode("utf-8"))
+    # === BÜYÜK EXPORT: arka plan jobu ===
+    if should_background:
+        from models.export_task import ExportTask
+        task = ExportTask(
+            total_items=total_count,
+            media_count=media_total,
+            filter=filter_info,
+            created_by=current_user.get("id"),
+        )
+        doc = task.model_dump()
+        doc["created_at"] = doc["created_at"].isoformat()
+        await db.export_tasks.insert_one(doc)
 
-            # Strip base64 from JSON to keep it small, but keep file references
-            slim_components = []
-            csv_rows = [["bilesen_adi", "malzeme_kodu", "bilesen_adedi", "firma_adi",
-                         "proje_adi", "gecerlilik_tarihi", "uygunluk", "aciklama",
-                         "olusturma_tarihi", "medya_dosya_sayisi", "medya_klasoru"]]
+        background_tasks.add_task(_build_zip_to_disk, task.id, query, filter_info)
 
-            for b in bilesenleri:
-                bid = b.get("id", "unknown")
-                kod = _safe_segment(b.get("malzeme_kodu") or b.get("bileşen_adi"), "bilesen")
-                folder = f"medya/{kod}__{bid[:8]}"
+        return JSONResponse(
+            status_code=202,
+            content={
+                "task_id": task.id,
+                "status": "pending",
+                "total_items": total_count,
+                "estimated_size_mb": round(estimated_bytes / (1024 * 1024), 1),
+                "message": "Dosyanız arka planda hazırlanıyor. İlerleme için status endpoint'ini kullanın.",
+                "status_url": f"/api/iskele-bilesenleri/export/status/{task.id}",
+                "download_url": f"/api/iskele-bilesenleri/export/download/{task.id}",
+            },
+        )
 
-                gorseller = b.get("gorseller", []) or []
-                medya_refs = []
-                for idx, img in enumerate(gorseller, start=1):
-                    try:
-                        if isinstance(img, str) and img.startswith("data:"):
-                            # Parse data URL: data:<mime>;base64,<data>
-                            header, b64data = img.split(",", 1)
-                            mime = header.split(";")[0].replace("data:", "") or "application/octet-stream"
-                            ext = _ext_from_mime(mime)
-                            file_bytes = base64.b64decode(b64data)
-                            file_name = f"{folder}/img_{idx:02d}.{ext}"
-                            zf.writestr(file_name, file_bytes)
-                            medya_refs.append({"file": file_name, "mime": mime, "size": len(file_bytes)})
-                        elif isinstance(img, str) and (img.startswith("http") or img.startswith("/")):
-                            # External or local URL — keep reference (do not download)
-                            medya_refs.append({"file": img, "mime": None, "size": None, "external": True})
-                    except Exception as e:
-                        medya_refs.append({"file": None, "error": str(e)})
-
-                slim = {k: v for k, v in b.items() if k != "gorseller"}
-                slim["medya_klasoru"] = folder if medya_refs else None
-                slim["medya"] = medya_refs
-                slim_components.append(slim)
-
-                csv_rows.append([
-                    b.get("bileşen_adi", ""), b.get("malzeme_kodu", ""),
-                    b.get("bileşen_adedi", ""), b.get("firma_adi", ""),
-                    b.get("proje_adi", ""), b.get("gecerlilik_tarihi", ""),
-                    b.get("uygunluk", ""), (b.get("aciklama", "") or "").replace("\n", " "),
-                    b.get("created_at", ""), len(medya_refs),
-                    folder if medya_refs else "",
-                ])
-
-            # JSON
-            zf.writestr("data/components.json",
-                        json.dumps({
-                            "exported_at": datetime.now(timezone.utc).isoformat(),
-                            "filter": {
-                                "proje_id": proje_id, "firma_adi": firma_adi,
-                                "uygunluk": uygunluk, "search": search,
-                            },
-                            "total": len(slim_components),
-                            "items": slim_components,
-                        }, ensure_ascii=False, indent=2).encode("utf-8"))
-
-            # CSV
-            csv_buf = io.StringIO()
-            writer = csv.writer(csv_buf, quoting=csv.QUOTE_MINIMAL)
-            writer.writerows(csv_rows)
-            zf.writestr("data/components.csv", csv_buf.getvalue().encode("utf-8-sig"))
-
-        buffer.seek(0)
-        # Yield in chunks to avoid memory pressure on huge archives
-        chunk_size = 1024 * 64
-        while True:
-            chunk = buffer.read(chunk_size)
-            if not chunk:
-                break
-            yield chunk
-
+    # === KÜÇÜK EXPORT: doğrudan stream ===
     filename = f"iskele_bilesenleri_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
     return StreamingResponse(
-        _stream_zip(),
+        _stream_zip_generator(query, filter_info, batch_size=100),
         media_type="application/zip",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
             "Cache-Control": "no-store",
+            "X-Total-Items": str(total_count),
+            "X-Media-Count": str(media_total),
         },
     )
+
+
+@router.get("/iskele-bilesenleri/export/status/{task_id}")
+async def get_export_task_status(task_id: str, current_user: dict = Depends(get_current_user)):
+    """Arka plan export jobunun durumunu sorgular."""
+    task = await db.export_tasks.find_one({"id": task_id}, {"_id": 0})
+    if not task:
+        raise HTTPException(status_code=404, detail="Export görevi bulunamadı")
+    # Yetki: yalnızca jobu oluşturan kullanıcı veya admin
+    if current_user.get("role") != "admin" and task.get("created_by") != current_user.get("id"):
+        raise HTTPException(status_code=403, detail="Bu göreve erişim yetkiniz yok")
+    return task
+
+
+@router.get("/iskele-bilesenleri/export/download/{task_id}")
+async def download_export_task(task_id: str, current_user: dict = Depends(get_current_user)):
+    """Tamamlanmış arka plan exportunun ZIP dosyasını indirir."""
+    task = await db.export_tasks.find_one({"id": task_id}, {"_id": 0})
+    if not task:
+        raise HTTPException(status_code=404, detail="Export görevi bulunamadı")
+    if current_user.get("role") != "admin" and task.get("created_by") != current_user.get("id"):
+        raise HTTPException(status_code=403, detail="Bu göreve erişim yetkiniz yok")
+    if task.get("status") != "completed":
+        raise HTTPException(status_code=409, detail=f"Görev henüz tamamlanmadı (durum: {task.get('status')})")
+
+    file_path = task.get("file_path")
+    if not file_path or not os.path.exists(file_path):
+        raise HTTPException(status_code=410, detail="Export dosyası bulunamadı veya silindi")
+
+    filename = f"iskele_bilesenleri_{task_id[:8]}.zip"
+    return FileResponse(file_path, media_type="application/zip", filename=filename)
 
 @router.get("/iskele-bilesenleri/excel/template")
 async def download_iskele_template():

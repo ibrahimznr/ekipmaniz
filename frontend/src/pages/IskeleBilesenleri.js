@@ -27,6 +27,7 @@ import Layout from '@/components/Layout';
 import IskeleBileseniModal from '@/components/IskeleBileseniModal';
 import IskeleBileseniOnizlemeModal from '@/components/IskeleBileseniOnizlemeModal';
 import IskeleBileseniExcelImportModal from '@/components/IskeleBileseniExcelImportModal';
+import ExportProgressDialog from '@/components/ExportProgressDialog';
 import { toast } from 'sonner';
 import { downloadExcel } from '@/utils/fileDownload';
 import { 
@@ -65,6 +66,9 @@ const IskeleBilesenleri = () => {
   const [deleteDialog, setDeleteDialog] = useState({ open: false, bilesen: null });
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkDeleteDialog, setBulkDeleteDialog] = useState(false);
+  const [bgDialogOpen, setBgDialogOpen] = useState(false);
+  const [bgTaskId, setBgTaskId] = useState(null);
+  const [bgTaskInfo, setBgTaskInfo] = useState(null);
   
   // Filters
   const [filters, setFilters] = useState({
@@ -162,7 +166,7 @@ const IskeleBilesenleri = () => {
   };
 
   const handleExportZip = async () => {
-    const toastId = toast.loading('ZIP arşivi hazırlanıyor... (görseller dahil)');
+    const toastId = toast.loading('ZIP arşivi hazırlanıyor...');
     try {
       const token = localStorage.getItem('token');
       const params = new URLSearchParams();
@@ -171,14 +175,34 @@ const IskeleBilesenleri = () => {
       if (filters.uygunluk && filters.uygunluk !== 'all') params.append('uygunluk', filters.uygunluk);
       if (searchTerm) params.append('search', searchTerm);
 
+      // Önce hafif bir HEAD/probe yapmak yerine doğrudan istek atıyoruz.
+      // Backend 200 (küçük) ya da 202 (büyük, background) dönecek.
       const response = await axios.get(
         `${API}/iskele-bilesenleri/export/zip?${params.toString()}`,
         {
           headers: { Authorization: `Bearer ${token}` },
           responseType: 'blob',
+          validateStatus: (s) => s === 200 || s === 202 || s === 404,
         }
       );
 
+      if (response.status === 202) {
+        // Arka plan job — JSON beklenir
+        const text = await response.data.text();
+        const info = JSON.parse(text);
+        setBgTaskId(info.task_id);
+        setBgTaskInfo(info);
+        setBgDialogOpen(true);
+        toast.success('Büyük export — arka planda hazırlanıyor', { id: toastId });
+        return;
+      }
+
+      if (response.status === 404) {
+        toast.error('Filtreye uygun bileşen bulunamadı', { id: toastId });
+        return;
+      }
+
+      // 200 — direkt blob ZIP
       const blob = new Blob([response.data], { type: 'application/zip' });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -190,11 +214,9 @@ const IskeleBilesenleri = () => {
       link.remove();
       window.URL.revokeObjectURL(url);
 
-      toast.success('ZIP arşivi indirildi (medya dahil)', { id: toastId });
+      toast.success('ZIP indirildi (medya dahil)', { id: toastId });
     } catch (error) {
-      const msg = error.response?.status === 404
-        ? 'Filtreye uygun bileşen bulunamadı'
-        : (error.response?.data?.detail || 'ZIP dışa aktarma başarısız');
+      const msg = error.response?.data?.detail || error.message || 'ZIP dışa aktarma başarısız';
       toast.error(msg, { id: toastId });
     }
   };
@@ -702,6 +724,14 @@ const IskeleBilesenleri = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Background Export Progress Dialog */}
+      <ExportProgressDialog
+        open={bgDialogOpen}
+        onOpenChange={setBgDialogOpen}
+        taskId={bgTaskId}
+        initialInfo={bgTaskInfo}
+      />
     </Layout>
   );
 };
