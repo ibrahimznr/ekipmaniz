@@ -948,7 +948,7 @@ const AdminPanel = () => {
         responseType: 'blob'
       });
       
-      const filename = `EKOS_Arsiv_${new Date().toISOString().split('T')[0]}.zip`;
+      const filename = `Ekipmaniz_Arsiv_${new Date().toISOString().split('T')[0]}.zip`;
       await downloadWithSaveDialog(response.data, filename, 'application/zip');
       
       toast.success('Arşiv indirildi');

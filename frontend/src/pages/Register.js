@@ -134,7 +134,7 @@ const Register = () => {
         <div className="text-center">
           <img
             src={LOGO_URL}
-            alt="EKOS Logo"
+            alt="Ekipmanİz Logo"
             className="w-full max-w-lg object-contain mx-auto"
             style={{ maxHeight: '70vh' }}
             onError={(e) => {
@@ -147,10 +147,10 @@ const Register = () => {
       {/* Right Side - Register Form */}
       <div className="w-full lg:w-1/2 flex items-center justify-center p-4 sm:p-8 overflow-y-auto">
         <div className="w-full max-w-md">
-          {/* Desktop Header - EKOS Title above form */}
+          {/* Desktop Header - Ekipmanİz Title above form */}
           <div className="hidden lg:block text-center mb-6">
             <h1 className="text-3xl font-bold mb-2" style={{ fontFamily: 'IBM Plex Sans, sans-serif', color: '#1e40af' }}>
-              EKOS
+              Ekipmanİz
             </h1>
             <p className="text-base italic" style={{ color: '#3b82f6' }}>Yeni hesap oluştur</p>
           </div>
@@ -160,7 +160,7 @@ const Register = () => {
             <div className="inline-flex items-center justify-center mb-4">
               <img
                 src={LOGO_URL}
-                alt="EKOS Logo"
+                alt="Ekipmanİz Logo"
                 className="w-48 h-48 object-contain"
                 onError={(e) => {
                   e.target.style.display = 'none';
@@ -168,7 +168,7 @@ const Register = () => {
               />
             </div>
             <h1 className="text-3xl font-bold mb-2" style={{ fontFamily: 'IBM Plex Sans, sans-serif', color: '#1e40af' }}>
-              EKOS
+              Ekipmanİz
             </h1>
             <p className="text-base italic" style={{ color: '#3b82f6' }}>Yeni hesap oluştur</p>
           </div>
@@ -288,7 +288,7 @@ const Register = () => {
                     data-testid="firma-input"
                   />
                   <p className="text-xs text-gray-500 mt-1">
-                    * Firma adı EKOS sisteminde kayıtlı olmalıdır
+                    * Firma adı Ekipmanİz sisteminde kayıtlı olmalıdır
                   </p>
                 </div>
                 <div className="space-y-2">
@@ -373,7 +373,7 @@ const Register = () => {
 
           {/* Footer */}
           <p className="text-center text-gray-500 text-sm mt-6">
-            © 2025 EKOS - Ekipman Kontrol Otomasyon Sistemi. Tüm hakları saklıdır.
+            © 2025 Ekipmanİz - Ekipman Kontrol Otomasyon Sistemi. Tüm hakları saklıdır.
           </p>
         </div>
       </div>
@@ -457,7 +457,7 @@ const Register = () => {
               <strong>"{formData.firma_adi}"</strong> adlı firma
             </p>
             <p className="text-gray-600">
-              EKOS sisteminde kayıtlı değil.
+              Ekipmanİz sisteminde kayıtlı değil.
             </p>
             <p className="text-sm text-gray-500 mt-4">
               Lütfen firma adınızı kontrol edin veya sisteminizin yöneticisi ile iletişime geçin.

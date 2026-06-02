@@ -55,7 +55,7 @@ const Login = () => {
         <div className="text-center">
           <img
             src={LOGO_URL}
-            alt="EKOS Logo"
+            alt="Ekipmanİz Logo"
             className="w-full max-w-lg object-contain mx-auto"
             style={{ maxHeight: '70vh' }}
             onError={(e) => {
@@ -68,7 +68,7 @@ const Login = () => {
       {/* Right Side - Login Form */}
       <div className="w-full lg:w-1/2 flex items-center justify-center p-4 sm:p-8">
         <div className="w-full max-w-md">
-          {/* Desktop Header - EKOS Title above form */}
+          {/* Desktop Header - Ekipmanİz Title above form */}
           <div className="hidden lg:block text-center mb-6">
             <h1 className="text-3xl font-bold mb-2" style={{ fontFamily: 'IBM Plex Sans, sans-serif', color: '#1e40af' }}>
               {t('common.appName')}
@@ -81,7 +81,7 @@ const Login = () => {
             <div className="inline-flex items-center justify-center mb-4">
               <img
                 src={LOGO_URL}
-                alt="EKOS Logo"
+                alt="Ekipmanİz Logo"
                 className="w-48 h-48 object-contain"
                 onError={(e) => {
                   e.target.style.display = 'none';

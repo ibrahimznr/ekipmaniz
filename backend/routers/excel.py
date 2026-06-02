@@ -206,7 +206,7 @@ async def export_excel_filtered(request: FilteredExcelExportRequest, current_use
             ws_dashboard.cell(row=row, column=col).fill = white_fill
     
     # Title
-    title_cell = ws_dashboard.cell(row=2, column=2, value="EKOS Dashboard Raporu")
+    title_cell = ws_dashboard.cell(row=2, column=2, value="Ekipmanİz Dashboard Raporu")
     title_cell.font = Font(bold=True, size=18, color='1e40af')
     ws_dashboard.merge_cells('B2:Z2')
     

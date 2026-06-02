@@ -239,7 +239,7 @@ const Layout = ({ children }) => {
           <div className="flex items-center justify-center cursor-pointer" onClick={() => navigate('/')}>
             <img
               src={LOGO_URL}
-              alt="EKOS Logo"
+              alt="Ekipmanİz Logo"
               className="w-10 h-10 object-contain"
               onError={(e) => {
                 e.target.onerror = null;
@@ -249,7 +249,7 @@ const Layout = ({ children }) => {
           </div>
           {sidebarOpen && (
             <div className="flex-1 min-w-0">
-              <h1 className="text-xl font-bold text-gray-800">EKOS</h1>
+              <h1 className="text-xl font-bold text-gray-800">Ekipmanİz</h1>
               <p className="text-xs text-gray-500 truncate">Ekipman Kontrol Sistemi</p>
             </div>
           )}
@@ -513,14 +513,14 @@ const Layout = ({ children }) => {
           <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
             <img
               src={LOGO_URL}
-              alt="EKOS Logo"
+              alt="Ekipmanİz Logo"
               className="w-8 h-8 object-contain"
               onError={(e) => {
                 e.target.onerror = null;
                 e.target.parentElement.innerHTML = '<div class="w-8 h-8 bg-gradient-to-br from-blue-700 to-blue-600 rounded-lg flex items-center justify-center"><span class="text-white font-bold text-xs">EK</span></div>';
               }}
             />
-            <h1 className="text-lg font-bold text-gray-800">EKOS</h1>
+            <h1 className="text-lg font-bold text-gray-800">Ekipmanİz</h1>
           </div>
 
           <Button
@@ -868,7 +868,7 @@ const Layout = ({ children }) => {
         <footer className="hidden md:block bg-white border-t border-gray-200 mt-auto">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
             <p className="text-center text-sm text-gray-600">
-              © 2025 EKOS - Ekipman Kontrol Otomasyon Sistemi. Tüm hakları saklıdır.
+              © 2025 Ekipmanİz - Ekipman Kontrol Otomasyon Sistemi. Tüm hakları saklıdır.
             </p>
           </div>
         </footer>

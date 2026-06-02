@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "EKOS",
+    "appName": "Ekipmanİz",
     "appFullName": "Ekipman Kontrol Otomasyon Sistemi",
     "loading": "Yükleniyor...",
     "save": "Kaydet",
@@ -59,9 +59,9 @@
     "noAccount": "Hesabınız yok mu?",
     "hasAccount": "Zaten hesabınız var mı?",
     "loginTitle": "Hesabınıza Giriş Yapın",
-    "loginSubtitle": "EKOS Ekipman Kontrol Sistemine hoş geldiniz",
+    "loginSubtitle": "Ekipmanİz Ekipman Kontrol Sistemine hoş geldiniz",
     "registerTitle": "Yeni Hesap Oluşturun",
-    "registerSubtitle": "EKOS ailesine katılın",
+    "registerSubtitle": "Ekipmanİz ailesine katılın",
     "loginSuccess": "Giriş başarılı",
     "loginError": "Giriş başarısız",
     "registerSuccess": "Kayıt başarılı",

@@ -143,7 +143,7 @@ async def download_bilesen_adi_template(current_user: dict = Depends(get_current
     # Talimat sayfası
     ws2 = wb.create_sheet("Talimatlar")
     instructions = [
-        "EKOS - İskele Bileşen Adları Toplu Yükleme Şablonu",
+        "Ekipmanİz - İskele Bileşen Adları Toplu Yükleme Şablonu",
         "",
         "1. 'Bilesen Adlari' sekmesinde her satıra bir bileşen ekleyin.",
         "2. 'Ekipman Adı' alanı zorunludur. Boş satırlar atlanır.",

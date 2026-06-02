@@ -58,7 +58,7 @@ async def download_kategori_template(current_user: dict = Depends(get_current_us
     
     # Instructions sheet
     ws_info = wb.create_sheet("Bilgi")
-    ws_info.cell(row=1, column=1, value="EKOS Kategori Import Şablonu").font = Font(bold=True, size=14)
+    ws_info.cell(row=1, column=1, value="Ekipmanİz Kategori Import Şablonu").font = Font(bold=True, size=14)
     ws_info.cell(row=3, column=1, value="Kullanım Talimatları:")
     ws_info.cell(row=4, column=1, value="1. 'Kategoriler' sayfasına verilerinizi girin")
     ws_info.cell(row=5, column=1, value="2. 'Kategori Adı' alanı zorunludur (*)")

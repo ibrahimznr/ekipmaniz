@@ -1,5 +1,5 @@
 """
-EKOS - Ekipman Kontrol Otomasyon Sistemi
+Ekipmanİz - Ekipman Kontrol Otomasyon Sistemi
 Backend Server - Refactored Version
 
 Bu dosya sadece:
@@ -63,7 +63,7 @@ UPLOAD_DIR.mkdir(exist_ok=True)
 
 # Create the main app with increased limits for large file uploads (5GB)
 app = FastAPI(
-    title="EKOS - Ekipman Kontrol Otomasyon Sistemi",
+    title="Ekipmanİz - Ekipman Kontrol Otomasyon Sistemi",
     description="Ekipman kontrol ve rapor yönetim sistemi API'si",
     version="2.0.0",
     # No default body limit - handled per-endpoint

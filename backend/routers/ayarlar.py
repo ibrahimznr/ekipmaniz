@@ -16,11 +16,11 @@ class UserAgreement(BaseModel):
     content: str
     updated_at: Optional[str] = None
 
-DEFAULT_AGREEMENT = """# EKOS Kullanıcı Sözleşmesi
+DEFAULT_AGREEMENT = """# Ekipmanİz Kullanıcı Sözleşmesi
 
 ## 1. Genel Hükümler
 
-Bu sözleşme, EKOS (Ekipman Kontrol Otomasyon Sistemi) platformunu kullanan tüm kullanıcılar için geçerlidir.
+Bu sözleşme, Ekipmanİz (Ekipman Kontrol Otomasyon Sistemi) platformunu kullanan tüm kullanıcılar için geçerlidir.
 
 ## 2. Kullanım Şartları
 

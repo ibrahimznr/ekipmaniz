@@ -87,7 +87,7 @@ const Dashboard = () => {
               {greeting}, <span className="text-blue-700">{user.username || 'Kullanıcı'}</span>
             </h1>
             <p className="text-sm text-gray-500 mt-1">
-              EKOS Dashboard • {today.toLocaleDateString('tr-TR', { day: '2-digit', month: 'long', year: 'numeric' })}
+              Ekipmanİz Dashboard • {today.toLocaleDateString('tr-TR', { day: '2-digit', month: 'long', year: 'numeric' })}
             </p>
           </div>
           <WidgetCustomizer

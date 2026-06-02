@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "EKOS",
+    "appName": "Ekipmanİz",
     "appFullName": "Equipment Control Automation System",
     "loading": "Loading...",
     "save": "Save",
@@ -59,9 +59,9 @@
     "noAccount": "Don't have an account?",
     "hasAccount": "Already have an account?",
     "loginTitle": "Sign in to your account",
-    "loginSubtitle": "Welcome to EKOS Equipment Control System",
+    "loginSubtitle": "Welcome to Ekipmanİz Equipment Control System",
     "registerTitle": "Create a new account",
-    "registerSubtitle": "Join the EKOS family",
+    "registerSubtitle": "Join the Ekipmanİz family",
     "loginSuccess": "Login successful",
     "loginError": "Login failed",
     "registerSuccess": "Registration successful",

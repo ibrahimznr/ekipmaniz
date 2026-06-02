@@ -223,7 +223,7 @@ async def _generate_pdf(doc: dict) -> Path:
     )
 
     story = []
-    story.append(Paragraph("EKOS - G-Draft Doğalgaz Röleve Formu", title_style))
+    story.append(Paragraph("Ekipmanİz - G-Draft Doğalgaz Röleve Formu", title_style))
     if doc.get("rapor_no"):
         story.append(Paragraph(f"Bağlı Rapor: <b>{doc.get('rapor_no')}</b>", n_style))
     story.append(Spacer(1, 0.3 * cm))

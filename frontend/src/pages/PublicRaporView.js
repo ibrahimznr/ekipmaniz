@@ -321,7 +321,7 @@ const PublicRaporView = () => {
 
         {/* Footer */}
         <div className="text-center mt-8 text-gray-500 text-sm">
-          <p>EKOS - Ekipman Kontrol Otomasyon Sistemi</p>
+          <p>Ekipmanİz - Ekipman Kontrol Otomasyon Sistemi</p>
           <p className="mt-1">Bu rapor paylaşım bağlantısı ile görüntülenmektedir.</p>
         </div>
       </div>

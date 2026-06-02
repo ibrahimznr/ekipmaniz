@@ -527,7 +527,7 @@ async def create_manifest(zf: zipfile.ZipFile):
     manifest = {
         "archive_info": {
             "created_at": datetime.now(timezone.utc).isoformat(),
-            "system": "EKOS - Ekipman Kontrol Otomasyon Sistemi",
+            "system": "Ekipmanİz - Ekipman Kontrol Otomasyon Sistemi",
             "version": "2.0.0",
             "type": "full_backup"
         },
@@ -556,7 +556,7 @@ Bu arşivi geri yüklemek için:
     zf.writestr("MANIFEST.json", json.dumps(manifest, ensure_ascii=False, indent=2))
     
     # Create human-readable README
-    readme = f"""# EKOS Sistem Arşivi
+    readme = f"""# Ekipmanİz Sistem Arşivi
 
 ## Oluşturulma Tarihi
 {datetime.now(timezone.utc).strftime('%d.%m.%Y %H:%M:%S')} UTC
@@ -581,7 +581,7 @@ Bu arşivi geri yüklemek için:
 3. Dosya yollarının eşleştiğinden emin olun
 
 ---
-EKOS - Ekipman Kontrol Otomasyon Sistemi v2.0.0
+Ekipmanİz - Ekipman Kontrol Otomasyon Sistemi v2.0.0
 """
     zf.writestr("README.md", readme)
 
@@ -614,7 +614,7 @@ async def download_archive(task_id: str, current_user: dict = Depends(get_curren
         except:
             pass
     
-    filename = f"EKOS_Arsiv_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.zip"
+    filename = f"Ekipmaniz_Arsiv_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.zip"
     
     return StreamingResponse(
         iterfile(),
