@@ -84,10 +84,15 @@ const Register = () => {
       toast.success('Kayıt başarılı! Lütfen email adresinizi doğrulayın.');
       setShowVerificationDialog(true);
     } catch (error) {
-      if (error.response?.data?.detail === 'FIRMA_NOT_FOUND') {
+      const detail = error.response?.data?.detail || '';
+      if (
+        detail === 'FIRMA_NOT_FOUND' ||
+        detail === "Ekipmanİz'de böyle bir firma yok" ||
+        detail.toLowerCase().includes('firma yok')
+      ) {
         setShowFirmaNotFoundDialog(true);
       } else {
-        toast.error(error.response?.data?.detail || 'Kayıt başarısız');
+        toast.error(detail || 'Kayıt başarısız');
       }
     } finally {
       setLoading(false);
