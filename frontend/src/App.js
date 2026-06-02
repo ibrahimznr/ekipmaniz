@@ -23,9 +23,6 @@ import DrawResultsPage from '@/pages/cekilis/DrawResultsPage';
 import VocabularyPage from '@/pages/cekilis/VocabularyPage';
 import MindReaderGame from '@/pages/cekilis/MindReaderGame';
 
-// Kombinasyonlar Pages
-import SansTopuTahmin from '@/pages/SansTopuTahmin';
-
 // Metraj
 import MetrajCetveli from '@/pages/MetrajCetveli';
 
@@ -190,15 +187,6 @@ function App() {
               element={
                 <AdminRoute>
                   <MindReaderGame />
-                </AdminRoute>
-              }
-            />
-            {/* Kombinasyonlar Routes - Admin Only */}
-            <Route
-              path="/sans-topu-tahmin"
-              element={
-                <AdminRoute>
-                  <SansTopuTahmin />
                 </AdminRoute>
               }
             />

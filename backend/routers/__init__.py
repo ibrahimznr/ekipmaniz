@@ -16,7 +16,6 @@ from .cephe_iskeleleri import router as cephe_iskeleleri_router
 from .draws import router as draws_router
 from .vocabulary import router as vocabulary_router
 from .notifications import router as notifications_router
-from .kombinasyonlar import router as kombinasyonlar_router
 from .arsiv import router as arsiv_router
 from .metraj import router as metraj_router
 from .gdraft import router as gdraft_router
@@ -40,7 +39,6 @@ __all__ = [
     'draws_router',
     'vocabulary_router',
     'notifications_router',
-    'kombinasyonlar_router',
     'arsiv_router',
     'metraj_router',
     'gdraft_router'

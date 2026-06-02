@@ -373,7 +373,7 @@ const Register = () => {
 
           {/* Footer */}
           <p className="text-center text-gray-500 text-sm mt-6">
-            © 2025 Ekipmanİz - Ekipman Kontrol Otomasyon Sistemi. Tüm hakları saklıdır.
+            © 2025 Ekipmanİz - Ekipmanın Dijital İzi. Tüm hakları saklıdır.
           </p>
         </div>
       </div>

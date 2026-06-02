@@ -337,7 +337,7 @@ async def zip_export_raporlar(
 {rapor.get('aciklama', 'Açıklama bulunmamaktadır.')}
 ═══════════════════════════════════════════════════════════════
 
-Bu dosya Ekipmanİz - Ekipman Kontrol Otomasyon Sistemi tarafından 
+Bu dosya Ekipmanİz - Ekipmanın Dijital İzi tarafından 
 otomatik olarak oluşturulmuştur.
 Tarih: {datetime.now(timezone.utc).strftime('%d.%m.%Y %H:%M:%S')} UTC
 """
@@ -566,7 +566,7 @@ async def proje_zip_export(
         ozet_content += f"""
 ═══════════════════════════════════════════════════════════════
 
-Bu dosya Ekipmanİz - Ekipman Kontrol Otomasyon Sistemi tarafından 
+Bu dosya Ekipmanİz - Ekipmanın Dijital İzi tarafından 
 otomatik olarak oluşturulmuştur.
 Tarih: {datetime.now(timezone.utc).strftime('%d.%m.%Y %H:%M:%S')} UTC
 İndiren: {current_user.get("username", "user")}

@@ -30,7 +30,7 @@ const TECHNICAL_WIDGETS = [
 
 const UTILITY_WIDGETS = [
   { key: 'vocabulary', label: 'İngilizce Kelime', color: 'bg-rose-500', adminOnly: true },
-  { key: 'cekilis', label: 'Çekiliş & Şans Topu', color: 'bg-purple-500', adminOnly: true },
+  { key: 'cekilis', label: 'Çekilişler', color: 'bg-purple-500', adminOnly: true },
   { key: 'hafiza', label: 'Hafıza Oyunu', color: 'bg-fuchsia-500', adminOnly: true },
 ];
 

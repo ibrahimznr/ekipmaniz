@@ -1,5 +1,5 @@
 """
-Ekipmanİz - Ekipman Kontrol Otomasyon Sistemi
+Ekipmanİz - Ekipmanın Dijital İzi
 Backend Server - Refactored Version
 
 Bu dosya sadece:
@@ -44,7 +44,6 @@ from routers import (
     draws_router,
     vocabulary_router,
     notifications_router,
-    kombinasyonlar_router,
     arsiv_router,
     metraj_router,
     gdraft_router
@@ -63,7 +62,7 @@ UPLOAD_DIR.mkdir(exist_ok=True)
 
 # Create the main app with increased limits for large file uploads (5GB)
 app = FastAPI(
-    title="Ekipmanİz - Ekipman Kontrol Otomasyon Sistemi",
+    title="Ekipmanİz - Ekipmanın Dijital İzi",
     description="Ekipman kontrol ve rapor yönetim sistemi API'si",
     version="2.0.0",
     # No default body limit - handled per-endpoint
@@ -90,7 +89,6 @@ api_router.include_router(cephe_iskeleleri_router)
 api_router.include_router(draws_router)
 api_router.include_router(vocabulary_router)
 api_router.include_router(notifications_router)
-api_router.include_router(kombinasyonlar_router)
 api_router.include_router(arsiv_router)
 api_router.include_router(metraj_router)
 api_router.include_router(gdraft_router)

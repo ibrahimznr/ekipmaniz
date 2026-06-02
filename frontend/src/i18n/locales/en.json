@@ -1,7 +1,7 @@
 {
   "common": {
     "appName": "Ekipmanİz",
-    "appFullName": "Equipment Control Automation System",
+    "appFullName": "Digital Trace of Equipment",
     "loading": "Loading...",
     "save": "Save",
     "cancel": "Cancel",
@@ -59,7 +59,7 @@
     "noAccount": "Don't have an account?",
     "hasAccount": "Already have an account?",
     "loginTitle": "Sign in to your account",
-    "loginSubtitle": "Welcome to Ekipmanİz Equipment Control System",
+    "loginSubtitle": "Welcome to Ekipmanİz - Digital Trace of Equipment",
     "registerTitle": "Create a new account",
     "registerSubtitle": "Join the Ekipmanİz family",
     "loginSuccess": "Login successful",

@@ -20,7 +20,7 @@ DEFAULT_AGREEMENT = """# Ekipmanİz Kullanıcı Sözleşmesi
 
 ## 1. Genel Hükümler
 
-Bu sözleşme, Ekipmanİz (Ekipman Kontrol Otomasyon Sistemi) platformunu kullanan tüm kullanıcılar için geçerlidir.
+Bu sözleşme, Ekipmanİz (Ekipmanın Dijital İzi) platformunu kullanan tüm kullanıcılar için geçerlidir.
 
 ## 2. Kullanım Şartları
 

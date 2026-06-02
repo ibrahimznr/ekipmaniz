@@ -527,7 +527,7 @@ async def create_manifest(zf: zipfile.ZipFile):
     manifest = {
         "archive_info": {
             "created_at": datetime.now(timezone.utc).isoformat(),
-            "system": "Ekipmanİz - Ekipman Kontrol Otomasyon Sistemi",
+            "system": "Ekipmanİz - Ekipmanın Dijital İzi",
             "version": "2.0.0",
             "type": "full_backup"
         },
@@ -581,7 +581,7 @@ Bu arşivi geri yüklemek için:
 3. Dosya yollarının eşleştiğinden emin olun
 
 ---
-Ekipmanİz - Ekipman Kontrol Otomasyon Sistemi v2.0.0
+Ekipmanİz - Ekipmanın Dijital İzi v2.0.0
 """
     zf.writestr("README.md", readme)
 

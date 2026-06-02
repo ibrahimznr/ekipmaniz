@@ -1,7 +1,7 @@
 {
   "common": {
     "appName": "Ekipmanİz",
-    "appFullName": "Ekipman Kontrol Otomasyon Sistemi",
+    "appFullName": "Ekipmanın Dijital İzi",
     "loading": "Yükleniyor...",
     "save": "Kaydet",
     "cancel": "İptal",
@@ -59,7 +59,7 @@
     "noAccount": "Hesabınız yok mu?",
     "hasAccount": "Zaten hesabınız var mı?",
     "loginTitle": "Hesabınıza Giriş Yapın",
-    "loginSubtitle": "Ekipmanİz Ekipman Kontrol Sistemine hoş geldiniz",
+    "loginSubtitle": "Ekipmanİz - Ekipmanın Dijital İzi'ne hoş geldiniz",
     "registerTitle": "Yeni Hesap Oluşturun",
     "registerSubtitle": "Ekipmanİz ailesine katılın",
     "loginSuccess": "Giriş başarılı",

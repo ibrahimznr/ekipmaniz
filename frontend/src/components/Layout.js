@@ -19,7 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LayoutDashboard, FileText, Shield, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Dices, Dice5, Calculator, Pencil } from 'lucide-react';
+import { LayoutDashboard, FileText, Shield, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/utils/api';
 import LanguageSelector from '@/components/LanguageSelector';
@@ -33,7 +33,6 @@ const Layout = ({ children }) => {
   const [sidebarOpen, setSidebarOpen] = React.useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [cekilisOpen, setCekilisOpen] = React.useState(false);
-  const [kombinasyonlarOpen, setKombinasyonlarOpen] = React.useState(false);
   const [currentTime, setCurrentTime] = React.useState(new Date());
   const user = JSON.parse(localStorage.getItem('user') || '{}');
 
@@ -250,7 +249,7 @@ const Layout = ({ children }) => {
           {sidebarOpen && (
             <div className="flex-1 min-w-0">
               <h1 className="text-xl font-bold text-gray-800">Ekipmanİz</h1>
-              <p className="text-xs text-gray-500 truncate">Ekipman Kontrol Sistemi</p>
+              <p className="text-xs text-gray-500 truncate">Ekipmanın Dijital İzi</p>
             </div>
           )}
         </div>
@@ -398,50 +397,7 @@ const Layout = ({ children }) => {
           </div>
           )}
 
-          {/* Kombinasyonlar Dropdown - Only for admin */}
-          {user.role === 'admin' && (
-          <div className="pt-2 border-t border-gray-200 mt-2">
-            <button
-              onClick={() => setKombinasyonlarOpen(!kombinasyonlarOpen)}
-              className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition-all duration-200 ${
-                location.pathname.startsWith('/sans-topu')
-                  ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-md'
-                  : 'text-gray-700 hover:bg-gray-100'
-              } ${!sidebarOpen ? 'justify-center' : ''}`}
-              title={!sidebarOpen ? 'Kombinasyonlar' : ''}
-              data-testid="nav-kombinasyonlar"
-            >
-              <Dices className={`h-5 w-5 flex-shrink-0 ${
-                location.pathname.startsWith('/sans-topu')
-                  ? 'text-white' : 'text-amber-500'
-              }`} />
-              {sidebarOpen && (
-                <>
-                  <span className="font-medium flex-1 text-left">Kombinasyonlar</span>
-                  <ChevronDown className={`h-4 w-4 transition-transform ${kombinasyonlarOpen ? 'rotate-180' : ''}`} />
-                </>
-              )}
-            </button>
-
-            {/* Submenu */}
-            {sidebarOpen && kombinasyonlarOpen && (
-              <div className="ml-4 mt-1 space-y-1">
-                <button
-                  onClick={() => navigate('/sans-topu-tahmin')}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 ${
-                    location.pathname === '/sans-topu-tahmin'
-                      ? 'bg-amber-100 text-amber-700'
-                      : 'text-gray-600 hover:bg-gray-100'
-                  }`}
-                  data-testid="nav-sans-topu-tahmin"
-                >
-                  <Dice5 className="h-4 w-4 flex-shrink-0" />
-                  <span className="text-sm">Şans Topu Tahmin Üretici</span>
-                </button>
-              </div>
-            )}
-          </div>
-          )}
+          {/* G-Draft - Doğalgaz Röleve */ /* (Kombinasyonlar removed) */}
         </nav>
 
         {/* Settings Button */}
@@ -613,26 +569,6 @@ const Layout = ({ children }) => {
                 >
                   <Brain className="h-5 w-5 mr-3" />
                   Zeka Oyunları
-                </Button>
-              </div>
-              )}
-
-              {/* Kombinasyonlar Section - Only for admin */}
-              {user.role === 'admin' && (
-              <div className="pt-2 border-t border-gray-200 mt-2">
-                <p className="px-3 py-1 text-xs font-semibold text-amber-600 uppercase">Kombinasyonlar</p>
-                <Button
-                  variant={location.pathname === '/sans-topu-tahmin' ? 'default' : 'ghost'}
-                  onClick={() => {
-                    navigate('/sans-topu-tahmin');
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`w-full justify-start h-12 ${location.pathname === '/sans-topu-tahmin'
-                    ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white'
-                    : 'text-gray-700 hover:bg-gray-100'}`}
-                >
-                  <Dice5 className="h-5 w-5 mr-3" />
-                  Şans Tobu Tahmin Üretici
                 </Button>
               </div>
               )}
@@ -868,7 +804,7 @@ const Layout = ({ children }) => {
         <footer className="hidden md:block bg-white border-t border-gray-200 mt-auto">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
             <p className="text-center text-sm text-gray-600">
-              © 2025 Ekipmanİz - Ekipman Kontrol Otomasyon Sistemi. Tüm hakları saklıdır.
+              © 2025 Ekipmanİz - Ekipmanın Dijital İzi. Tüm hakları saklıdır.
             </p>
           </div>
         </footer>

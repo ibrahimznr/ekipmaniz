@@ -6,7 +6,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FileText, FolderKanban, Building2, Truck, Calculator, Pencil,
-  Trophy, BookOpen, Brain, Dices, Settings, Plus
+  Trophy, BookOpen, Brain, Settings, Plus
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 
@@ -21,7 +21,6 @@ const ITEMS = [
   { key: 'cekilis', label: 'Çekiliş', icon: Trophy, to: '/cekilis', color: 'from-purple-500 to-purple-600', adminOnly: true },
   { key: 'kelime', label: 'Kelime', icon: BookOpen, to: '/kelime-havuzu', color: 'from-rose-500 to-pink-600', adminOnly: true },
   { key: 'oyun', label: 'Hafıza', icon: Brain, to: '/zeka-oyunu', color: 'from-fuchsia-500 to-pink-500', adminOnly: true },
-  { key: 'sans', label: 'Şans Topu', icon: Dices, to: '/sans-topu-tahmin', color: 'from-yellow-500 to-amber-500', adminOnly: true },
 ];
 
 export default function QuickActionsBar() {
