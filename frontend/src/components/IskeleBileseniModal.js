@@ -191,14 +191,30 @@ const IskeleBileseniModal = ({ open, onClose, onSuccess, editData = null }) => {
             <Label htmlFor="proje">
               Proje <span className="text-red-500">*</span>
             </Label>
-            <Select value={formData.proje_id} onValueChange={(value) => handleChange('proje_id', value)}>
+            <Select
+              value={formData.proje_id}
+              onValueChange={(value) => {
+                // Auto-fill firma_adi from the selected project for fast field entry
+                const selectedProje = projeler.find((p) => p.id === value);
+                setFormData((prev) => ({
+                  ...prev,
+                  proje_id: value,
+                  firma_adi: selectedProje?.firma_adi || prev.firma_adi,
+                }));
+              }}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Bileşenin bağlı olacağı projeyi seçin" />
               </SelectTrigger>
               <SelectContent>
                 {projeler.map((proje) => (
                   <SelectItem key={proje.id} value={proje.id}>
-                    {proje.proje_adi} {proje.proje_kodu ? `(${proje.proje_kodu})` : ''}
+                    <div className="flex items-center justify-between gap-3 w-full">
+                      <span>{proje.proje_adi} {proje.proje_kodu ? `(${proje.proje_kodu})` : ''}</span>
+                      {proje.firma_adi && (
+                        <span className="text-xs text-emerald-700 italic">{proje.firma_adi}</span>
+                      )}
+                    </div>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -290,9 +306,12 @@ const IskeleBileseniModal = ({ open, onClose, onSuccess, editData = null }) => {
               id="firma-adi"
               value={formData.firma_adi}
               onChange={(e) => handleChange('firma_adi', e.target.value)}
-              placeholder="Firma adını girin"
+              placeholder="Proje seçildiğinde otomatik dolar"
               required
             />
+            <p className="text-[11px] text-gray-500">
+              Proje seçildiğinde projenin firma adı otomatik gelir. Gerekirse düzenleyebilirsin.
+            </p>
           </div>
 
           {/* Periyot ve Geçerlilik Tarihi */}
