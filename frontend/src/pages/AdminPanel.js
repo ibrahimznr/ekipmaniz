@@ -67,6 +67,13 @@ const AdminPanel = () => {
   const [showKategoriDialog, setShowKategoriDialog] = useState(false);
   const [showProjeDialog, setShowProjeDialog] = useState(false);
   const [showBilesenAdiDialog, setShowBilesenAdiDialog] = useState(false);
+  const [showBulkBilesenDialog, setShowBulkBilesenDialog] = useState(false);
+  const [bulkBilesenFile, setBulkBilesenFile] = useState(null);
+  const [bulkBilesenLoading, setBulkBilesenLoading] = useState(false);
+  const [bulkBilesenResult, setBulkBilesenResult] = useState(null);
+  const [bulkBilesenRows, setBulkBilesenRows] = useState([
+    { bilesen_adi: '', seri_no: '', aciklama: '' },
+  ]);
   const [showKalibrasyonDialog, setShowKalibrasyonDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deleteItem, setDeleteItem] = useState(null);
@@ -519,6 +526,90 @@ const AdminPanel = () => {
     } catch (error) {
       toast.error(error.response?.data?.detail || (editMode ? 'Bileşen adı güncellenemedi' : 'Bileşen adı oluşturulamadı'));
     }
+  };
+
+  // Şablon Excel indir
+  const handleDownloadBilesenTemplate = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await axios.get(`${API}/iskele-bilesen-adlari/template/excel`, {
+        headers: { Authorization: `Bearer ${token}` },
+        responseType: 'blob',
+      });
+      const blob = new Blob([response.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      await downloadExcel(blob, 'iskele_bilesen_adlari_sablon.xlsx');
+      toast.success('Şablon indirildi');
+    } catch (error) {
+      toast.error('Şablon indirilemedi');
+    }
+  };
+
+  // Excel yükle (toplu)
+  const handleBulkBilesenUpload = async () => {
+    if (!bulkBilesenFile) {
+      toast.error('Lütfen bir Excel dosyası seçin');
+      return;
+    }
+    setBulkBilesenLoading(true);
+    setBulkBilesenResult(null);
+    try {
+      const token = localStorage.getItem('token');
+      const formData = new FormData();
+      formData.append('file', bulkBilesenFile);
+      const res = await axios.post(`${API}/iskele-bilesen-adlari/bulk-upload`, formData, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+      setBulkBilesenResult(res.data);
+      toast.success(`${res.data.added} bileşen eklendi, ${res.data.skipped_existing} zaten mevcut`);
+      fetchIskeleBilesenAdlari();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Toplu yükleme başarısız');
+    } finally {
+      setBulkBilesenLoading(false);
+    }
+  };
+
+  // Manuel toplu satır gönder
+  const handleBulkBilesenManual = async () => {
+    const validRows = bulkBilesenRows.filter((r) => (r.bilesen_adi || '').trim());
+    if (validRows.length === 0) {
+      toast.error('En az bir bileşen adı girin');
+      return;
+    }
+    setBulkBilesenLoading(true);
+    setBulkBilesenResult(null);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await axios.post(`${API}/iskele-bilesen-adlari/bulk-create`, validRows, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setBulkBilesenResult(res.data);
+      toast.success(`${res.data.added} bileşen eklendi`);
+      fetchIskeleBilesenAdlari();
+      // Reset rows
+      setBulkBilesenRows([{ bilesen_adi: '', seri_no: '', aciklama: '' }]);
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Toplu ekleme başarısız');
+    } finally {
+      setBulkBilesenLoading(false);
+    }
+  };
+
+  const addBulkRow = () => {
+    setBulkBilesenRows([...bulkBilesenRows, { bilesen_adi: '', seri_no: '', aciklama: '' }]);
+  };
+  const removeBulkRow = (idx) => {
+    setBulkBilesenRows(bulkBilesenRows.filter((_, i) => i !== idx));
+  };
+  const updateBulkRow = (idx, key, val) => {
+    const next = [...bulkBilesenRows];
+    next[idx] = { ...next[idx], [key]: val };
+    setBulkBilesenRows(next);
   };
 
   const handleDeleteClick = (item, type) => {
@@ -1473,16 +1564,39 @@ const AdminPanel = () => {
         {/* İskele Bileşen Adları Section */}
         {activeSection === 'bilesen-adlari' && (
           <div className="space-y-4">
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center flex-wrap gap-2">
               <h2 className="text-xl font-semibold">İskele Bileşen Adları</h2>
-              <Button onClick={() => {
-                setEditMode(false);
-                setEditingItem(null);
-                setShowBilesenAdiDialog(true);
-              }}>
-                <Plus className="h-4 w-4 mr-2" />
-                Yeni Bileşen Adı Ekle
-              </Button>
+              <div className="flex gap-2 flex-wrap">
+                <Button
+                  variant="outline"
+                  onClick={handleDownloadBilesenTemplate}
+                  className="border-emerald-500 text-emerald-700 hover:bg-emerald-50"
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Şablon İndir
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setBulkBilesenFile(null);
+                    setBulkBilesenResult(null);
+                    setBulkBilesenRows([{ bilesen_adi: '', seri_no: '', aciklama: '' }]);
+                    setShowBulkBilesenDialog(true);
+                  }}
+                  className="border-blue-500 text-blue-700 hover:bg-blue-50"
+                >
+                  <Upload className="h-4 w-4 mr-2" />
+                  Toplu Bileşen Ekle
+                </Button>
+                <Button onClick={() => {
+                  setEditMode(false);
+                  setEditingItem(null);
+                  setShowBilesenAdiDialog(true);
+                }}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Yeni Bileşen Adı Ekle
+                </Button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1492,6 +1606,9 @@ const AdminPanel = () => {
                     <div className="flex items-start justify-between mb-4">
                       <div className="flex-1">
                         <h3 className="font-semibold text-lg text-gray-800">{item.bilesen_adi}</h3>
+                        {item.seri_no && (
+                          <p className="text-xs text-blue-700 font-mono mt-1">Seri No: {item.seri_no}</p>
+                        )}
                         {item.aciklama && (
                           <p className="text-sm text-gray-600 mt-1">{item.aciklama}</p>
                         )}
@@ -2039,6 +2156,159 @@ const AdminPanel = () => {
             </Button>
             <Button onClick={handleCreateBilesenAdi}>
               {editMode ? 'Güncelle' : 'Oluştur'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Toplu Bileşen Adı Ekle Dialog */}
+      <Dialog open={showBulkBilesenDialog} onOpenChange={setShowBulkBilesenDialog}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Upload className="h-5 w-5 text-blue-600" />
+              Toplu Bileşen Adı Ekle
+            </DialogTitle>
+            <DialogDescription>
+              Excel şablonu indirip doldurun veya aşağıdan elle satır satır ekleyin.
+              Aynı bileşen adı varsa otomatik atlanır.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {/* Şablon İndir & Excel Yükle */}
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <FileSpreadsheet className="h-5 w-5 text-blue-700" />
+                  <span className="font-semibold text-blue-900">1) Excel ile Toplu Yükleme</span>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleDownloadBilesenTemplate}
+                  className="border-emerald-500 text-emerald-700 hover:bg-emerald-50"
+                >
+                  <Download className="h-4 w-4 mr-1" /> Şablon İndir
+                </Button>
+              </div>
+              <p className="text-xs text-blue-800">
+                Şablon sütunları: <b>Sıra No</b>, <b>Ekipman Adı</b> (zorunlu), <b>Seri No</b>, <b>Açıklama</b>.
+              </p>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="file"
+                  accept=".xlsx,.xls"
+                  onChange={(e) => setBulkBilesenFile(e.target.files?.[0] || null)}
+                  className="flex-1"
+                />
+                <Button
+                  onClick={handleBulkBilesenUpload}
+                  disabled={!bulkBilesenFile || bulkBilesenLoading}
+                  className="bg-blue-600 hover:bg-blue-700"
+                >
+                  {bulkBilesenLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                  ) : (
+                    <Upload className="h-4 w-4 mr-1" />
+                  )}
+                  Yükle
+                </Button>
+              </div>
+            </div>
+
+            {/* Manuel Toplu Satır Girişi */}
+            <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <Plus className="h-5 w-5 text-slate-700" />
+                  <span className="font-semibold text-slate-800">2) Manuel Satır Satır Ekle</span>
+                </div>
+                <Button size="sm" variant="outline" onClick={addBulkRow}>
+                  <Plus className="h-4 w-4 mr-1" /> Satır Ekle
+                </Button>
+              </div>
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                <div className="grid grid-cols-12 gap-2 text-xs font-medium text-slate-600 px-1">
+                  <div className="col-span-1">#</div>
+                  <div className="col-span-5">Ekipman Adı *</div>
+                  <div className="col-span-3">Seri No</div>
+                  <div className="col-span-2">Açıklama</div>
+                  <div className="col-span-1"></div>
+                </div>
+                {bulkBilesenRows.map((row, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                    <div className="col-span-1 text-sm text-slate-500 text-center">{idx + 1}</div>
+                    <Input
+                      className="col-span-5"
+                      placeholder="Örn: AR DİKME LW 2.00 M"
+                      value={row.bilesen_adi}
+                      onChange={(e) => updateBulkRow(idx, 'bilesen_adi', e.target.value)}
+                    />
+                    <Input
+                      className="col-span-3"
+                      placeholder="2617200"
+                      value={row.seri_no}
+                      onChange={(e) => updateBulkRow(idx, 'seri_no', e.target.value)}
+                    />
+                    <Input
+                      className="col-span-2"
+                      placeholder="(opsiyonel)"
+                      value={row.aciklama}
+                      onChange={(e) => updateBulkRow(idx, 'aciklama', e.target.value)}
+                    />
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="col-span-1 text-red-600 hover:bg-red-50"
+                      onClick={() => removeBulkRow(idx)}
+                      disabled={bulkBilesenRows.length === 1}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-end">
+                <Button
+                  onClick={handleBulkBilesenManual}
+                  disabled={bulkBilesenLoading}
+                  className="bg-slate-700 hover:bg-slate-800"
+                >
+                  {bulkBilesenLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                  ) : (
+                    <Save className="h-4 w-4 mr-1" />
+                  )}
+                  Tümünü Kaydet
+                </Button>
+              </div>
+            </div>
+
+            {/* Sonuç */}
+            {bulkBilesenResult && (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+                <div className="flex items-center gap-2 mb-2">
+                  <Check className="h-5 w-5 text-emerald-700" />
+                  <span className="font-semibold text-emerald-900">Sonuç</span>
+                </div>
+                <ul className="text-sm text-emerald-900 space-y-1">
+                  <li><b>{bulkBilesenResult.added}</b> bileşen eklendi.</li>
+                  <li>{bulkBilesenResult.skipped_existing ?? 0} kayıt zaten mevcut, atlandı.</li>
+                  <li>{bulkBilesenResult.skipped_empty ?? 0} boş satır atlandı.</li>
+                  {bulkBilesenResult.failed_rows && bulkBilesenResult.failed_rows.length > 0 && (
+                    <li className="text-rose-700">
+                      {bulkBilesenResult.failed_rows.length} satır hata verdi.
+                    </li>
+                  )}
+                </ul>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowBulkBilesenDialog(false)}>
+              Kapat
             </Button>
           </DialogFooter>
         </DialogContent>

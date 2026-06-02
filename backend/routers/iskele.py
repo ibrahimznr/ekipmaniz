@@ -93,6 +93,223 @@ async def delete_iskele_bilesen_adi(
     
     return {"message": "Bileşen adı silindi"}
 
+
+# ===== TOPLU EKLEME: Şablon İndir + Excel Yükle =====
+
+@router.get("/iskele-bilesen-adlari/template/excel")
+async def download_bilesen_adi_template(current_user: dict = Depends(get_current_user)):
+    """Boş şablon Excel dosyası indir"""
+    if current_user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Bilesen Adlari"
+
+    # Headers
+    headers = ["Sıra No", "Ekipman Adı", "Seri No", "Açıklama"]
+    header_fill = PatternFill(start_color="1E40AF", end_color="1E40AF", fill_type="solid")
+    header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    align_center = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    thin = Side(border_style="thin", color="CBD5E1")
+    border = Border(top=thin, bottom=thin, left=thin, right=thin)
+
+    for col_idx, h in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col_idx, value=h)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = align_center
+        cell.border = border
+
+    # Örnek satırlar
+    sample_rows = [
+        [1, "AR DİKME LW 2.00 M", "2617200", "Örnek - Ekipman adı (zorunlu), Seri No opsiyoneldir"],
+        [2, "BE O-ALÜ ERİŞİM PLATFORMU T9 1.57 M MERD.SİZ", "3871157", ""],
+        [3, "AR ÇAPRAZ ELEMAN LW 1.09X2.00 M", "2683109", ""],
+    ]
+    for r_idx, row in enumerate(sample_rows, 2):
+        for c_idx, val in enumerate(row, 1):
+            cell = ws.cell(row=r_idx, column=c_idx, value=val)
+            cell.border = border
+            cell.alignment = Alignment(horizontal="left" if c_idx == 2 else "center", vertical="center", wrap_text=True)
+
+    # Sütun genişlikleri
+    ws.column_dimensions["A"].width = 10
+    ws.column_dimensions["B"].width = 50
+    ws.column_dimensions["C"].width = 18
+    ws.column_dimensions["D"].width = 40
+    ws.row_dimensions[1].height = 28
+
+    # Talimat sayfası
+    ws2 = wb.create_sheet("Talimatlar")
+    instructions = [
+        "EKOS - İskele Bileşen Adları Toplu Yükleme Şablonu",
+        "",
+        "1. 'Bilesen Adlari' sekmesinde her satıra bir bileşen ekleyin.",
+        "2. 'Ekipman Adı' alanı zorunludur. Boş satırlar atlanır.",
+        "3. 'Sıra No' bilgi amaçlıdır; sistem otomatik sıralar.",
+        "4. 'Seri No' opsiyoneldir (varsa yazın).",
+        "5. 'Açıklama' opsiyoneldir.",
+        "6. Aynı bileşen adı tekrar yüklenirse atlanır (yinelenenler eklenmez).",
+        "7. Dosyayı kaydedip 'Toplu Yükle' butonu ile sisteme yükleyin.",
+    ]
+    for r_idx, txt in enumerate(instructions, 1):
+        c = ws2.cell(row=r_idx, column=1, value=txt)
+        if r_idx == 1:
+            c.font = Font(bold=True, size=14, color="1E40AF")
+        elif r_idx in (3, 4, 5, 6, 7, 8, 9):
+            c.font = Font(size=11)
+    ws2.column_dimensions["A"].width = 80
+
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+    return StreamingResponse(
+        output,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="iskele_bilesen_adlari_sablon.xlsx"'}
+    )
+
+
+@router.post("/iskele-bilesen-adlari/bulk-upload")
+async def bulk_upload_bilesen_adlari(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user)
+):
+    """Doldurulmuş şablonu yükleyip toplu bileşen adı ekle"""
+    if current_user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
+
+    if not file.filename.lower().endswith((".xlsx", ".xls")):
+        raise HTTPException(status_code=400, detail="Sadece Excel (.xlsx) dosyaları kabul edilir")
+
+    try:
+        content = await file.read()
+        wb = load_workbook(io.BytesIO(content), data_only=True)
+        # 'Bilesen Adlari' sekmesini tercih et; yoksa ilk sekme
+        if "Bilesen Adlari" in wb.sheetnames:
+            ws = wb["Bilesen Adlari"]
+        else:
+            ws = wb.active
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Excel dosyası okunamadı: {e}")
+
+    added = 0
+    skipped_existing = 0
+    skipped_empty = 0
+    failed_rows = []
+
+    # Header'ı algıla: ilk satır
+    first_row = [str(c.value).strip().lower() if c.value is not None else "" for c in ws[1]]
+
+    # Sütun indeksleri (varsayılan: A=sıra, B=ekipman adı, C=seri no, D=açıklama)
+    idx_ad = 1  # B
+    idx_seri = 2  # C
+    idx_aciklama = 3  # D
+
+    # Header eşleştirmesi
+    for i, h in enumerate(first_row):
+        if "ekipman" in h or "bileşen" in h or "bilesen" in h or h == "ad":
+            idx_ad = i
+        elif "seri" in h:
+            idx_seri = i
+        elif "açıklama" in h or "aciklama" in h:
+            idx_aciklama = i
+
+    # 2. satırdan itibaren oku
+    rows = list(ws.iter_rows(min_row=2, values_only=True))
+
+    for row_no, row in enumerate(rows, 2):
+        try:
+            if not row or idx_ad >= len(row):
+                skipped_empty += 1
+                continue
+            ad_val = row[idx_ad]
+            if ad_val is None or str(ad_val).strip() == "":
+                skipped_empty += 1
+                continue
+            bilesen_adi = str(ad_val).strip()
+
+            # Seri No
+            seri_no = None
+            if idx_seri < len(row) and row[idx_seri] is not None:
+                seri_no_raw = row[idx_seri]
+                if isinstance(seri_no_raw, float) and seri_no_raw.is_integer():
+                    seri_no = str(int(seri_no_raw))
+                else:
+                    seri_no = str(seri_no_raw).strip() or None
+
+            # Açıklama
+            aciklama = None
+            if idx_aciklama < len(row) and row[idx_aciklama] is not None:
+                aciklama = str(row[idx_aciklama]).strip() or None
+
+            # Mevcut mu?
+            existing = await db.iskele_bilesen_adlari.find_one({"bilesen_adi": bilesen_adi}, {"_id": 0})
+            if existing:
+                skipped_existing += 1
+                continue
+
+            doc = {
+                "id": str(uuid.uuid4()),
+                "bilesen_adi": bilesen_adi,
+                "seri_no": seri_no,
+                "aciklama": aciklama,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+            await db.iskele_bilesen_adlari.insert_one(doc)
+            added += 1
+        except Exception as e:
+            failed_rows.append({"row": row_no, "error": str(e)})
+
+    return {
+        "message": "Toplu yükleme tamamlandı",
+        "added": added,
+        "skipped_existing": skipped_existing,
+        "skipped_empty": skipped_empty,
+        "failed_rows": failed_rows,
+        "total_processed": added + skipped_existing + skipped_empty + len(failed_rows),
+    }
+
+
+@router.post("/iskele-bilesen-adlari/bulk-create")
+async def bulk_create_bilesen_adlari(
+    items: List[dict],
+    current_user: dict = Depends(get_current_user)
+):
+    """JSON ile birden çok bileşen adı ekle (manuel toplu satır girişi için)"""
+    if current_user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
+
+    added = 0
+    skipped_existing = 0
+    skipped_empty = 0
+    for item in items:
+        ad = (item.get("bilesen_adi") or "").strip()
+        if not ad:
+            skipped_empty += 1
+            continue
+        existing = await db.iskele_bilesen_adlari.find_one({"bilesen_adi": ad}, {"_id": 0})
+        if existing:
+            skipped_existing += 1
+            continue
+        doc = {
+            "id": str(uuid.uuid4()),
+            "bilesen_adi": ad,
+            "seri_no": (item.get("seri_no") or None),
+            "aciklama": (item.get("aciklama") or None),
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        await db.iskele_bilesen_adlari.insert_one(doc)
+        added += 1
+
+    return {
+        "message": "Toplu ekleme tamamlandı",
+        "added": added,
+        "skipped_existing": skipped_existing,
+        "skipped_empty": skipped_empty,
+    }
+
 # ==================== İSKELE BİLEŞENLERİ ====================
 
 @router.get("/iskele-bilesenleri")
