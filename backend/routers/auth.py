@@ -325,3 +325,71 @@ async def change_password(password_data: PasswordChange, current_user: dict = De
     )
     
     return {"message": "Şifre başarıyla değiştirildi"}
+
+
+@router.post("/admin/bootstrap")
+async def bootstrap_admin(payload: dict):
+    """
+    Production'da ilk admin'i bootstrap etmek için one-time endpoint.
+    Güvenlik: ADMIN_BOOTSTRAP_TOKEN env değişkenine sahip olan kişi çağırabilir.
+
+    Kullanım:
+        curl -X POST https://ekipmaniz.com/api/auth/admin/bootstrap \
+          -H "Content-Type: application/json" \
+          -d '{"token":"<ADMIN_BOOTSTRAP_TOKEN>","email":"admin@ekipmaniz.com","password":"<güçlü-şifre>","username":"admin"}'
+
+    Eğer kullanıcı varsa: rolünü 'admin' yapar + email_verified=True + şifresini günceller.
+    Yoksa: yeni admin oluşturur.
+    Eğer ADMIN_BOOTSTRAP_TOKEN env'i yoksa endpoint 403 döner.
+    """
+    bootstrap_token = os.environ.get("ADMIN_BOOTSTRAP_TOKEN")
+    if not bootstrap_token:
+        raise HTTPException(status_code=403, detail="Bootstrap devre dışı (ADMIN_BOOTSTRAP_TOKEN env değişkeni tanımlı değil)")
+
+    provided = payload.get("token")
+    if not provided or provided != bootstrap_token:
+        raise HTTPException(status_code=403, detail="Geçersiz bootstrap token")
+
+    email = (payload.get("email") or "").strip().lower()
+    password = payload.get("password") or ""
+    username = payload.get("username") or (email.split("@")[0] if email else "")
+
+    if not email or not password or len(password) < 6:
+        raise HTTPException(status_code=400, detail="Email ve en az 6 karakter şifre zorunlu")
+
+    pwd_hash = get_password_hash(password)
+    existing = await db.users.find_one({"email": email})
+
+    if existing:
+        await db.users.update_one(
+            {"email": email},
+            {"$set": {
+                "password": pwd_hash,
+                "role": "admin",
+                "email_verified": True,
+                "username": username,
+            }}
+        )
+        action = "updated"
+    else:
+        from models.user import User
+        new_user = User(
+            username=username,
+            email=email,
+            password=pwd_hash,
+            role="admin",
+            email_verified=True,
+        )
+        doc = new_user.model_dump()
+        doc["created_at"] = doc["created_at"].isoformat()
+        await db.users.insert_one(doc)
+        action = "created"
+
+    logger.info(f"Admin bootstrap: {action} {email}")
+    return {
+        "action": action,
+        "email": email,
+        "username": username,
+        "role": "admin",
+        "message": f"Admin {action}. Artık {email} ile giriş yapabilirsiniz.",
+    }
