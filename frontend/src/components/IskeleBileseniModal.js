@@ -210,14 +210,33 @@ const IskeleBileseniModal = ({ open, onClose, onSuccess, editData = null }) => {
             <Label htmlFor="bilesen-adi">
               Bileşen Adı <span className="text-red-500">*</span>
             </Label>
-            <Select value={formData.bileşen_adi} onValueChange={(value) => handleChange('bileşen_adi', value)}>
+            <Select
+              value={formData.bileşen_adi}
+              onValueChange={(value) => {
+                // Find selected bilesen and auto-fill malzeme_kodu with its seri_no
+                const selected = bilesenAdlari.find((b) => b.bilesen_adi === value);
+                setFormData((prev) => ({
+                  ...prev,
+                  bileşen_adi: value,
+                  // Only overwrite malzeme_kodu if it's empty or matches a previous auto-filled seri_no
+                  malzeme_kodu: selected?.seri_no
+                    ? String(selected.seri_no)
+                    : prev.malzeme_kodu,
+                }));
+              }}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Bileşen adını seçin" />
               </SelectTrigger>
               <SelectContent>
                 {bilesenAdlari.map((item) => (
                   <SelectItem key={item.id} value={item.bilesen_adi}>
-                    {item.bilesen_adi}
+                    <div className="flex items-center justify-between gap-3 w-full">
+                      <span>{item.bilesen_adi}</span>
+                      {item.seri_no && (
+                        <span className="text-xs text-blue-600 font-mono">#{item.seri_no}</span>
+                      )}
+                    </div>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -239,9 +258,12 @@ const IskeleBileseniModal = ({ open, onClose, onSuccess, editData = null }) => {
                 id="malzeme-kodu"
                 value={formData.malzeme_kodu}
                 onChange={(e) => handleChange('malzeme_kodu', e.target.value)}
-                placeholder="Örn: ISK-001"
+                placeholder="Bileşen seçildiğinde otomatik dolar (Örn: ISK-001)"
                 required
               />
+              <p className="text-[11px] text-gray-500">
+                Bileşen adı seçildiğinde seri numarası otomatik gelir. Gerekirse düzenleyebilirsin.
+              </p>
             </div>
 
             <div className="space-y-2">
