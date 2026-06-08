@@ -1048,18 +1048,34 @@ async def get_iskele_bilesenleri_filtered_stats(
     if bilesen_adi_search:
         search_lower = bilesen_adi_search.lower()
         bilesenleri = [b for b in bilesenleri if search_lower in (b.get('bileşen_adi', '') or '').lower()]
-    
-    total = len(bilesenleri)
-    uygun = sum(1 for b in bilesenleri if b.get('uygunluk') == 'Uygun')
-    uygun_degil = sum(1 for b in bilesenleri if b.get('uygunluk') == 'Uygun Değil')
+
+    def _adet(b):
+        """bileşen_adedi alanını güvenli şekilde integer olarak döndür."""
+        val = b.get('bileşen_adedi')
+        try:
+            if val is None or val == '':
+                return 0
+            return int(float(val))
+        except (ValueError, TypeError):
+            return 0
+
+    # Belge (kayıt) sayısı — referans için
+    total_records = len(bilesenleri)
+
+    # Adet bazlı toplamlar (sahadaki gerçek miktar)
+    total = sum(_adet(b) for b in bilesenleri)
+    uygun = sum(_adet(b) for b in bilesenleri if b.get('uygunluk') == 'Uygun')
+    uygun_degil = sum(_adet(b) for b in bilesenleri if b.get('uygunluk') == 'Uygun Değil')
+
+    # Uygunluk oranı (adet bazlı)
     uygunluk_orani = round((uygun / total) * 100, 1) if total > 0 else 0
     
-    # Bileşen dağılımı
+    # Bileşen dağılımı (adet bazlı toplam — zaten doğruydu)
     bilesen_map = {}
     for b in bilesenleri:
         adi = b.get('bileşen_adi')
         if adi:
-            bilesen_map[adi] = bilesen_map.get(adi, 0) + b.get('bileşen_adedi', 1)
+            bilesen_map[adi] = bilesen_map.get(adi, 0) + _adet(b)
     
     bilesen_dagilim = [
         {"bileşen_adi": k, "count": v}
@@ -1067,10 +1083,15 @@ async def get_iskele_bilesenleri_filtered_stats(
     ]
     
     return {
+        # Adet bazlı (saha gerçeği)
         "total": total,
         "uygun": uygun,
         "uygun_degil": uygun_degil,
         "uygunluk_orani": uygunluk_orani,
+        # Dashboard widget'ı eski anahtar adlarıyla uyumlu olsun diye
+        "toplam": total,
+        # Belge sayısı (kaç farklı kayıt var — referans amaçlı)
+        "total_records": total_records,
         "bilesen_dagilim": bilesen_dagilim
     }
 
