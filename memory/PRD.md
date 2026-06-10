@@ -41,6 +41,9 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
    - Yeni public endpoint: `GET /api/duyurular/latest` (auth gerektirmez)
    - Responsive: mobilde navbar formu gizlenir, dikey login kartı gösterilir
    - Renk paleti: logoya uygun teal/cyan (#0e7490 → #06b6d4)
+5. **Mobil Alt Menü Çakışma Düzeltmesi**:
+   - `index.css`: `@media (max-width: 768px)` içinde `.main-mobile-bottom-safe` → `padding-bottom: calc(env(safe-area-inset-bottom) + 80px)`
+   - `Layout.js`: `<main>` elemanına sınıf eklendi; alt sabit nav (z-50) artık içeriği kapatmıyor
 
 ## API Uç Noktaları (önemli)
 - `POST /api/auth/register` (firma doğrulamalı), `POST /api/auth/admin/bootstrap`

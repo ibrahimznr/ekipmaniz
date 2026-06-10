@@ -167,6 +167,16 @@ code {
 }
 
 /* Mobile-specific responsive styles */
+@media (max-width: 768px) {
+
+    /* Alt sabit navigasyon menüsünün içeriği kapatmaması için
+       ana içerik alanına menü yüksekliği + güvenli alan kadar boşluk */
+    .main-mobile-bottom-safe {
+        padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 80px) !important;
+    }
+}
+
+/* Mobile-specific responsive styles */
 @media (max-width: 640px) {
 
     /* Smaller padding for mobile */
