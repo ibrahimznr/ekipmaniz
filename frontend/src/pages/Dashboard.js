@@ -18,6 +18,7 @@ import MakineWidget from '@/components/dashboard/widgets/MakineWidget';
 import VocabularyWidget from '@/components/dashboard/widgets/VocabularyWidget';
 import CekilisKombinasyonWidget from '@/components/dashboard/widgets/CekilisKombinasyonWidget';
 import HafizaOyunuWidget from '@/components/dashboard/widgets/HafizaOyunuWidget';
+import StokDetayWidget from '@/components/dashboard/widgets/StokDetayWidget';
 
 const STORAGE_KEY = 'ekos_dashboard_widgets_v1';
 
@@ -26,6 +27,7 @@ const TECHNICAL_WIDGETS = [
   { key: 'metrajGDraft', label: 'Metraj & G-Draft', color: 'bg-emerald-500' },
   { key: 'iskele', label: 'İskele Modülleri', color: 'bg-indigo-500' },
   { key: 'makine', label: 'Makine Takip', color: 'bg-amber-500' },
+  { key: 'stokDetay', label: 'Bileşen Stok Detay Tablosu', color: 'bg-cyan-600' },
 ];
 
 const UTILITY_WIDGETS = [
@@ -111,6 +113,12 @@ const Dashboard = () => {
             {visible.iskele !== false && <IskeleWidget />}
             {visible.makine !== false && <MakineWidget />}
           </div>
+          {/* Bileşen Stok Detay Tablosu - tam genişlik */}
+          {visible.stokDetay !== false && (
+            <div className="mt-4">
+              <StokDetayWidget />
+            </div>
+          )}
           {!Object.entries(visible).some(([k, v]) => TECHNICAL_WIDGETS.find(w => w.key === k) && v) && (
             <p className="text-sm text-gray-500 italic px-2 py-4 bg-gray-50 rounded">
               Teknik panel kapalı. "Düzenle" butonundan açabilirsiniz.

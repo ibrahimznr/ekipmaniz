@@ -1096,6 +1096,40 @@ async def get_iskele_bilesenleri_filtered_stats(
     }
 
 
+@router.get("/iskele-bilesenleri/stats/stok-detay")
+async def get_iskele_stok_detay(current_user: dict = Depends(get_current_user)):
+    """Bileşen adına göre gruplanmış stok detayı (Dashboard tablosu için)"""
+    query = {}
+    # Viewer rolü sadece kendi firmasının stoğunu görür
+    if current_user.get("role") == "viewer" and current_user.get("firma_adi"):
+        query["firma_adi"] = current_user.get("firma_adi")
+
+    pipeline = [
+        {"$match": query},
+        {"$group": {
+            "_id": "$bileşen_adi",
+            "toplam_stok": {"$sum": {"$convert": {
+                "input": "$bileşen_adedi", "to": "double",
+                "onError": 0, "onNull": 0
+            }}},
+            "malzeme_kodu": {"$first": "$malzeme_kodu"},
+            "firma_adi": {"$first": "$firma_adi"},
+        }},
+        {"$sort": {"_id": 1}},
+    ]
+
+    rows = await db.iskele_bilesenleri.aggregate(pipeline).to_list(10000)
+    return [
+        {
+            "bilesen_adi": r["_id"] or "Bilinmeyen",
+            "malzeme_kodu": r.get("malzeme_kodu") or "-",
+            "toplam_stok": int(r.get("toplam_stok") or 0),
+            "firma_adi": r.get("firma_adi") or "-",
+        }
+        for r in rows
+    ]
+
+
 @router.get("/iskele-bilesenleri/filter-options")
 async def get_iskele_filter_options(current_user: dict = Depends(get_current_user)):
     """Filtreleme için firma ve proje listesini getir"""

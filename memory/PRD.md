@@ -44,6 +44,9 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
 5. **Mobil Alt Menü Çakışma Düzeltmesi**:
    - `index.css`: `@media (max-width: 768px)` içinde `.main-mobile-bottom-safe` → `padding-bottom: calc(env(safe-area-inset-bottom) + 80px)`
    - `Layout.js`: `<main>` elemanına sınıf eklendi; alt sabit nav (z-50) artık içeriği kapatmıyor
+6. **Bileşen Stok Detay Tablosu (Dashboard widget)**:
+   - Backend: `GET /api/iskele-bilesenleri/stats/stok-detay` — `$group` by `bileşen_adi`, `$sum` (string→double `$convert` ile güvenli) `bileşen_adedi`, `$first` malzeme_kodu/firma_adi; viewer rolü kendi firmasıyla sınırlı
+   - Frontend: `StokDetayWidget.js` — aranabilir tablo (bileşen/kod/firma), anlık filtrelenmiş toplam adet kutusu, sticky başlık, yatay+dikey scroll (mobil responsive), widget customizer'a eklendi (`stokDetay` anahtarı)
 
 ## API Uç Noktaları (önemli)
 - `POST /api/auth/register` (firma doğrulamalı), `POST /api/auth/admin/bootstrap`
