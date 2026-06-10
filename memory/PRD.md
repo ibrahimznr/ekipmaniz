@@ -1,0 +1,50 @@
+# Ekipmanİz - PRD
+
+## Orijinal Problem Bildirimi
+GitHub deposunun (`ibrahimznr/ekos2.git`) tam klonu: React frontend + FastAPI backend + MongoDB.
+Email/şifre kaydı (Google login yok), varsayılan admin (`admin`/`***KALDIRILDI***`).
+Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çizimleri, çekiliş, zeka oyunları, İngilizce kelime havuzu.
+3. parti API bağımlılığı yok. Marka: "Ekipmanİz - Ekipmanın Dijital İzi". Production: https://ekipmaniz.com
+
+## Mimari
+- Backend: FastAPI (`/app/backend`), routers/ + models/ yapısı, MongoDB (Motor async)
+- Frontend: React + Tailwind + shadcn/ui (`/app/frontend`), sayfalar `src/pages/`, bileşenler `src/components/`
+- PDF: ReportLab (Türkçe font: Liberation Sans), ZIP export: zipstream-ng + BackgroundTasks
+- Görseller: base64 olarak MongoDB'de saklanıyor (gorseller / medya alanları)
+
+## Tamamlanan İşler
+### Önceki oturumlar
+- Repo klonu, ortam kurulumu, "EKOS" → "Ekipmanİz" rebranding, Kombinasyonlar modülü kaldırıldı
+- G-Draft modülü: Canvas UI, modeller, ReportLab PDF (Türkçe karakter desteği)
+- Modüler widget tabanlı Dashboard
+- İskele bileşenleri: Excel toplu yükleme, async/streaming ZIP export (>200 kayıt → background task + progress polling)
+- Kayıt akışı: firma adı `projeler` koleksiyonuna karşı doğrulama (case-insensitive)
+- Production admin bootstrap endpoint (`POST /api/auth/admin/bootstrap`, env token ile)
+- Dashboard İskele istatistikleri: `bileşen_adedi` toplamı (doküman sayısı değil)
+
+### 10 Haziran 2026 (bu oturum)
+1. **Mobil Kamera Entegrasyonu + Sıkıştırma** (`DragDropImageUpload.js`):
+   - "Fotoğraf Çek" butonu: `input type=file accept=image/* capture=environment`
+   - Yükleme öncesi otomatik sıkıştırma: max 1280px, JPEG %80 (canvas tabanlı)
+   - Anlık önizleme; İskele Bileşen Ekle ve Yeni Rapor Ekle modallarında geçerli
+2. **İskele Bileşenleri kart görünümü**: kartlarda görsel küçük resmi + belirgin "Toplam Adet" kutusu (`bileşen_adedi`)
+3. **Duyurular Modülü** (Blogger tarzı):
+   - Backend: `duyurular` koleksiyonu (baslik, metin, medya[], created_at), `/api/duyurular` CRUD
+   - Yetki: tüm giriş yapanlar görüntüler; ekle/düzenle/sil sadece admin (403)
+   - Frontend: sidebar "Duyurular" sekmesi, blogger akışı (en yeni üstte), çoklu fotoğraf, lightbox, admin düzenle/sil
+   - Test: 14/14 backend, tüm frontend akışları geçti (`/app/test_reports/iteration_1.json`)
+   - Test dosyası: `/app/backend/tests/test_duyurular.py`
+
+## API Uç Noktaları (önemli)
+- `POST /api/auth/register` (firma doğrulamalı), `POST /api/auth/admin/bootstrap`
+- `GET/POST /api/duyurular`, `PUT/DELETE /api/duyurular/{id}` (yazma: admin)
+- `GET /api/iskele-bilesenleri/export/zip` (200 ya da 202 background), `/export/status/{task_id}`
+- `GET /api/iskele-bilesenleri/stats/filtered`
+
+## Backlog / Sonraki Adımlar
+- P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
+- P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
+- P2: `IskeleBileseniModal` form alanlarına data-testid eklenmesi (test kolaylığı)
+
+## Notlar
+- Production ortamı kullanıcı tarafından deploy edildi; hatalarda önce "preview mı production mı?" sorulmalı.
