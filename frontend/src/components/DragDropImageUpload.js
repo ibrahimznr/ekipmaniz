@@ -1,17 +1,60 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { X, Upload, Image as ImageIcon } from 'lucide-react';
+import { X, Upload, Image as ImageIcon, Camera, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+
+// Görsel sıkıştırma: en büyük kenar 1280px, JPEG %80 kalite
+const compressImage = (file) =>
+  new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const MAX_DIM = 1280;
+      let { width, height } = img;
+      if (width > MAX_DIM || height > MAX_DIM) {
+        const scale = MAX_DIM / Math.max(width, height);
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+      URL.revokeObjectURL(objectUrl);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            resolve(null);
+            return;
+          }
+          const baseName = (file.name || 'foto').replace(/\.[^.]+$/, '');
+          const compressedFile = new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' });
+          const reader = new FileReader();
+          reader.onloadend = () => resolve({ file: compressedFile, dataUrl: reader.result });
+          reader.readAsDataURL(blob);
+        },
+        'image/jpeg',
+        0.8
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(null);
+    };
+    img.src = objectUrl;
+  });
 
 const DragDropImageUpload = ({ 
   images = [], 
   onChange, 
   maxImages = 3,
   label = "Görseller",
-  onFilesChange // NEW: callback for actual File objects
+  onFilesChange // callback for actual (compressed) File objects
 }) => {
   const [dragActive, setDragActive] = useState(false);
+  const [processing, setProcessing] = useState(false);
   const fileInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
 
   // Handle paste event
   useEffect(() => {
@@ -38,7 +81,7 @@ const DragDropImageUpload = ({
     return () => document.removeEventListener('paste', handlePaste);
   }, [images]);
 
-  const handleFiles = (fileList) => {
+  const handleFiles = async (fileList) => {
     const files = Array.from(fileList);
     
     if (images.length + files.length > maxImages) {
@@ -46,38 +89,38 @@ const DragDropImageUpload = ({
       return;
     }
 
-    const validFiles = [];
-    const base64Images = [];
-    let processedCount = 0;
-
-    files.forEach(file => {
+    const validFiles = files.filter((file) => {
       if (!file.type.startsWith('image/')) {
         toast.error(`${file.name} bir görsel dosyası değil`);
-        return;
+        return false;
       }
-
-      // Check file size (max 5MB)
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error(`${file.name} çok büyük (max 5MB)`);
-        return;
+      // Kamera fotoğrafları büyük olabilir; sıkıştırma öncesi 20MB sınırı
+      if (file.size > 20 * 1024 * 1024) {
+        toast.error(`${file.name} çok büyük (max 20MB)`);
+        return false;
       }
-
-      validFiles.push(file);
-
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        base64Images.push(reader.result);
-        processedCount++;
-        
-        if (processedCount === validFiles.length) {
-          onChange([...images, ...base64Images]);
-          if (onFilesChange) {
-            onFilesChange(validFiles);
-          }
-        }
-      };
-      reader.readAsDataURL(file);
+      return true;
     });
+
+    if (validFiles.length === 0) return;
+
+    setProcessing(true);
+    try {
+      const results = await Promise.all(validFiles.map((f) => compressImage(f)));
+      const succeeded = results.filter(Boolean);
+
+      if (succeeded.length === 0) {
+        toast.error('Görseller işlenemedi');
+        return;
+      }
+
+      onChange([...images, ...succeeded.map((r) => r.dataUrl)]);
+      if (onFilesChange) {
+        onFilesChange(succeeded.map((r) => r.file));
+      }
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const handleDrag = (e) => {
@@ -104,6 +147,8 @@ const DragDropImageUpload = ({
     if (e.target.files && e.target.files.length > 0) {
       handleFiles(e.target.files);
     }
+    // Aynı dosya tekrar seçilebilsin diye input'u sıfırla
+    e.target.value = '';
   };
 
   const removeImage = (index) => {
@@ -150,54 +195,86 @@ const DragDropImageUpload = ({
 
       {/* Upload Area */}
       {images.length < maxImages && (
-        <div
-          onDragEnter={handleDrag}
-          onDragLeave={handleDrag}
-          onDragOver={handleDrag}
-          onDrop={handleDrop}
-          className={`border-2 border-dashed rounded-lg p-6 text-center transition-all cursor-pointer ${
-            dragActive 
-              ? 'border-blue-500 bg-blue-50' 
-              : 'border-gray-300 hover:border-blue-400 hover:bg-gray-50'
-          }`}
-          onClick={() => fileInputRef.current?.click()}
-        >
+        <>
+          <div
+            onDragEnter={handleDrag}
+            onDragLeave={handleDrag}
+            onDragOver={handleDrag}
+            onDrop={handleDrop}
+            className={`border-2 border-dashed rounded-lg p-6 text-center transition-all cursor-pointer ${
+              dragActive 
+                ? 'border-blue-500 bg-blue-50' 
+                : 'border-gray-300 hover:border-blue-400 hover:bg-gray-50'
+            }`}
+            onClick={() => !processing && fileInputRef.current?.click()}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleChange}
+              className="hidden"
+              data-testid="image-file-input"
+            />
+            
+            <div className="flex flex-col items-center gap-2">
+              {processing ? (
+                <>
+                  <Loader2 className="h-10 w-10 text-blue-500 animate-spin" />
+                  <p className="text-sm font-medium text-blue-600">
+                    Görseller sıkıştırılıyor...
+                  </p>
+                </>
+              ) : dragActive ? (
+                <>
+                  <Upload className="h-10 w-10 text-blue-500 animate-bounce" />
+                  <p className="text-sm font-medium text-blue-600">
+                    Bırak ve yükle
+                  </p>
+                </>
+              ) : (
+                <>
+                  <ImageIcon className="h-10 w-10 text-gray-400" />
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium text-gray-700">
+                      Görselleri sürükle-bırak
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      veya tıklayarak seç ya da Ctrl+V ile yapıştır
+                    </p>
+                  </div>
+                  <Button type="button" variant="outline" size="sm" className="mt-2">
+                    <Upload className="h-4 w-4 mr-2" />
+                    Dosya Seç
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Kamera ile Fotoğraf Çek */}
           <input
-            ref={fileInputRef}
+            ref={cameraInputRef}
             type="file"
             accept="image/*"
-            multiple
+            capture="environment"
             onChange={handleChange}
             className="hidden"
+            data-testid="camera-file-input"
           />
-          
-          <div className="flex flex-col items-center gap-2">
-            {dragActive ? (
-              <>
-                <Upload className="h-10 w-10 text-blue-500 animate-bounce" />
-                <p className="text-sm font-medium text-blue-600">
-                  Bırak ve yükle
-                </p>
-              </>
-            ) : (
-              <>
-                <ImageIcon className="h-10 w-10 text-gray-400" />
-                <div className="space-y-1">
-                  <p className="text-sm font-medium text-gray-700">
-                    Görselleri sürükle-bırak
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    veya tıklayarak seç ya da Ctrl+V ile yapıştır
-                  </p>
-                </div>
-                <Button type="button" variant="outline" size="sm" className="mt-2">
-                  <Upload className="h-4 w-4 mr-2" />
-                  Dosya Seç
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={processing}
+            onClick={() => cameraInputRef.current?.click()}
+            className="w-full border-blue-500 text-blue-700 hover:bg-blue-50"
+            data-testid="camera-capture-button"
+          >
+            <Camera className="h-4 w-4 mr-2" />
+            Fotoğraf Çek
+          </Button>
+        </>
       )}
 
       {images.length >= maxImages && (

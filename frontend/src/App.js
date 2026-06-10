@@ -28,6 +28,7 @@ import MetrajCetveli from '@/pages/MetrajCetveli';
 
 // G-Draft
 import GDraft from '@/pages/GDraft';
+import Duyurular from '@/pages/Duyurular';
 
 // Public Pages
 import PublicRaporView from '@/pages/PublicRaporView';
@@ -205,6 +206,15 @@ function App() {
               element={
                 <ProtectedRoute>
                   <GDraft />
+                </ProtectedRoute>
+              }
+            />
+            {/* Duyurular Route */}
+            <Route
+              path="/duyurular"
+              element={
+                <ProtectedRoute>
+                  <Duyurular />
                 </ProtectedRoute>
               }
             />

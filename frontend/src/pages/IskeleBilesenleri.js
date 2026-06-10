@@ -46,7 +46,8 @@ import {
   Calendar,
   CheckCircle,
   XCircle,
-  FileArchive
+  FileArchive,
+  Layers
 } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -557,6 +558,37 @@ const IskeleBilesenleri = () => {
                         {bilesen.uygunluk}
                       </Badge>
                     </div>
+                  </div>
+
+                  {/* Bileşen Görseli */}
+                  {bilesen.gorseller && bilesen.gorseller.length > 0 && (
+                    <div className="relative">
+                      <img
+                        src={bilesen.gorseller[0]}
+                        alt={bilesen.bileşen_adi}
+                        className="w-full h-40 object-cover rounded-lg border border-gray-200"
+                        data-testid="bilesen-card-image"
+                      />
+                      {bilesen.gorseller.length > 1 && (
+                        <span className="absolute bottom-2 right-2 bg-black/60 text-white text-xs px-2 py-0.5 rounded">
+                          +{bilesen.gorseller.length - 1} görsel
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Toplam Adet */}
+                  <div
+                    className="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-lg px-3 py-2"
+                    data-testid="bilesen-card-adet"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Layers className="h-4 w-4 text-blue-600" />
+                      <span className="text-sm font-medium text-blue-700">Toplam Adet</span>
+                    </div>
+                    <span className="text-lg font-bold text-blue-700">
+                      {bilesen.bileşen_adedi || 1}
+                    </span>
                   </div>
 
                   {/* Malzeme Kodu */}

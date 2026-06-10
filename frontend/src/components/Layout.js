@@ -19,7 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LayoutDashboard, FileText, Shield, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil } from 'lucide-react';
+import { LayoutDashboard, FileText, Shield, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil, Megaphone } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/utils/api';
 import LanguageSelector from '@/components/LanguageSelector';
@@ -328,6 +328,25 @@ const Layout = ({ children }) => {
             )}
           </button>
 
+          {/* Duyurular */}
+          <button
+            onClick={() => navigate('/duyurular')}
+            className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition-all duration-200 ${
+              location.pathname === '/duyurular'
+                ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white shadow-md'
+                : 'text-gray-700 hover:bg-gray-100'
+            } ${!sidebarOpen ? 'justify-center' : ''}`}
+            title={!sidebarOpen ? 'Duyurular' : ''}
+            data-testid="nav-duyurular"
+          >
+            <Megaphone className={`h-5 w-5 flex-shrink-0 ${
+              location.pathname === '/duyurular' ? 'text-white' : 'text-orange-500'
+            }`} />
+            {sidebarOpen && (
+              <span className="font-medium">Duyurular</span>
+            )}
+          </button>
+
           {/* Çekiliş Dropdown - Only for admin */}
           {user.role === 'admin' && (
           <div className="pt-2 border-t border-gray-200 mt-2">
@@ -601,6 +620,22 @@ const Layout = ({ children }) => {
               >
                 <Pencil className="h-5 w-5 mr-3" />
                 G-Draft Röleve
+              </Button>
+
+              {/* Duyurular */}
+              <Button
+                variant={location.pathname === '/duyurular' ? 'default' : 'ghost'}
+                onClick={() => {
+                  navigate('/duyurular');
+                  setMobileMenuOpen(false);
+                }}
+                className={`w-full justify-start h-12 ${location.pathname === '/duyurular'
+                  ? 'bg-gradient-to-r from-orange-500 to-amber-600 text-white'
+                  : 'text-gray-700 hover:bg-gray-100'}`}
+                data-testid="mobile-nav-duyurular"
+              >
+                <Megaphone className="h-5 w-5 mr-3" />
+                Duyurular
               </Button>
 
               {/* Settings Button */}
