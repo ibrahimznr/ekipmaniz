@@ -34,10 +34,18 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
    - Frontend: sidebar "Duyurular" sekmesi, blogger akışı (en yeni üstte), çoklu fotoğraf, lightbox, admin düzenle/sil
    - Test: 14/14 backend, tüm frontend akışları geçti (`/app/test_reports/iteration_1.json`)
    - Test dosyası: `/app/backend/tests/test_duyurular.py`
+4. **Giriş Sayfası Yeniden Tasarımı** (`Login.js`):
+   - Navbar login: üstte tam genişlik şerit — solda logo+marka, sağda e-posta/şifre/Giriş Yap (inline) + Kayıt Ol
+   - Ana içerik: solda yüklenen kurumsal logo (`/ekipmaniz-logo.jpeg`) + slogan; sağda en güncel duyuru kartı
+   - Duyuru yoksa sağ alanda logo gösterilir (fallback)
+   - Yeni public endpoint: `GET /api/duyurular/latest` (auth gerektirmez)
+   - Responsive: mobilde navbar formu gizlenir, dikey login kartı gösterilir
+   - Renk paleti: logoya uygun teal/cyan (#0e7490 → #06b6d4)
 
 ## API Uç Noktaları (önemli)
 - `POST /api/auth/register` (firma doğrulamalı), `POST /api/auth/admin/bootstrap`
 - `GET/POST /api/duyurular`, `PUT/DELETE /api/duyurular/{id}` (yazma: admin)
+- `GET /api/duyurular/latest` (public, login sayfası duyuru kartı)
 - `GET /api/iskele-bilesenleri/export/zip` (200 ya da 202 background), `/export/status/{task_id}`
 - `GET /api/iskele-bilesenleri/stats/filtered`
 

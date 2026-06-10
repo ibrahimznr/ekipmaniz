@@ -1,18 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { Shield } from 'lucide-react';
+import { Megaphone, User, Calendar, LogIn, Loader2 } from 'lucide-react';
 import LanguageSelector from '@/components/LanguageSelector';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
-const LOGO_URL = '/ekos-logo.png';
+const LOGO_URL = '/ekipmaniz-logo.jpeg';
+
+const TEAL = '#0e7490';
+
+const formatDate = (dateStr) => {
+  if (!dateStr) return '';
+  return new Date(dateStr).toLocaleDateString('tr-TR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+};
 
 const Login = () => {
   const { t } = useTranslation();
@@ -20,6 +30,22 @@ const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [latestDuyuru, setLatestDuyuru] = useState(null);
+  const [duyuruLoading, setDuyuruLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchLatest = async () => {
+      try {
+        const response = await axios.get(`${API}/duyurular/latest`);
+        setLatestDuyuru(response.data || null);
+      } catch (error) {
+        setLatestDuyuru(null);
+      } finally {
+        setDuyuruLoading(false);
+      }
+    };
+    fetchLatest();
+  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -43,129 +69,215 @@ const Login = () => {
     }
   };
 
+  const LogoBlock = ({ className = '' }) => (
+    <img
+      src={LOGO_URL}
+      alt="Ekipmanİz - Ekipmanın Dijital İzi"
+      className={`object-contain ${className}`}
+      onError={(e) => {
+        e.target.style.display = 'none';
+      }}
+    />
+  );
+
   return (
-    <div className="min-h-screen flex" style={{ background: 'linear-gradient(135deg, #e8ecef 0%, #f0f4f8 50%, #e8ecef 100%)' }}>
-      {/* Language Selector - Top Right */}
-      <div className="absolute top-4 right-4 z-10">
-        <LanguageSelector variant="default" />
-      </div>
-
-      {/* Left Side - Logo Section (hidden on mobile) */}
-      <div className="hidden lg:flex lg:w-1/2 items-center justify-center p-8" style={{ background: 'linear-gradient(135deg, #e8ecef 0%, #f0f4f8 100%)' }}>
-        <div className="text-center">
-          <img
-            src={LOGO_URL}
-            alt="Ekipmanİz Logo"
-            className="w-full max-w-lg object-contain mx-auto"
-            style={{ maxHeight: '70vh' }}
-            onError={(e) => {
-              e.target.style.display = 'none';
-            }}
-          />
-        </div>
-      </div>
-
-      {/* Right Side - Login Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-md">
-          {/* Desktop Header - Ekipmanİz Title above form */}
-          <div className="hidden lg:block text-center mb-6">
-            <h1 className="text-3xl font-bold mb-2" style={{ fontFamily: 'IBM Plex Sans, sans-serif', color: '#1e40af' }}>
-              {t('common.appName')}
-            </h1>
-            <p className="text-base italic" style={{ color: '#3b82f6' }}>{t('common.appFullName')}</p>
-          </div>
-
-          {/* Mobile Logo (shown only on mobile) */}
-          <div className="lg:hidden text-center mb-8 animate-fade-in">
-            <div className="inline-flex items-center justify-center mb-4">
-              <img
-                src={LOGO_URL}
-                alt="Ekipmanİz Logo"
-                className="w-48 h-48 object-contain"
-                onError={(e) => {
-                  e.target.style.display = 'none';
-                }}
-              />
+    <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-50 via-cyan-50/40 to-slate-100">
+      {/* ===== Navbar / Header ===== */}
+      <header className="w-full bg-white border-b border-slate-200 shadow-sm sticky top-0 z-40" data-testid="login-navbar">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+          {/* Sol - Logo + Marka */}
+          <div className="flex items-center gap-3 min-w-0">
+            <LogoBlock className="h-14 w-auto" />
+            <div className="min-w-0">
+              <h1 className="text-xl font-bold leading-tight" style={{ color: TEAL }}>
+                Ekipmanİz
+              </h1>
+              <p className="text-xs text-slate-500 truncate">Ekipmanın Dijital İzi</p>
             </div>
-            <h1 className="text-3xl font-bold mb-2" style={{ fontFamily: 'IBM Plex Sans, sans-serif', color: '#1e40af' }}>
-              {t('common.appName')}
-            </h1>
-            <p className="text-base italic" style={{ color: '#3b82f6' }}>{t('common.appFullName')}</p>
           </div>
 
-          {/* Login Card */}
-          <Card className="glass-effect border-0 shadow-2xl animate-fade-in" data-testid="login-card">
-            <CardHeader className="space-y-1 pb-4">
-              <CardTitle className="text-2xl font-bold flex items-center gap-2" style={{ color: '#1e40af' }}>
-                <Shield className="w-6 h-6 text-blue-700" />
-                {t('auth.login')}
-              </CardTitle>
-              <CardDescription className="text-gray-600">
-                {t('auth.loginSubtitle')}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleLogin} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="email" className="font-medium" style={{ color: '#1e40af' }}>{t('auth.email')}</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="ornek@email.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    className="h-11 border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-                    data-testid="email-input"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password" className="font-medium" style={{ color: '#1e40af' }}>{t('auth.password')}</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    className="h-11 border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
-                    data-testid="password-input"
-                  />
-                </div>
-                <Button
-                  type="submit"
-                  className="w-full h-11 text-base font-semibold bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700 text-white shadow-md"
-                  disabled={loading}
-                  data-testid="login-button"
-                >
-                  {loading ? t('common.loading') : t('auth.login')}
-                </Button>
-              </form>
+          {/* Sağ - Navbar Login Formu (desktop) */}
+          <div className="hidden md:flex items-center gap-3">
+            <form onSubmit={handleLogin} className="flex items-center gap-2">
+              <Input
+                type="email"
+                placeholder={t('auth.email')}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="h-10 w-52 lg:w-60 border-slate-300 focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
+                data-testid="email-input"
+              />
+              <Input
+                type="password"
+                placeholder={t('auth.password')}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="h-10 w-40 lg:w-48 border-slate-300 focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
+                data-testid="password-input"
+              />
+              <Button
+                type="submit"
+                disabled={loading}
+                className="h-10 px-5 font-semibold text-white shadow-md"
+                style={{ background: 'linear-gradient(135deg, #0e7490 0%, #06b6d4 100%)' }}
+                data-testid="login-button"
+              >
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <LogIn className="h-4 w-4 mr-2" />
+                    {t('auth.login')}
+                  </>
+                )}
+              </Button>
+            </form>
+            <Button
+              variant="outline"
+              onClick={() => navigate('/register')}
+              className="h-10 border-cyan-700 text-cyan-800 hover:bg-cyan-50"
+              data-testid="register-link-button"
+            >
+              {t('auth.register')}
+            </Button>
+            <LanguageSelector variant="minimal" />
+          </div>
 
-              {/* Register Link */}
-              <div className="mt-6 pt-6 border-t border-gray-200">
-                <div className="text-center">
-                  <p className="text-sm text-gray-600 mb-3">{t('auth.noAccount')}</p>
-                  <Button
-                    variant="outline"
-                    className="w-full border-blue-600 text-blue-700 hover:bg-blue-50"
-                    onClick={() => navigate('/register')}
-                    data-testid="register-link-button"
-                  >
-                    {t('auth.register')}
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Footer */}
-          <p className="text-center text-gray-500 text-sm mt-6">
-            © 2025 {t('common.appName')} - {t('common.appFullName')}.
-          </p>
+          {/* Mobilde sadece dil seçici */}
+          <div className="md:hidden">
+            <LanguageSelector variant="minimal" />
+          </div>
         </div>
-      </div>
+      </header>
+
+      {/* ===== Ana İçerik ===== */}
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-14">
+        {/* Mobil Login Formu (navbar formu mobilde gizli) */}
+        <Card className="md:hidden mb-8 shadow-lg border-0" data-testid="mobile-login-card">
+          <CardContent className="pt-6">
+            <h2 className="text-lg font-bold mb-4 flex items-center gap-2" style={{ color: TEAL }}>
+              <LogIn className="h-5 w-5" />
+              {t('auth.login')}
+            </h2>
+            <form onSubmit={handleLogin} className="space-y-3">
+              <Input
+                type="email"
+                placeholder={t('auth.email')}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="h-11 border-slate-300"
+                data-testid="email-input-mobile"
+              />
+              <Input
+                type="password"
+                placeholder={t('auth.password')}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="h-11 border-slate-300"
+                data-testid="password-input-mobile"
+              />
+              <Button
+                type="submit"
+                disabled={loading}
+                className="w-full h-11 font-semibold text-white"
+                style={{ background: 'linear-gradient(135deg, #0e7490 0%, #06b6d4 100%)' }}
+                data-testid="login-button-mobile"
+              >
+                {loading ? t('common.loading') : t('auth.login')}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => navigate('/register')}
+                className="w-full h-11 border-cyan-700 text-cyan-800 hover:bg-cyan-50"
+                data-testid="register-link-button-mobile"
+              >
+                {t('auth.register')}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center">
+          {/* Sol - Logo / Slogan */}
+          <div className="flex flex-col items-center text-center animate-fade-in" data-testid="login-hero">
+            <LogoBlock className="w-full max-w-md lg:max-w-lg" />
+            <p className="mt-4 text-base lg:text-lg text-slate-600 max-w-md">
+              Ekipman periyodik kontrolleriniz, saha raporlarınız ve dijital rölöveleriniz tek platformda.
+            </p>
+          </div>
+
+          {/* Sağ - Duyurular */}
+          <div className="w-full" data-testid="login-duyuru-section">
+            {duyuruLoading ? (
+              <div className="flex items-center justify-center h-64">
+                <Loader2 className="h-8 w-8 animate-spin text-cyan-700" />
+              </div>
+            ) : latestDuyuru ? (
+              <div className="space-y-4">
+                <h2 className="text-lg font-bold flex items-center gap-2" style={{ color: TEAL }}>
+                  <span className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #0e7490 0%, #06b6d4 100%)' }}>
+                    <Megaphone className="h-5 w-5 text-white" />
+                  </span>
+                  Duyurular
+                </h2>
+                <Card
+                  className="shadow-lg border-0 border-l-4 overflow-hidden"
+                  style={{ borderLeft: `4px solid ${TEAL}` }}
+                  data-testid="login-duyuru-card"
+                >
+                  <CardContent className="p-6 space-y-4">
+                    <div>
+                      <h3 className="text-xl font-bold text-slate-800" data-testid="login-duyuru-baslik">
+                        {latestDuyuru.baslik}
+                      </h3>
+                      <div className="flex flex-wrap items-center gap-4 mt-2 text-xs text-slate-500">
+                        <span className="flex items-center gap-1">
+                          <User className="h-3.5 w-3.5" />
+                          {latestDuyuru.created_by_username || 'Yönetim'}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Calendar className="h-3.5 w-3.5" />
+                          {formatDate(latestDuyuru.created_at)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <p className="text-slate-700 whitespace-pre-wrap leading-relaxed line-clamp-6">
+                      {latestDuyuru.metin}
+                    </p>
+
+                    {latestDuyuru.medya && latestDuyuru.medya.length > 0 && (
+                      <img
+                        src={latestDuyuru.medya[0]}
+                        alt={latestDuyuru.baslik}
+                        className="w-full max-h-72 object-cover rounded-lg border border-slate-200"
+                        data-testid="login-duyuru-image"
+                      />
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            ) : (
+              // Duyuru yoksa logo göster
+              <div className="flex items-center justify-center" data-testid="login-duyuru-fallback-logo">
+                <LogoBlock className="w-full max-w-md opacity-90" />
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+
+      {/* ===== Footer ===== */}
+      <footer className="w-full bg-white border-t border-slate-200 py-4">
+        <p className="text-center text-sm text-slate-500">
+          © 2025 Ekipmanİz - Ekipmanın Dijital İzi. Tüm hakları saklıdır.
+        </p>
+      </footer>
     </div>
   );
 };

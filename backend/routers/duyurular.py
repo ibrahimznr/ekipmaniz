@@ -18,6 +18,13 @@ def _require_admin(current_user: dict):
         raise HTTPException(status_code=403, detail="Bu işlem için admin yetkisi gerekli")
 
 
+@router.get("/latest")
+async def get_latest_duyuru():
+    """En güncel duyuruyu getir (public - login sayfası için)"""
+    duyuru = await db.duyurular.find_one({}, {"_id": 0}, sort=[("created_at", -1)])
+    return duyuru
+
+
 @router.get("")
 async def get_duyurular(current_user: dict = Depends(get_current_user)):
     """Tüm duyuruları getir (en yeni en üstte)"""
