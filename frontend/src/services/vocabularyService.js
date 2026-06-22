@@ -102,6 +102,41 @@ const vocabularyService = {
         );
         return response.data;
     },
+
+    // Download Excel template
+    downloadTemplate: async () => {
+        const response = await axios.get(
+            `${API_URL}/api/vocabulary/excel/template`,
+            { headers: getAuthHeader(), responseType: 'blob' }
+        );
+        return response;
+    },
+
+    // Export all words to Excel
+    exportExcel: async () => {
+        const response = await axios.get(
+            `${API_URL}/api/vocabulary/excel/export`,
+            { headers: getAuthHeader(), responseType: 'blob' }
+        );
+        return response;
+    },
+
+    // Import words from Excel
+    importExcel: async (file) => {
+        const formData = new FormData();
+        formData.append('file', file);
+        const response = await axios.post(
+            `${API_URL}/api/vocabulary/excel/import`,
+            formData,
+            {
+                headers: {
+                    ...getAuthHeader(),
+                    'Content-Type': 'multipart/form-data',
+                },
+            }
+        );
+        return response.data;
+    },
 };
 
 export default vocabularyService;

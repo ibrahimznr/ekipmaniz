@@ -3,18 +3,25 @@
 Kelime öğrenme ve quiz sistemi için API endpoint'leri
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
+from fastapi.responses import StreamingResponse
 from typing import List, Optional
 from pydantic import BaseModel, Field
 from datetime import datetime, timezone
 import random
 import uuid
+import io
 from difflib import get_close_matches
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Font, PatternFill, Alignment
+from openpyxl.utils import get_column_letter
 
 from database import db
 from routers.auth import get_current_user
 
 router = APIRouter(prefix="/vocabulary", tags=["vocabulary"])
+
+VALID_WORD_TYPES = {"noun", "verb", "adjective", "adverb"}
 
 
 # Models
@@ -349,6 +356,221 @@ async def get_statistics(current_user=Depends(get_current_user)):
         "most_reviewed_word": most_reviewed_dict,
         "word_type_distribution": type_distribution,
         "recent_words": recent_words
+    }
+
+
+@router.get("/excel/template")
+async def download_excel_template(current_user=Depends(get_current_user)):
+    """Excel import için boş şablon indir"""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Kelime Şablonu"
+
+    headers = ["word", "meaning", "sentence", "word_type"]
+    header_font = Font(bold=True, color="FFFFFF", size=12)
+    header_fill = PatternFill(start_color="2563EB", end_color="2563EB", fill_type="solid")
+    header_align = Alignment(horizontal="center", vertical="center")
+
+    for col_idx, header in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col_idx, value=header)
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = header_align
+
+    examples = [
+        ["abandon", "terk etmek, vazgeçmek", "He had to abandon the project.", "verb"],
+        ["beautiful", "güzel", "She has a beautiful smile.", "adjective"],
+        ["quickly", "hızlıca", "He quickly finished his work.", "adverb"],
+    ]
+    for row_idx, row in enumerate(examples, 2):
+        for col_idx, value in enumerate(row, 1):
+            ws.cell(row=row_idx, column=col_idx, value=value)
+
+    # Info sheet
+    ws_info = wb.create_sheet("Talimatlar")
+    info_lines = [
+        "Kelime Havuzu Excel Import Talimatları",
+        "",
+        "1. İlk satırı (başlıklar) DEĞİŞTİRMEYİN.",
+        "2. word ve meaning ZORUNLU alanlardır.",
+        "3. sentence isteğe bağlıdır.",
+        "4. word_type yalnızca şu değerlerden biri olabilir (veya boş bırakılabilir):",
+        "   - noun (isim)",
+        "   - verb (fiil)",
+        "   - adjective (sıfat)",
+        "   - adverb (zarf)",
+        "5. Geçersiz word_type değerleri hata olarak raporlanır.",
+        "6. Mevcut kelimeler atlanır (tekrar eklenmez).",
+        "7. Örnek satırları silip kendi kelimelerinizi ekleyebilirsiniz.",
+    ]
+    for i, line in enumerate(info_lines, 1):
+        cell = ws_info.cell(row=i, column=1, value=line)
+        if i == 1:
+            cell.font = Font(bold=True, size=14)
+
+    # Column widths
+    widths = {"A": 22, "B": 38, "C": 50, "D": 18}
+    for col, w in widths.items():
+        ws.column_dimensions[col].width = w
+    ws_info.column_dimensions["A"].width = 70
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=kelime_havuzu_sablonu.xlsx"},
+    )
+
+
+@router.get("/excel/export")
+async def export_words_excel(current_user=Depends(get_current_user)):
+    """Tüm kelimeleri Excel olarak dışa aktar"""
+    user_id = current_user.get("username") or current_user.get("email", "").split("@")[0]
+    words = await db.vocabulary.find(
+        {"user_id": user_id}, {"_id": 0}
+    ).sort("added_date", -1).to_list(length=None)
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Kelimelerim"
+
+    headers = ["word", "meaning", "sentence", "word_type", "review_count", "added_date", "last_reviewed"]
+    header_font = Font(bold=True, color="FFFFFF", size=12)
+    header_fill = PatternFill(start_color="2563EB", end_color="2563EB", fill_type="solid")
+    header_align = Alignment(horizontal="center", vertical="center")
+
+    for col_idx, header in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col_idx, value=header)
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = header_align
+
+    for row_idx, w in enumerate(words, 2):
+        ws.cell(row=row_idx, column=1, value=w.get("word", ""))
+        ws.cell(row=row_idx, column=2, value=w.get("meaning", ""))
+        ws.cell(row=row_idx, column=3, value=w.get("sentence", "") or "")
+        ws.cell(row=row_idx, column=4, value=w.get("word_type", "") or "")
+        ws.cell(row=row_idx, column=5, value=w.get("review_count", 0))
+        ws.cell(row=row_idx, column=6, value=(w.get("added_date") or "")[:19].replace("T", " "))
+        last_rev = w.get("last_reviewed") or ""
+        ws.cell(row=row_idx, column=7, value=last_rev[:19].replace("T", " ") if last_rev else "")
+
+    widths = {"A": 22, "B": 38, "C": 50, "D": 14, "E": 14, "F": 20, "G": 20}
+    for col, w in widths.items():
+        ws.column_dimensions[col].width = w
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    filename = f"kelime_havuzu_{len(words)}_kelime_{ts}.xlsx"
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
+@router.post("/excel/import")
+async def import_words_excel(
+    file: UploadFile = File(...),
+    current_user=Depends(get_current_user),
+):
+    """Excel dosyasından kelime içe aktar"""
+    if not file.filename or not file.filename.lower().endswith((".xlsx", ".xls")):
+        raise HTTPException(status_code=400, detail="Lütfen geçerli bir .xlsx dosyası yükleyin")
+
+    user_id = current_user.get("username") or current_user.get("email", "").split("@")[0]
+    content = await file.read()
+    try:
+        wb = load_workbook(io.BytesIO(content), data_only=True)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Excel dosyası okunamadı. Lütfen geçerli bir .xlsx dosyası yükleyin.")
+
+    ws = wb.active
+    rows = list(ws.iter_rows(values_only=True))
+    if not rows:
+        raise HTTPException(status_code=400, detail="Excel dosyası boş")
+
+    header_row = [str(c).strip().lower() if c is not None else "" for c in rows[0]]
+    required = ["word", "meaning", "sentence", "word_type"]
+    if header_row[:4] != required:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Başlık satırı hatalı. Beklenen: {required}. Lütfen şablonu indirip kullanın.",
+        )
+
+    added = 0
+    skipped_existing = 0
+    errors = []
+    seen_in_file = set()
+
+    # Preload existing user words for performance
+    existing_cursor = db.vocabulary.find({"user_id": user_id}, {"_id": 0, "word": 1})
+    existing_words = {doc["word"] async for doc in existing_cursor}
+
+    for idx, row in enumerate(rows[1:], start=2):
+        if row is None or all(c is None or str(c).strip() == "" for c in row):
+            continue
+
+        word_val = (str(row[0]).strip() if len(row) > 0 and row[0] is not None else "")
+        meaning_val = (str(row[1]).strip() if len(row) > 1 and row[1] is not None else "")
+        sentence_val = (str(row[2]).strip() if len(row) > 2 and row[2] is not None else "")
+        type_val = (str(row[3]).strip().lower() if len(row) > 3 and row[3] is not None else "")
+
+        if not word_val:
+            errors.append({"row": idx, "error": "word alanı boş olamaz"})
+            continue
+        if not meaning_val:
+            errors.append({"row": idx, "error": f"'{word_val}' için meaning alanı boş olamaz"})
+            continue
+        if len(word_val) > 100:
+            errors.append({"row": idx, "error": f"'{word_val}' 100 karakterden uzun olamaz"})
+            continue
+        if len(meaning_val) > 500:
+            errors.append({"row": idx, "error": f"'{word_val}' için meaning 500 karakterden uzun olamaz"})
+            continue
+        if type_val and type_val not in VALID_WORD_TYPES:
+            errors.append({
+                "row": idx,
+                "error": f"'{word_val}' için geçersiz word_type: '{type_val}'. İzin verilen: noun, verb, adjective, adverb"
+            })
+            continue
+
+        word_lower = word_val.lower()
+        if word_lower in seen_in_file:
+            skipped_existing += 1
+            continue
+        seen_in_file.add(word_lower)
+
+        if word_lower in existing_words:
+            skipped_existing += 1
+            continue
+
+        doc = {
+            "id": str(uuid.uuid4()),
+            "user_id": user_id,
+            "word": word_lower,
+            "meaning": meaning_val,
+            "sentence": sentence_val,
+            "word_type": type_val,
+            "added_date": datetime.now(timezone.utc).isoformat(),
+            "review_count": 0,
+            "last_reviewed": None,
+        }
+        await db.vocabulary.insert_one(doc)
+        existing_words.add(word_lower)
+        added += 1
+
+    return {
+        "success": True,
+        "added": added,
+        "skipped_existing": skipped_existing,
+        "error_count": len(errors),
+        "errors": errors[:50],  # Cap error list
+        "message": f"{added} yeni kelime eklendi, {skipped_existing} mevcut kelime atlandı, {len(errors)} hata.",
     }
 
 

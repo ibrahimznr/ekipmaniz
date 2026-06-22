@@ -54,6 +54,19 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
 - `GET /api/duyurular/latest` (public, login sayfası duyuru kartı)
 - `GET /api/iskele-bilesenleri/export/zip` (200 ya da 202 background), `/export/status/{task_id}`
 - `GET /api/iskele-bilesenleri/stats/filtered`
+- `GET /api/vocabulary/excel/template` — Boş import şablonu (örnek satırlar + Talimatlar sayfası)
+- `GET /api/vocabulary/excel/export` — Kullanıcının tüm kelimelerini Excel olarak indirir
+- `POST /api/vocabulary/excel/import` (multipart `file`) — Kelime import; mevcutları atlar, `word_type` ∈ {noun,verb,adjective,adverb}, geçersiz satırları rapor eder
+
+### 22 Haziran 2026 (bu oturum)
+7. **Kelime Havuzu Excel Import/Export + Şablon**:
+   - `routers/vocabulary.py`: 3 yeni endpoint (template/export/import), `openpyxl` ile Workbook üretimi
+   - Şablon: 4 sütun (`word, meaning, sentence, word_type`) + 3 örnek satır + "Talimatlar" sayfası
+   - Export: 7 sütun (word, meaning, sentence, word_type, review_count, added_date, last_reviewed)
+   - Import doğrulama: word/meaning zorunlu, uzunluk limitleri, `word_type` whitelist (noun/verb/adjective/adverb), mevcut kelimeler atlanır, satır bazlı hata raporu (ilk 50)
+   - Frontend: `VocabularyPage.js` başlığında 3 buton (Şablon İndir / Excel'den İçe Aktar / Excel'e Aktar) + import sonuç paneli (eklenen/atlanan/hatalı satırlar)
+   - `services/vocabularyService.js`: `downloadTemplate`, `exportExcel`, `importExcel` (FormData) metotları
+   - Test: backend curl ile doğrulandı (template/export valid xlsx; import 3 ekledi, retry'da 3 atladı; karma test 2 ekle + 1 atla + 3 hata)
 
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
