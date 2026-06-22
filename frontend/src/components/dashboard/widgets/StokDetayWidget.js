@@ -7,13 +7,16 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Boxes, Search, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Boxes, Search, Loader2, FileSpreadsheet } from 'lucide-react';
+import { toast } from 'sonner';
 import api from '@/utils/api';
 
 export default function StokDetayWidget() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -44,6 +47,29 @@ export default function StokDetayWidget() {
     [filtered]
   );
 
+  const handleExcelExport = async () => {
+    setExporting(true);
+    try {
+      const response = await api.get('/iskele-bilesenleri/stats/stok-detay/excel', {
+        params: search.trim() ? { search: search.trim() } : {},
+        responseType: 'blob',
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `bilesen_stok_detay_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Excel dosyası indirildi');
+    } catch (e) {
+      toast.error('Excel dışa aktarma başarısız');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <Card className="p-5 border-l-4 border-l-cyan-600 shadow-sm" data-testid="stok-detay-widget">
       {/* Header */}
@@ -58,16 +84,32 @@ export default function StokDetayWidget() {
           </div>
         </div>
 
-        {/* Search */}
-        <div className="relative w-full sm:w-72">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Bileşen, kod veya firma ara..."
-            className="pl-9 h-10 border-gray-300 focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
-            data-testid="stok-detay-search-input"
-          />
+        {/* Search + Export */}
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <div className="relative w-full sm:w-64">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Bileşen, kod veya firma ara..."
+              className="pl-9 h-10 border-gray-300 focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
+              data-testid="stok-detay-search-input"
+            />
+          </div>
+          <Button
+            onClick={handleExcelExport}
+            disabled={exporting || loading || rows.length === 0}
+            variant="outline"
+            className="h-10 border-emerald-600 text-emerald-700 hover:bg-emerald-50 whitespace-nowrap"
+            data-testid="stok-detay-excel-button"
+          >
+            {exporting ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <FileSpreadsheet className="h-4 w-4 mr-2" />
+            )}
+            Excel İndir
+          </Button>
         </div>
       </div>
 

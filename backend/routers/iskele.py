@@ -1096,9 +1096,8 @@ async def get_iskele_bilesenleri_filtered_stats(
     }
 
 
-@router.get("/iskele-bilesenleri/stats/stok-detay")
-async def get_iskele_stok_detay(current_user: dict = Depends(get_current_user)):
-    """Bileşen adına göre gruplanmış stok detayı (Dashboard tablosu için)"""
+async def _get_stok_detay_rows(current_user: dict) -> list:
+    """Bileşen adına göre gruplanmış stok satırlarını döndürür."""
     query = {}
     # Viewer rolü sadece kendi firmasının stoğunu görür
     if current_user.get("role") == "viewer" and current_user.get("firma_adi"):
@@ -1128,6 +1127,69 @@ async def get_iskele_stok_detay(current_user: dict = Depends(get_current_user)):
         }
         for r in rows
     ]
+
+
+@router.get("/iskele-bilesenleri/stats/stok-detay")
+async def get_iskele_stok_detay(current_user: dict = Depends(get_current_user)):
+    """Bileşen adına göre gruplanmış stok detayı (Dashboard tablosu için)"""
+    return await _get_stok_detay_rows(current_user)
+
+
+@router.get("/iskele-bilesenleri/stats/stok-detay/excel")
+async def export_stok_detay_excel(
+    search: Optional[str] = Query(None),
+    current_user: dict = Depends(get_current_user)
+):
+    """Bileşen stok detay tablosunu Excel olarak dışa aktar (arama filtresi destekli)"""
+    rows = await _get_stok_detay_rows(current_user)
+
+    if search and search.strip():
+        q = search.strip().lower()
+        rows = [
+            r for r in rows
+            if q in r["bilesen_adi"].lower()
+            or q in r["malzeme_kodu"].lower()
+            or q in r["firma_adi"].lower()
+        ]
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Bileşen Stok Detayı"
+
+    headers = ["Bileşen Adı", "Malzeme Kodu", "Toplam Stok Adedi", "Firma"]
+    header_fill = PatternFill(start_color="0e7490", end_color="0e7490", fill_type="solid")
+    header_font = Font(color="FFFFFF", bold=True)
+
+    for col, header in enumerate(headers, 1):
+        cell = ws.cell(row=1, column=col, value=header)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+
+    for row_idx, r in enumerate(rows, 2):
+        ws.cell(row=row_idx, column=1, value=r["bilesen_adi"])
+        ws.cell(row=row_idx, column=2, value=r["malzeme_kodu"])
+        ws.cell(row=row_idx, column=3, value=r["toplam_stok"])
+        ws.cell(row=row_idx, column=4, value=r["firma_adi"])
+
+    # Genel toplam satırı
+    total_row = len(rows) + 2
+    total_font = Font(bold=True)
+    ws.cell(row=total_row, column=1, value="GENEL TOPLAM").font = total_font
+    ws.cell(row=total_row, column=3, value=sum(r["toplam_stok"] for r in rows)).font = total_font
+
+    for col in ws.columns:
+        ws.column_dimensions[col[0].column_letter].width = 24
+
+    excel_file = io.BytesIO()
+    wb.save(excel_file)
+    excel_file.seek(0)
+
+    return StreamingResponse(
+        excel_file,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename=bilesen_stok_detay_{datetime.now().strftime('%Y%m%d')}.xlsx"}
+    )
 
 
 @router.get("/iskele-bilesenleri/filter-options")
