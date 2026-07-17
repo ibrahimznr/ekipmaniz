@@ -83,6 +83,12 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
    - Frontend: `pages/Raporlar.js` — mevcut checkbox mekanizmasının yanına yeni "Toplu PDF Yap" butonu (`bulk-pdf-button`, teal→cyan gradient, `FileDown` icon). Tooltip seçim sayısına göre dinamik: ≤5 "birleşik PDF" / >5 "ZIP olarak inecek". `handleBulkPdf` axios POST responseType=blob, filename Content-Disposition'dan çekilir; timeout 180s
    - Test: `testing_agent_v3_fork iteration_3.json` → **12/12 pytest pass (backend), tüm frontend testleri yeşil**. Validation (boş/101+/bulunamayan), regression (zip-export/bulk-delete/list/public etkilenmedi), image embedding doğrulandı
 
+10. **Toplu PDF: Görsel çözümleme sağlamlaştırıldı** (production stale-path bug'ına karşı):
+    - `services/rapor_pdf.py`: `_resolve_media_path()` yeni yardımcı — DB'deki `dosya_yolu` mevcut değilse basename'i `_UPLOAD_DIR_CANDIDATES` (/app/uploads, /app/backend/uploads) altında arıyor. Farklı pod/environment arasında yol değişse bile görsel bulunur.
+    - `_sized_image()`: DPI-aware boyutlandırma — PIL `im.info['dpi']` okunuyor, yoksa 96dpi varsayılır. 300dpi telefon fotoğrafları artık doğru ölçekleniyor.
+    - Try/except ile görsel eklenirken hata olsa bile diğer görsellere ve PDF üretimine devam ediliyor (kritik: tek bozuk dosya tüm PDF'yi çökertmez).
+    - Test: yanlış absolute path simülasyonu → fallback ile basename üzerinden bulundu, image XObject gömüldü (12MB PDF, "dosya bulunamadı" metni YOK).
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)

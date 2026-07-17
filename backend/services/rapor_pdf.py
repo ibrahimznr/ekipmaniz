@@ -30,6 +30,36 @@ _TOP_MARGIN = 1.2 * cm
 _BOTTOM_MARGIN = 1.2 * cm
 _CONTENT_WIDTH_CM = 17.0  # A4 (21cm) - 2 * 1.5cm marj = ~18cm; güvenli 17cm
 
+# Uploads klasörünün olası konumları (ortamlar arası uyum için).
+# Bir dosyanın DB'deki dosya_yolu farklı bir absolute path (ör: production'daki eski pod)
+# gösteriyorsa, aynı basename ile bu dizinler denenir.
+_UPLOAD_DIR_CANDIDATES = [
+    Path("/app/uploads"),
+    Path(__file__).parent.parent.parent / "uploads",  # /app/uploads (kod yapısına göre)
+    Path(__file__).parent.parent / "uploads",         # /app/backend/uploads (fallback)
+]
+
+
+def _resolve_media_path(dosya_yolu: str) -> Path:
+    """
+    DB'deki dosya_yolu'nu güvenilir şekilde çözer:
+    1) Verilen yol mevcutsa doğrudan onu döner
+    2) Değilse basename'i çıkarıp bilinen UPLOAD_DIR adaylarında arar
+    3) Hiçbiri bulunamazsa orijinal Path'i döner (exists() False olacak)
+    """
+    normalized = (dosya_yolu or "").replace("\\", "/")
+    primary = Path(normalized) if normalized else None
+    if primary and primary.exists():
+        return primary
+    basename = os.path.basename(normalized) if normalized else ""
+    if not basename:
+        return primary if primary else Path("")
+    for base in _UPLOAD_DIR_CANDIDATES:
+        candidate = base / basename
+        if candidate.exists():
+            return candidate
+    return primary if primary else Path(basename)
+
 _FONT_REGISTERED = False
 _FONT_NAME = "Helvetica"
 _BOLD_FONT = "Helvetica-Bold"
@@ -122,20 +152,30 @@ def _uygunluk_color(uygunluk: str):
 def _sized_image(image_path: Path, max_w_cm: float, max_h_cm: float = 20.0) -> RLImage:
     """
     Görseli orijinal en/boy oranını koruyarak sayfaya sığdırır.
+    DPI bilgisi varsa kullanır, yoksa 96dpi varsayar.
     Bozuk/desteklenmeyen dosyalar için None döner.
     """
     try:
         from PIL import Image as PILImage
         with PILImage.open(str(image_path)) as im:
             iw, ih = im.size
+            dpi_info = im.info.get("dpi") if hasattr(im, "info") else None
     except Exception:
         return None
 
     if iw <= 0 or ih <= 0:
         return None
 
+    # DPI: 1 inch = 2.54 cm. Bilinmiyorsa 96dpi.
+    dpi = 96.0
+    if isinstance(dpi_info, tuple) and dpi_info and dpi_info[0] and dpi_info[0] > 0:
+        dpi = float(dpi_info[0])
+    px_per_cm = dpi / 2.54
+
     ratio = ih / iw
-    w_cm = min(max_w_cm, iw / 28.35)  # px→cm yaklaşık (72dpi tahmini üst sınır)
+    # Orijinal boyutu cm cinsinden hesapla, sonra sayfa sınırlarına sığdır
+    natural_w_cm = iw / px_per_cm
+    w_cm = min(max_w_cm, natural_w_cm) if natural_w_cm > 0 else max_w_cm
     h_cm = w_cm * ratio
     if h_cm > max_h_cm:
         h_cm = max_h_cm
@@ -257,15 +297,19 @@ def build_rapor_story(rapor: Dict[str, Any], medya_dosyalari: List[Dict[str, Any
         story.append(Paragraph(f"Saha Medyaları ({len(images)} görsel, {len(pdfs)} PDF)", styles["h2"]))
 
         for idx, d in enumerate(images, 1):
-            path_str = (d.get("dosya_yolu") or "").replace("\\", "/")
-            p = Path(path_str)
-            if not p.exists():
+            path_str = d.get("dosya_yolu") or ""
+            p = _resolve_media_path(path_str)
+            if not p or not p.exists():
+                # Kritik: PDF üretimi çökmesin. Görseli atla, notu ekle.
                 story.append(Paragraph(
                     f"({idx}) {_fmt(d.get('dosya_adi'))} — dosya bulunamadı",
                     styles["small_muted"]
                 ))
                 continue
-            img = _sized_image(p, max_w_cm=_CONTENT_WIDTH_CM, max_h_cm=20.0)
+            try:
+                img = _sized_image(p, max_w_cm=_CONTENT_WIDTH_CM, max_h_cm=20.0)
+            except Exception:
+                img = None
             if img is None:
                 story.append(Paragraph(
                     f"({idx}) {_fmt(d.get('dosya_adi'))} — okunamadı",
@@ -277,7 +321,14 @@ def build_rapor_story(rapor: Dict[str, Any], medya_dosyalari: List[Dict[str, Any
                 styles["small_muted"],
             )
             # Görsel + altına küçük başlık; sayfada bölünmesin
-            story.append(KeepTogether([img, caption, Spacer(1, 0.4 * cm)]))
+            try:
+                story.append(KeepTogether([img, caption, Spacer(1, 0.4 * cm)]))
+            except Exception:
+                # Son çare: görsel eklenemiyorsa metin notu bırak, devam et
+                story.append(Paragraph(
+                    f"({idx}) {_fmt(d.get('dosya_adi'))} — eklenemedi",
+                    styles["small_muted"]
+                ))
 
         if pdfs:
             story.append(Spacer(1, 0.2 * cm))
