@@ -68,6 +68,14 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
    - `services/vocabularyService.js`: `downloadTemplate`, `exportExcel`, `importExcel` (FormData) metotları
    - Test: backend curl ile doğrulandı (template/export valid xlsx; import 3 ekledi, retry'da 3 atladı; karma test 2 ekle + 1 atla + 3 hata)
 
+8. **Rapor Medya Erişim + Önizleme + İndirme Fix** (kırık ikon ve "Dosya önizlenemiyor" bug'ı):
+   - Root cause: (a) Public rapor endpoint `url = /api/files/{rapor_id}/{filename}` döndürüyordu ama bu route yok; (b) frontend `${API}${img.url}` çift `/api` üretiyordu; (c) modal blob önizleme büyük dosyalarda ve auth header'sız iframe/img'de patlıyordu
+   - `server.py`: `StaticFiles(directory=UPLOAD_DIR)` `/api/uploads` altında mount edildi (ingress `/api/*` backend'e yönlendirir; UUID dosya adları tahmin edilemez → auth gerekmiyor)
+   - `routers/raporlar.py get_public_rapor` ve `routers/files.py get_dosyalar`: her medya için `url = /api/uploads/{basename}` alanı ekleniyor (ters slash normalize edilir)
+   - `PublicRaporView.js`: image `src`, PDF ve diğer dosya `href`'leri artık `${BACKEND_URL}${img.url}` kullanıyor (çift `/api` fix)
+   - `RaporDetailModal.js`: `handlePreviewFile` → `window.open(directUrl, '_blank')` (yeni sekmede aç); `handleDownloadFile` → `fetch(directUrl).blob()` + `<a download>` (HTML download attribute); artık kullanılmayan Dialog önizleme, `previewFile/showPreview` state ve `closePreview` kaldırıldı
+   - Test: testing_agent_v3_fork iteration_2.json → 10/10 pytest pass (backend), `/api/uploads/<file>` public 200, public rapor URL formatı doğru, upload regression pass, download endpoint backward-compat çalışıyor
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)

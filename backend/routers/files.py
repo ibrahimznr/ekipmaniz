@@ -3,6 +3,7 @@ from fastapi.responses import FileResponse
 from typing import List
 from pathlib import Path
 from datetime import datetime, timezone
+import os
 import uuid
 
 from routers.auth import get_current_user
@@ -59,7 +60,6 @@ async def upload_file(
 
 @router.get("/dosyalar/{rapor_id}")
 async def get_dosyalar(rapor_id: str, current_user: dict = Depends(get_current_user)):
-    import os as _os
     dosyalar = await db.medya_dosyalari.find({"rapor_id": rapor_id}, {"_id": 0}).to_list(100)
     for dosya in dosyalar:
         if isinstance(dosya['created_at'], str):
@@ -67,7 +67,7 @@ async def get_dosyalar(rapor_id: str, current_user: dict = Depends(get_current_u
         dosya_yolu = dosya.get("dosya_yolu", "")
         if dosya_yolu:
             normalized = dosya_yolu.replace("\\", "/")
-            dosya["url"] = f"/api/uploads/{_os.path.basename(normalized)}"
+            dosya["url"] = f"/api/uploads/{os.path.basename(normalized)}"
     return dosyalar
 
 @router.get("/dosyalar/{dosya_id}/indir")
