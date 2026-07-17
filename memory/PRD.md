@@ -76,6 +76,13 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
    - `RaporDetailModal.js`: `handlePreviewFile` → `window.open(directUrl, '_blank')` (yeni sekmede aç); `handleDownloadFile` → `fetch(directUrl).blob()` + `<a download>` (HTML download attribute); artık kullanılmayan Dialog önizleme, `previewFile/showPreview` state ve `closePreview` kaldırıldı
    - Test: testing_agent_v3_fork iteration_2.json → 10/10 pytest pass (backend), `/api/uploads/<file>` public 200, public rapor URL formatı doğru, upload regression pass, download endpoint backward-compat çalışıyor
 
+9. **Raporlar: Toplu PDF Üret ve İndir** (yeni özellik):
+   - Backend: `POST /api/raporlar/bulk-pdf` (Content-Type application/json, body `{rapor_ids: []}`). Hibrit çıktı: **≤5 rapor → tek birleşik `toplu_raporlar.pdf`** (her rapor yeni sayfada `PageBreak`), **>5 rapor → `ekipmaniz_raporlari.zip`** (her rapor için `RaporNo.pdf`)
+   - Servis modülü: `services/rapor_pdf.py` — `build_rapor_story()`, `render_single_pdf()`, `render_merged_pdf()`. ReportLab (DejaVu Sans, Türkçe destekli), PIL ile görsel boyutlandırma (orijinal en/boy oranı korunur, sayfa genişliğine sığdırılır), `KeepTogether` ile görsel + başlık aynı sayfada
+   - Rapor içeriği: başlık (RaporNo, ekipman), Uygunluk rozeti (Uygun=yeşil / Uygun Değil=kırmızı), 4 sütunlu kurumsal bilgi tablosu (Firma/Ekipman/Kategori/Marka/Seri/Lokasyon + Proje/Şehir/Periyot/Geçerlilik/Uygunluk/Durum/Oluşturan), Açıklama paragrafı, saha görselleri (alt alta, orijinal oran), Ek PDF dosyaları listesi
+   - Frontend: `pages/Raporlar.js` — mevcut checkbox mekanizmasının yanına yeni "Toplu PDF Yap" butonu (`bulk-pdf-button`, teal→cyan gradient, `FileDown` icon). Tooltip seçim sayısına göre dinamik: ≤5 "birleşik PDF" / >5 "ZIP olarak inecek". `handleBulkPdf` axios POST responseType=blob, filename Content-Disposition'dan çekilir; timeout 180s
+   - Test: `testing_agent_v3_fork iteration_3.json` → **12/12 pytest pass (backend), tüm frontend testleri yeşil**. Validation (boş/101+/bulunamayan), regression (zip-export/bulk-delete/list/public etkilenmedi), image embedding doğrulandı
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
