@@ -27,7 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { Plus, Search, Download, Upload, Eye, Edit, Trash2, FileText, AlertCircle, ArrowUpDown, ChevronLeft, ChevronRight, ChevronDown, Building2, Archive, Loader2, CheckSquare, Square, XSquare } from 'lucide-react';
+import { Plus, Search, Download, Upload, Eye, Edit, Trash2, FileText, AlertCircle, ArrowUpDown, ChevronLeft, ChevronRight, ChevronDown, Building2, Archive, Loader2, CheckSquare, Square, XSquare, FileDown } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -71,6 +71,7 @@ const Raporlar = () => {
   const [selectedRaporlar, setSelectedRaporlar] = useState([]);
   const [user, setUser] = useState(null);
   const [zipLoading, setZipLoading] = useState(false);
+  const [bulkPdfLoading, setBulkPdfLoading] = useState(false);
   
   // Notification Modal state
   const [notification, setNotification] = useState({
@@ -285,6 +286,81 @@ const Raporlar = () => {
     showNotification('info', 'Seçim temizlendi');
   };
 
+  const handleBulkPdf = async () => {
+    if (selectedRaporlar.length === 0) {
+      showNotification('warning', 'Lütfen en az bir rapor seçin');
+      return;
+    }
+    if (selectedRaporlar.length > 100) {
+      showNotification('warning', 'En fazla 100 rapor seçilebilir');
+      return;
+    }
+
+    setBulkPdfLoading(true);
+    const willBeZip = selectedRaporlar.length > 5;
+    toast.loading(
+      willBeZip
+        ? `${selectedRaporlar.length} rapor için ZIP hazırlanıyor...`
+        : `${selectedRaporlar.length} rapor için PDF hazırlanıyor...`
+    );
+
+    try {
+      const token = localStorage.getItem('token');
+      const response = await axios.post(
+        `${API}/raporlar/bulk-pdf`,
+        { rapor_ids: selectedRaporlar },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          responseType: 'blob',
+          timeout: 180000,
+        }
+      );
+
+      // Dosya adını response header'dan çek
+      const cd = response.headers['content-disposition'] || '';
+      const ct = response.headers['content-type'] || '';
+      const match = cd.match(/filename="?([^";]+)"?/i);
+      const fallback = ct.includes('zip') ? 'ekipmaniz_raporlari.zip' : 'toplu_raporlar.pdf';
+      const filename = match ? match[1] : fallback;
+
+      const blob = new Blob([response.data], { type: ct || 'application/octet-stream' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode.removeChild(link);
+      window.URL.revokeObjectURL(url);
+
+      toast.dismiss();
+      showNotification('success', `${selectedRaporlar.length} rapor başarıyla indirildi (${filename})`);
+    } catch (error) {
+      toast.dismiss();
+      if (error.code === 'ECONNABORTED') {
+        showNotification('error', 'PDF üretimi zaman aşımına uğradı. Daha az rapor seçmeyi deneyin.');
+      } else {
+        // Blob dönerse detail yerine text okumak lazım
+        let msg = 'Toplu PDF oluşturulamadı';
+        try {
+          const errText = await error.response?.data?.text?.();
+          if (errText) {
+            const parsed = JSON.parse(errText);
+            msg = parsed.detail || msg;
+          }
+        } catch (_) {
+          // ignore
+        }
+        showNotification('error', msg);
+      }
+    } finally {
+      setBulkPdfLoading(false);
+    }
+  };
+
   const handleSelectAll = useCallback(() => {
     if (selectedRaporlar.length === raporlar.length) {
       setSelectedRaporlar([]);
@@ -460,6 +536,31 @@ const Raporlar = () => {
                       </Button>
                     )}
                     
+                    {/* Toplu PDF Butonu */}
+                    <Button
+                      onClick={handleBulkPdf}
+                      disabled={bulkPdfLoading}
+                      className="bg-gradient-to-r from-teal-600 to-cyan-700 hover:from-teal-700 hover:to-cyan-800 text-white flex-1 sm:flex-none h-10"
+                      data-testid="bulk-pdf-button"
+                      title={selectedRaporlar.length > 5
+                        ? `${selectedRaporlar.length} rapor → ZIP olarak inecek`
+                        : `${selectedRaporlar.length} rapor → tek birleşik PDF olarak inecek`}
+                    >
+                      {bulkPdfLoading ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-1 sm:mr-2 animate-spin" />
+                          <span className="hidden sm:inline">Üretiliyor...</span>
+                          <span className="sm:hidden">...</span>
+                        </>
+                      ) : (
+                        <>
+                          <FileDown className="h-4 w-4 mr-1 sm:mr-2" />
+                          <span className="hidden sm:inline">Toplu PDF Yap</span>
+                          <span className="sm:hidden">PDF</span>
+                        </>
+                      )}
+                    </Button>
+
                     {/* ZIP İndir Butonu */}
                     <Button
                       onClick={handleZipDownload}

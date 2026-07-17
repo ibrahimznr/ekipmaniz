@@ -232,6 +232,73 @@ async def toggle_rapor_durum(rapor_id: str, current_user: dict = Depends(get_cur
     
     return {"message": f"Rapor durumu {yeni_durum} olarak güncellendi", "durum": yeni_durum}
 
+@router.post("/bulk-pdf")
+async def bulk_pdf_raporlar(
+    request: ZipExportRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Seçilen raporlar için toplu PDF üretir.
+    - Rapor sayısı <= 5 → tek birleşik PDF (`toplu_raporlar.pdf`)
+    - Rapor sayısı > 5 → her rapor için ayrı PDF, tümü tek ZIP (`ekipmaniz_raporlari.zip`)
+    Her rapor: kurumsal bilgi tablosu + alt alta saha görselleri.
+    """
+    from services.rapor_pdf import render_merged_pdf, render_single_pdf
+
+    rapor_ids = request.rapor_ids
+    if not rapor_ids:
+        raise HTTPException(status_code=400, detail="En az bir rapor seçilmelidir")
+    if len(rapor_ids) > 100:
+        raise HTTPException(status_code=400, detail="En fazla 100 rapor seçilebilir")
+
+    # Raporları çek (seçim sırasını koru)
+    raporlar_raw = await db.raporlar.find(
+        {"id": {"$in": rapor_ids}}, {"_id": 0}
+    ).to_list(100)
+    if not raporlar_raw:
+        raise HTTPException(status_code=404, detail="Seçilen raporlar bulunamadı")
+    by_id = {r["id"]: r for r in raporlar_raw}
+    ordered = [by_id[rid] for rid in rapor_ids if rid in by_id]
+
+    # Her rapor için medyaları çek
+    items = []
+    for rapor in ordered:
+        medyalar = await db.medya_dosyalari.find(
+            {"rapor_id": rapor["id"]}, {"_id": 0}
+        ).to_list(200)
+        items.append((rapor, medyalar))
+
+    # Hibrit: <=5 birleşik PDF, >5 ZIP
+    if len(items) <= 5:
+        pdf_bytes = render_merged_pdf(items)
+        filename = "toplu_raporlar.pdf" if len(items) > 1 else f"{ordered[0].get('rapor_no', 'rapor')}.pdf"
+        return StreamingResponse(
+            io.BytesIO(pdf_bytes),
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Content-Length": str(len(pdf_bytes)),
+            },
+        )
+
+    # ZIP modu
+    zip_buf = io.BytesIO()
+    with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for rapor, medyalar in items:
+            single_pdf = render_single_pdf(rapor, medyalar)
+            safe_no = "".join(c for c in str(rapor.get("rapor_no") or rapor["id"])
+                              if c.isalnum() or c in ("-", "_"))
+            zf.writestr(f"{safe_no or rapor['id']}.pdf", single_pdf)
+    zip_buf.seek(0)
+    return StreamingResponse(
+        zip_buf,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="ekipmaniz_raporlari.zip"',
+        },
+    )
+
+
 @router.post("/bulk-delete")
 async def bulk_delete_raporlar(rapor_ids: List[str], current_user: dict = Depends(get_current_user)):
     if current_user["role"] not in ["admin", "inspector"]:
