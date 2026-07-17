@@ -1,0 +1,33 @@
+{
+  "summary": "Backend-only testing for /api/uploads static mount fix. All 10 pytest tests pass (100% success). Verified: (1) /api/uploads/<filename> serves files publicly with correct content-type (image/png); (2) GET /api/raporlar/public/{rapor_id} returns medya_dosyalari[].url as /api/uploads/<basename> and URL is fetchable without auth; (3) GET /api/dosyalar/{rapor_id} (auth) exposes same url field; (4) POST /api/upload/{rapor_id} regression works and uploaded file is immediately reachable via static URL; (5) Legacy GET /api/dosyalar/{dosya_id}/indir still returns 200 with correct content-type.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_uploads_static.py",
+    "/app/test_reports/pytest/uploads_static_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "routers/files.py: `import os as _os` sits inside `get_dosyalar` function; move to module-level imports for cleanliness (already imported at module level in server.py, follow same pattern here).",
+    "routers/raporlar.py get_public_rapor: does not check if the underlying file actually exists on disk before returning url; a missing file will cause the frontend to receive a broken URL (404 from static mount). Consider filtering out or flagging non-existent files.",
+    "Static mount is fully public and lists no directory index (good), but /api/uploads leaks file existence via 200/404. UUID filenames mitigate enumeration but consider signed URLs for stricter privacy on private rapors.",
+    "No content-type validation on upload beyond content_type header check — client can spoof. Consider magic-bytes based validation."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_uploads_static.py (new)"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "not tested (per request)"},
+  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (from /app/memory/test_credentials.md) — login worked via POST /api/auth/login with {email, password} returning access_token.",
+  "seed_data_creation": "No new seed data required. Test used existing rapor_id=94a60e02-e328-4a66-a4e1-428709cfcc81 and dosya_id=47c50440-cb15-48cd-b844-816aa50e8dc5 (verified in DB). TEST_upload_static.png created during upload regression and cleaned up via DELETE.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend fix for 'Dosya önizlenemiyor' toast and broken public-view images is fully verified server-side. Static mount `/api/uploads` works via Kubernetes ingress. Next iteration should do frontend Playwright testing: (a) Login as admin, open rapor detail modal for rapor 94a60e02, click preview -> should open image in new tab (window.open) without toast error; (b) Visit public URL `/rapor/94a60e02-e328-4a66-a4e1-428709cfcc81` in incognito and confirm images render (not broken icons). buildFileUrl in RaporDetailModal.js and PublicRaporView.js already use ${BACKEND_URL}${img.url} to avoid double /api.",
+  "rca of the issue": "Original bugs: (1) Preview modal fetched file as blob via authenticated endpoint but then tried to render in <iframe>/<img> whose src could not carry Auth header, causing 'Dosya önizlenemiyor' toast; (2) Public rapor view constructed src as `${API}${img.url}` where API already ended with /api and img.url started with /api, producing /api/api/... 404. Fix: added StaticFiles mount at /api/uploads (auth-free, ingress-routable), and both endpoints now return `url = /api/uploads/<basename>`. Frontend now uses BACKEND_URL (root) + url so path is `/api/uploads/...` exactly once, and modal uses window.open(directUrl) so browser handles rendering natively."
+}

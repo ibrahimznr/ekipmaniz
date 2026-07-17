@@ -684,8 +684,11 @@ async def get_public_rapor(rapor_id: str):
     for dosya in medya_dosyalari:
         dosya_yolu = dosya.get("dosya_yolu", "")
         if dosya_yolu:
-            # Relative path oluştur
-            dosya["url"] = f"/api/files/{rapor_id}/{os.path.basename(dosya_yolu)}"
+            # Windows/Unix path'lerini normalize et
+            normalized = dosya_yolu.replace("\\", "/")
+            filename = os.path.basename(normalized)
+            # Public static URL (auth gerektirmez, ingress /api üzerinden backend'e gider)
+            dosya["url"] = f"/api/uploads/{filename}"
     
     return {
         "rapor": rapor,

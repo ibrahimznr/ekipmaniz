@@ -20,8 +20,6 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete }) => {
   const [dosyalar, setDosyalar] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [user, setUser] = useState(null);
-  const [previewFile, setPreviewFile] = useState(null);
-  const [showPreview, setShowPreview] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [shareInfo, setShareInfo] = useState(null);
@@ -205,76 +203,55 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete }) => {
     }
   };
 
-  const handleDownloadFile = async (dosya) => {
-    try {
-      const response = await axios.get(`${API}/dosyalar/${dosya.id}/indir`, {
-        headers: { Authorization: `Bearer ${getToken()}` },
-        responseType: 'blob',
-      });
-
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', dosya.dosya_adi);
-      document.body.appendChild(link);
-      link.click();
-      link.parentNode.removeChild(link);
-      window.URL.revokeObjectURL(url);
-      toast.success('Dosya indirildi');
-    } catch (error) {
+  const handleDownloadFile = (dosya) => {
+    // Kullanıcı isteği: HTML download attribute kullanılarak doğrudan indirme.
+    // Cross-origin dosyalarda tarayıcılar download attribute'unu yok sayabildiğinden
+    // önce blob olarak fetch edip aynı-origin object URL üzerinden tetikliyoruz.
+    const url = buildFileUrl(dosya);
+    if (!url) {
       toast.error('Dosya indirilemedi');
+      return;
     }
-  };
-
-  const handlePreviewFile = async (dosya) => {
-    try {
-      const response = await axios.get(`${API}/dosyalar/${dosya.id}/indir`, {
-        headers: { Authorization: `Bearer ${getToken()}` },
-        responseType: 'blob',
-      });
-
-      const fileExt = dosya.dosya_adi.split('.').pop().toLowerCase();
-      const mimeTypes = {
-        'pdf': 'application/pdf',
-        'jpg': 'image/jpeg',
-        'jpeg': 'image/jpeg',
-        'png': 'image/png',
-        'gif': 'image/gif',
-        'webp': 'image/webp',
-        'bmp': 'image/bmp',
-      };
-      const mimeType = mimeTypes[fileExt] || response.headers['content-type'] || 'application/octet-stream';
-
-      if (fileExt === 'pdf') {
-        // PDF için data URL kullan
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setPreviewFile({ ...dosya, url: reader.result, mimeType, isPdf: true });
-          setShowPreview(true);
-        };
-        reader.onerror = () => {
-          toast.error('PDF dosyası yüklenemedi');
-        };
-        reader.readAsDataURL(new Blob([response.data], { type: mimeType }));
-      } else {
-        // Resimler için object URL kullan
-        const blob = new Blob([response.data], { type: mimeType });
-        const url = window.URL.createObjectURL(blob);
-        setPreviewFile({ ...dosya, url, mimeType, isPdf: false });
-        setShowPreview(true);
+    (async () => {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const objectUrl = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.setAttribute('download', dosya.dosya_adi || 'dosya');
+        document.body.appendChild(link);
+        link.click();
+        link.parentNode.removeChild(link);
+        window.URL.revokeObjectURL(objectUrl);
+        toast.success('Dosya indirildi');
+      } catch (err) {
+        console.error('Download error:', err);
+        toast.error('Dosya indirilemedi');
       }
-    } catch (error) {
-      console.error('Preview error:', error);
-      toast.error('Dosya önizlenemiyor');
-    }
+    })();
   };
 
-  const closePreview = () => {
-    if (previewFile?.url && !previewFile?.isPdf) {
-      window.URL.revokeObjectURL(previewFile.url);
+  const buildFileUrl = (dosya) => {
+    // Backend GET /api/dosyalar/{rapor_id} artık her dosya için `url` alanı döner (/api/uploads/<uuid>.ext).
+    // Backward-compat: eski kayıtlarda url alanı yoksa dosya_yolu basename'inden üret.
+    if (dosya?.url) {
+      return `${BACKEND_URL}${dosya.url}`;
     }
-    setPreviewFile(null);
-    setShowPreview(false);
+    const raw = (dosya?.dosya_yolu || '').replace(/\\/g, '/');
+    const basename = raw.split('/').pop();
+    return basename ? `${BACKEND_URL}/api/uploads/${basename}` : '';
+  };
+
+  const handlePreviewFile = (dosya) => {
+    const url = buildFileUrl(dosya);
+    if (!url) {
+      toast.error('Dosya önizlenemiyor');
+      return;
+    }
+    // Kullanıcı isteği: 'Göz' → yeni sekmede aç.
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   const isImageFile = (filename) => {
@@ -581,74 +558,6 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete }) => {
           </Card>
         </div>
       </DialogContent>
-
-      {/* File Preview Dialog */}
-      <Dialog open={showPreview} onOpenChange={(open) => !open && closePreview()}>
-        <DialogContent className="max-w-5xl max-h-[90vh]">
-          <DialogHeader>
-            <DialogTitle>Dosya Önizleme</DialogTitle>
-            <DialogDescription>{previewFile?.dosya_adi}</DialogDescription>
-          </DialogHeader>
-          <div className="flex items-center justify-center bg-gray-100 rounded-lg p-4 min-h-[300px] max-h-[70vh] overflow-auto">
-            {previewFile && (
-              <>
-                {isImageFile(previewFile.dosya_adi) ? (
-                  <img 
-                    src={previewFile.url} 
-                    alt={previewFile.dosya_adi}
-                    className="max-w-full max-h-[60vh] object-contain"
-                    onError={(e) => {
-                      console.error('Image load error');
-                      toast.error('Resim yüklenemedi');
-                    }}
-                  />
-                ) : isPdfFile(previewFile.dosya_adi) ? (
-                  <div className="w-full h-[65vh] flex flex-col">
-                    <iframe
-                      src={previewFile.url}
-                      title={previewFile.dosya_adi}
-                      className="w-full flex-1 rounded border border-gray-300"
-                      style={{ minHeight: '500px' }}
-                    />
-                    <p className="text-xs text-gray-600 mt-2 text-center">
-                      PDF görünmüyorsa{' '}
-                      <button
-                        onClick={() => handleDownloadFile(previewFile)}
-                        className="text-blue-600 hover:underline"
-                      >
-                        buradan indirebilirsiniz
-                      </button>
-                    </p>
-                  </div>
-                ) : (
-                  <div className="text-center text-gray-500 py-8">
-                    <FileText className="h-16 w-16 mx-auto mb-4 text-gray-400" />
-                    <p>Bu dosya tipi önizlenemiyor</p>
-                    <Button
-                      onClick={() => handleDownloadFile(previewFile)}
-                      className="mt-4"
-                    >
-                      <Download className="h-4 w-4 mr-2" />
-                      İndir
-                    </Button>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-          <div className="flex justify-end gap-2 mt-4">
-            <Button variant="outline" onClick={closePreview}>
-              Kapat
-            </Button>
-            {previewFile && (
-              <Button onClick={() => handleDownloadFile(previewFile)}>
-                <Download className="h-4 w-4 mr-2" />
-                İndir
-              </Button>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {/* QR Code & Share Modal */}
       <Dialog open={showQrModal} onOpenChange={setShowQrModal}>

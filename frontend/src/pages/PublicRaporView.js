@@ -250,10 +250,10 @@ const PublicRaporView = () => {
                       <div
                         key={idx}
                         className="relative aspect-square bg-gray-100 rounded-lg overflow-hidden cursor-pointer hover:opacity-90 transition-opacity"
-                        onClick={() => setSelectedImage(`${API}${img.url}`)}
+                        onClick={() => setSelectedImage(`${BACKEND_URL}${img.url}`)}
                       >
                         <img
-                          src={`${API}${img.url}`}
+                          src={`${BACKEND_URL}${img.url}`}
                           alt={img.dosya_adi}
                           className="w-full h-full object-cover"
                           onError={(e) => {
@@ -275,7 +275,7 @@ const PublicRaporView = () => {
                     {pdfs.map((pdf, idx) => (
                       <a
                         key={idx}
-                        href={`${API}${pdf.url}`}
+                        href={`${BACKEND_URL}${pdf.url}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex items-center gap-3 p-3 bg-red-50 rounded-lg hover:bg-red-100 transition-colors"
@@ -300,7 +300,7 @@ const PublicRaporView = () => {
                     {otherFiles.map((file, idx) => (
                       <a
                         key={idx}
-                        href={`${API}${file.url}`}
+                        href={`${BACKEND_URL}${file.url}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"

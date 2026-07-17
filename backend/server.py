@@ -12,6 +12,7 @@ içerir. Tüm endpoint'ler /routers/ klasöründeki modüllere taşınmıştır.
 """
 
 from fastapi import FastAPI, APIRouter, Request
+from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 import os
@@ -107,6 +108,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Serve uploaded files (report media: images, PDFs) as static files.
+# Public rapor önizleme ve panel modalı bu yolu kullanır.
+# UUID tabanlı dosya adları olduğu için tahmin edilemez; auth gerektirmez.
+# NOTE: Kubernetes ingress /api ile başlayan yolları backend'e yönlendirir.
+app.mount("/api/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
 
 @app.on_event("startup")

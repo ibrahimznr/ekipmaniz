@@ -59,10 +59,15 @@ async def upload_file(
 
 @router.get("/dosyalar/{rapor_id}")
 async def get_dosyalar(rapor_id: str, current_user: dict = Depends(get_current_user)):
+    import os as _os
     dosyalar = await db.medya_dosyalari.find({"rapor_id": rapor_id}, {"_id": 0}).to_list(100)
     for dosya in dosyalar:
         if isinstance(dosya['created_at'], str):
             dosya['created_at'] = datetime.fromisoformat(dosya['created_at'])
+        dosya_yolu = dosya.get("dosya_yolu", "")
+        if dosya_yolu:
+            normalized = dosya_yolu.replace("\\", "/")
+            dosya["url"] = f"/api/uploads/{_os.path.basename(normalized)}"
     return dosyalar
 
 @router.get("/dosyalar/{dosya_id}/indir")
