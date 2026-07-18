@@ -89,6 +89,17 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Try/except ile görsel eklenirken hata olsa bile diğer görsellere ve PDF üretimine devam ediliyor (kritik: tek bozuk dosya tüm PDF'yi çökertmez).
     - Test: yanlış absolute path simülasyonu → fallback ile basename üzerinden bulundu, image XObject gömüldü (12MB PDF, "dosya bulunamadı" metni YOK).
 
+11. **QR Yönlendirme Mimarisi — Faz 1** (dinamik bridge URL + Rapor fiziki_qr_linki):
+    - **Yeni MongoDB koleksiyonu**: `qr_yonlendirmeleri` (qr_id unique, hedef_tipi, hedef_id, created_by, timestamps); startup event'te index oluşturulur
+    - **Model**: `models/qr_yonlendirme.py` — `QRYonlendirme`, `QRYonlendirmeCreate`, `QRYonlendirmeRebind`. `qr_id = uuid.uuid4().hex[:12]` (kısa, tarayıcıda okunabilir)
+    - **Router**: `routers/qr.py` — `POST /api/qr` (bind, auth), `GET /api/qr/{qr_id}/info` (public JSON), `PUT /api/qr/rebind` (auth), `GET /api/qr/{qr_id}` (public 302 redirect); ALLOWED_HEDEF_TIPLERI = {rapor, iskele, makine, operator, gdraft, cephe_iskelesi}; frontend path mapping (rapor→/rapor/{id}, iskele→/iskele-bilesenleri?id={id}, vb.)
+    - **Rapor modeli**: `Rapor/RaporCreate/RaporUpdate` üçüne de `fiziki_qr_linki: Optional[str]` eklendi
+    - **Frontend**: `components/QRScanInput.js` (yeni) — html5-qrcode ile kamera scan overlay + galeriden görsel decode + manuel URL + linki temizle/aç butonları; yalnızca string URL kaydeder (görsel dosya sisteme yüklenmez)
+    - **RaporModal**: import `QRScanInput`, formData'ya `fiziki_qr_linki`, Açıklama'nın altına yeni bölüm
+    - **RaporDetailModal + PublicRaporView**: `fiziki_qr_linki` varsa "Ekipman Üzerindeki Orijinal Rapora Git" linki (teal card, `ExternalLink` + `QrCode` iconları)
+    - Test: `testing_agent_v3_fork iteration_5.json` → **14/14 backend pytest + tüm frontend UI kontrolleri PASS**. Auth/validation/regression (mevcut `/public/{id}/qr` PNG endpoint dokunulmadı) doğrulandı.
+    - Faz 2 (sıradaki iterasyon): Genel Share modaline "Mevcut QR'ı bu veriye bağla" seçeneği (kamera scan / manuel kod girme rebind flow)
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
