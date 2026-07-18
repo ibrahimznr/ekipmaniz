@@ -22,6 +22,7 @@ import {
 import { toast } from 'sonner';
 import { Upload, X, FileText } from 'lucide-react';
 import DragDropImageUpload from './DragDropImageUpload';
+import { QRScanInput } from './QRScanInput';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -51,6 +52,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
     gecerlilik_tarihi: '',
     uygunluk: '',
     aciklama: '',
+    fiziki_qr_linki: '',
   });
 
   useEffect(() => {
@@ -75,6 +77,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
         gecerlilik_tarihi: rapor.gecerlilik_tarihi || '',
         uygunluk: rapor.uygunluk || '',
         aciklama: rapor.aciklama || '',
+        fiziki_qr_linki: rapor.fiziki_qr_linki || '',
       });
       
       // Load alt kategoriler if kategori exists
@@ -322,7 +325,8 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
       periyot: '',
       gecerlilik_tarihi: '',
       uygunluk: '',
-      aciklama: ''
+      aciklama: '',
+      fiziki_qr_linki: ''
     }));
     setSelectedImages([]);
     setSelectedImageFiles([]);
@@ -701,6 +705,17 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
               onChange={(e) => handleChange('aciklama', e.target.value)}
               rows={3}
               data-testid="aciklama-input"
+            />
+          </div>
+
+          {/* Fiziki QR / Link */}
+          <div className="border-t pt-4">
+            <QRScanInput
+              value={formData.fiziki_qr_linki}
+              onChange={(v) => handleChange('fiziki_qr_linki', v)}
+              label="Fiziki Rapor QR Kodu / Linki"
+              helperText="Ekipman üzerindeki fiziki karekodu kamera ile okutun, galeriden yükleyin veya manuel yapıştırın. Yalnızca URL kaydedilir."
+              testIdPrefix="rapor-fiziki-qr"
             />
           </div>
             </div>

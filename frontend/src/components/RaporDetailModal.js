@@ -415,6 +415,26 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete }) => {
                   <p className="mt-1 text-gray-800 whitespace-pre-wrap">{rapor.aciklama}</p>
                 </div>
               )}
+
+              {rapor.fiziki_qr_linki && (
+                <div className="mt-4 p-3 bg-teal-50 border border-teal-200 rounded-lg">
+                  <Label className="text-teal-700 flex items-center gap-2 mb-2">
+                    <QrCode className="h-4 w-4" />
+                    Fiziki Rapor QR Bağlantısı
+                  </Label>
+                  <a
+                    href={rapor.fiziki_qr_linki}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 text-sm font-medium text-teal-700 hover:text-teal-900 underline break-all"
+                    data-testid="rapor-fiziki-qr-link"
+                  >
+                    <ExternalLink className="h-4 w-4 flex-shrink-0" />
+                    <span>Ekipman Üzerindeki Orijinal Rapora Git</span>
+                  </a>
+                  <p className="mt-1 text-xs text-teal-600 break-all">{rapor.fiziki_qr_linki}</p>
+                </div>
+              )}
             </CardContent>
           </Card>
 

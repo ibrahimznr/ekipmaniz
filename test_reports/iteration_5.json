@@ -1,0 +1,56 @@
+{
+  "summary": "Faz 1 QR yönlendirme mimarisi (POST/GET/PUT + rapor.fiziki_qr_linki) tam kapsam test edildi. Backend 14/14 pytest PASS; Frontend UI (detail link, edit modal QRScanInput, save→persist) PASS.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Raporlar list (edit modal)", "issues": ["React console warning: 'Encountered two children with the same key' — mevcut render'da duplike key üreten liste var (bu iterasyonun kapsamı dışı ama not düşülüyor)."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_qr_yonlendirme.py",
+    "/app/test_reports/pytest/qr_yonlendirme_results.xml"
+  ],
+  "action_items": [
+    "Opsiyonel: React 'duplicate key' console uyarısı Raporlar sayfası edit flow'unda görülüyor — kaynak listeyi (muhtemelen kategori/dosya/alt kategori .map) izole edip key'i benzersizleştirin. Faz 1 kapsamı dışı."
+  ],
+  "critical_code_review_comments": [
+    "qr.py: /qr root'a POST için router.post('') kullanılmış — çalışıyor (ingress /api/qr'yi doğru yönlendiriyor) ama okunabilirlik için router.post('/') tercih edilebilir.",
+    "qr.py redirect endpoint frontend URL'i request.url.scheme + host header'ından türetiyor; Kubernetes ingress'te x-forwarded-proto varsa https zorlanabilir. Şu an çalışıyor (preview HTTPS), ancak /public/{id}/qr endpoint'inde olduğu gibi x-forwarded-proto/host okumak daha savunmalı olurdu.",
+    "qr.py rebind: aynı (hedef_tipi, hedef_id) kombinasyonu için mevcut qr_id kontrolü/idempotency yok — POST/rebind arka arkaya çağrılırsa yinelenen bind'lar birikir (Faz 2'de temizlenebilir).",
+    "rapor modelinde fiziki_qr_linki için URL format doğrulaması yok (Optional[str]). Kabul edilebilir çünkü QR içi herhangi bir metin olabiliyor (URL zorunlu değil).",
+    "Frontend: RaporModal edit sırasında bilinen 'duplicate key' React warning'i var — Faz 1'e bağlı değil ama izlenmeli."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_qr_yonlendirme.py (yeni)",
+    "/app/test_reports/pytest/qr_yonlendirme_results.xml (pytest çıktısı)"
+  ],
+  "success_rate": {"backend": "100% (14/14)", "frontend": "100% (kritik 3 UI kontrolü PASS)"},
+  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Test rapor id=94a60e02-e328-4a66-a4e1-428709cfcc81 (PK2026-BAY001) kullanıldı; UI testi sonunda rapor.fiziki_qr_linki temizlendi (\"\") ve rebind hedef_id'leri geri raporlara alındı. Kalıcı 1 adet QR binding kaydı (rapor→94a60e...) test sonrası veritabanında kaldı.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Faz 2 (rebind modal + 'Bu QR'ı bu rapora bağla' share flow, kamera scan flow) bir sonraki iterasyonda test edilecek. QRScanInput kamera akışı gerçek QR + izin gerektirdiği için Playwright ile test edilemedi; yalnızca DOM'da varlığı doğrulandı (container, camera-btn, file-btn, hidden file input). Redirect testinde curl -L KULLANMAYIN — requests.get(allow_redirects=False) ile Location header'ı doğrulayın (bkz. TestQrRedirect).",
+  "detailed_verifications": [
+    "POST /api/qr (auth) → 200, qr_id + bridge_path=/api/qr/<qr_id> döner (rapor hedef için)",
+    "POST /api/qr auth'suz → 401/403 (403 döndü)",
+    "POST /api/qr geçersiz hedef_tipi → 400 'Geçersiz hedef_tipi'",
+    "GET /api/qr/{qr_id}/info (public) → 200, binding JSON (qr_id, hedef_tipi, hedef_id, created_at); _id sızdırılmıyor",
+    "GET /api/qr/{unknown}/info → 404",
+    "GET /api/qr/{qr_id} → 302 redirect, Location host === REACT_APP_BACKEND_URL host, path=/rapor/<id>",
+    "GET /api/qr/{unknown} → 404",
+    "PUT /api/qr/rebind (auth, hedef_tipi=iskele) → 200; sonraki /info yeni hedefi döner; sonraki redirect Location=/iskele-bilesenleri?id=<id> (query param formatı da doğrulandı)",
+    "PUT /api/qr/rebind auth'suz → 403",
+    "PUT /api/qr/rebind geçersiz hedef_tipi → 400",
+    "PUT /api/qr/rebind bulunamayan qr_id → 404",
+    "PUT /api/raporlar/{id} fiziki_qr_linki set → GET (auth) ve GET public/{id} her ikisi de değeri döner; boş stringle temizleme çalışır",
+    "GET /api/raporlar/public/{id}/qr → 200 image/png (PNG magic bytes doğrulandı — regression sağlam)",
+    "UI: /rapor/{id} public view → data-testid='public-rapor-fiziki-qr-link' görünür, href doğru",
+    "UI: Raporlar → Görüntüle → data-testid='rapor-detail-modal' → data-testid='rapor-fiziki-qr-link' görünür (Ekipman Üzerindeki Orijinal Rapora Git)",
+    "UI: Raporlar → Düzenle → data-testid='rapor-fiziki-qr-container' + camera-btn + file-btn + input mevcut; input pre-fill mevcut değerle; Güncelle sonrası backend'de değer güncellendi (toast 'Rapor güncellendi', /public/{id} yeni değeri döndü)"
+  ]
+}

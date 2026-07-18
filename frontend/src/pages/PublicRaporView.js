@@ -14,7 +14,8 @@ import {
   Image as ImageIcon,
   FileIcon,
   Download,
-  ExternalLink
+  ExternalLink,
+  QrCode as QrCodeIcon
 } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -226,6 +227,26 @@ const PublicRaporView = () => {
               <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-100">
                 <h4 className="font-semibold text-gray-800 mb-2">Açıklama</h4>
                 <p className="text-gray-700 whitespace-pre-wrap">{rapor.aciklama}</p>
+              </div>
+            )}
+
+            {/* Fiziki QR Linki */}
+            {rapor.fiziki_qr_linki && (
+              <div className="mt-4 p-4 bg-teal-50 rounded-lg border border-teal-200">
+                <h4 className="font-semibold text-teal-800 mb-2 flex items-center gap-2">
+                  <QrCodeIcon className="h-4 w-4" />
+                  Fiziki Rapor QR Bağlantısı
+                </h4>
+                <a
+                  href={rapor.fiziki_qr_linki}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-sm font-medium text-teal-700 hover:text-teal-900 underline break-all"
+                  data-testid="public-rapor-fiziki-qr-link"
+                >
+                  <ExternalLink className="h-4 w-4 flex-shrink-0" />
+                  <span>Ekipman Üzerindeki Orijinal Rapora Git</span>
+                </a>
               </div>
             )}
           </CardContent>

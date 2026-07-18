@@ -9,6 +9,7 @@ from .cephe_iskelesi import CepheIskelesi, CepheIskelesiCreate, CepheIskelesiUpd
 from .notification import Notification, NotificationCreate, NotificationType, FeedbackCreate, AdminMessageCreate
 from .gdraft import GDraft, GDraftCreate, GDraftUpdate
 from .duyuru import Duyuru, DuyuruCreate, DuyuruUpdate
+from .qr_yonlendirme import QRYonlendirme, QRYonlendirmeCreate, QRYonlendirmeRebind
 
 __all__ = [
     'User', 'UserCreate', 'UserLogin', 'UserResponse', 'VerifyEmail', 'Token',
@@ -21,5 +22,6 @@ __all__ = [
     'CepheIskelesi', 'CepheIskelesiCreate', 'CepheIskelesiUpdate',
     'Notification', 'NotificationCreate', 'NotificationType', 'FeedbackCreate', 'AdminMessageCreate',
     'GDraft', 'GDraftCreate', 'GDraftUpdate',
-    'Duyuru', 'DuyuruCreate', 'DuyuruUpdate'
+    'Duyuru', 'DuyuruCreate', 'DuyuruUpdate',
+    'QRYonlendirme', 'QRYonlendirmeCreate', 'QRYonlendirmeRebind'
 ]

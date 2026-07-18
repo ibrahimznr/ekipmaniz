@@ -48,7 +48,8 @@ from routers import (
     arsiv_router,
     metraj_router,
     gdraft_router,
-    duyurular_router
+    duyurular_router,
+    qr_router
 )
 
 ROOT_DIR = Path(__file__).parent
@@ -95,6 +96,7 @@ api_router.include_router(arsiv_router)
 api_router.include_router(metraj_router)
 api_router.include_router(gdraft_router)
 api_router.include_router(duyurular_router)
+api_router.include_router(qr_router)
 
 # Include the main API router
 app.include_router(api_router)
@@ -136,6 +138,10 @@ async def startup_db():
         
         # Kategoriler collection indexes
         await db.kategoriler.create_index("isim", unique=True)
+
+        # QR yönlendirmeleri indexes
+        await db.qr_yonlendirmeleri.create_index("qr_id", unique=True)
+        await db.qr_yonlendirmeleri.create_index([("hedef_tipi", 1), ("hedef_id", 1)])
         
         logger.info("Database indexes created successfully")
     except Exception as e:
