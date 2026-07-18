@@ -1,0 +1,24 @@
+{
+  "summary": "Frontend-only iteration: Tested QRScanInput jsQR multi-scale decode fix in RaporModal (edit mode) with the user-provided real-world 778x2000 industrial door .webp image containing a small QR code. All 4 test scenarios PASS: (1) valid QR image decodes successfully and populates input with expected URL 'https://bogazicirapor.com/qr-check/5906f596...' + 'QR başarıyla çözüldü' success toast shown; (2) image without QR triggers 'Bu görüntüde QR kod bulunamadı...' error toast, input unchanged; (3) non-image .pdf file triggers 'Lütfen bir görsel dosyası seçin' MIME error toast, decode not attempted; (4) regression: camera/gallery/clear/open buttons intact, manual URL input works, PDF QR boyut radio container (rapor-pdf-qr-boyut-container) appears conditionally with all 3 radios (kucuk/orta/buyuk) and hides on clear.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "QRScanInput.js: html5-qrcode Html5Qrcode is instantiated inline in the file-decode fallback with the same scannerRegionId used by the camera scanner overlay; if the camera scanner region is currently mounted this could conflict. In practice fallback rarely fires (jsQR handles it) but consider a dedicated hidden region id — the code already declares 'qr-scan-region-hidden' but the fallback passes scannerRegionId ('qr-scan-region') which only exists when scanner is open. Minor edge case only.",
+    "QRScanInput.js decodeQrFromFile calls URL.revokeObjectURL(img.src) only on success paths of jsQR loop and html5-qrcode try/catch; if jsQR throws synchronously the object URL is never revoked. Not a functional bug, minor memory hygiene.",
+    "QRScanInput.js: 'sizes' array includes duplicate entries (Math.max(img.width, img.height) may equal one of the fixed sizes) — already handled by the 'seen' Set, good."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not tested)", "frontend": "100% (4/4 scenarios pass)"},
+  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (from /app/memory/test_credentials.md) — login worked",
+  "seed_data_creation": "Used existing 'Elektirkli Forklift' report in DORA YAPI project (edit mode) to access QRScanInput without going through locked-header create flow. Created /tmp/qr_test/qr.webp (downloaded from user's asset URL, 138914 bytes), /tmp/qr_test/no_qr.png (300x300 blank white), /tmp/qr_test/fake.pdf (14 bytes).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "QRScanInput jsQR multi-scale decode is fully working on the user's real-world image; decoding completed within ~500ms (well before the 8s wait budget). Tested via 'Rapor Düzenle' modal (data-testid='rapor-fiziki-qr-container') since 'Yeni Rapor Oluştur' modal starts on a locked-header step (Proje/Şehir/Firma/Kategori) before QRScanInput becomes visible. Sonner toast detection requires setting up MutationObserver BEFORE the action and reading window.__toasts, because toasts auto-dismiss after ~4-5s.",
+  "rca of the issue": "N/A — this iteration is a fix verification, not a bug hunt. The prior bug (html5-qrcode.scanFile failing on 778x2000 photos with small QR regions) is verified fixed by the new decodeQrFromFile helper using jsQR at multiple scales."
+}
