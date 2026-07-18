@@ -2,13 +2,16 @@
 Rapor Toplu PDF Üretici
 
 Seçilen raporları ReportLab kullanarak PDF olarak üretir.
-Her rapor için: kurumsal bilgi tablosu + alt alta görsel medyalar.
+Her rapor için: kurumsal bilgi tablosu + fiziki QR kod (varsa) + alt alta görsel medyalar.
 """
 
 from pathlib import Path
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict, Any, Tuple, Optional
 import io
 import os
+
+import qrcode
+from qrcode.constants import ERROR_CORRECT_M
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
@@ -192,6 +195,28 @@ def _is_image(filename: str) -> bool:
     return ext in {"jpg", "jpeg", "png", "gif", "webp", "bmp"}
 
 
+def _qr_image_from_url(url: str, size_cm: float = 3.5) -> Optional[RLImage]:
+    """Verilen URL için PNG QR kod üretir ve RLImage döner. Hata olursa None."""
+    if not url or not url.strip():
+        return None
+    try:
+        qr = qrcode.QRCode(
+            version=None,  # auto
+            error_correction=ERROR_CORRECT_M,
+            box_size=8,
+            border=2,
+        )
+        qr.add_data(url.strip())
+        qr.make(fit=True)
+        img = qr.make_image(fill_color="black", back_color="white")
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        buf.seek(0)
+        return RLImage(buf, width=size_cm * cm, height=size_cm * cm)
+    except Exception:
+        return None
+
+
 def build_rapor_story(rapor: Dict[str, Any], medya_dosyalari: List[Dict[str, Any]]) -> List:
     """
     Tek rapor için Flowables listesi üretir (kurumsal tablo + medyalar).
@@ -280,6 +305,35 @@ def build_rapor_story(rapor: Dict[str, Any], medya_dosyalari: List[Dict[str, Any
         ("RIGHTPADDING", (0, 0), (-1, -1), 6),
     ]))
     story.append(info_table)
+
+    # Fiziki QR Linki (varsa) → QR kod göm
+    fiziki_link = (rapor.get("fiziki_qr_linki") or "").strip()
+    if fiziki_link:
+        qr_img = _qr_image_from_url(fiziki_link, size_cm=3.5)
+        if qr_img is not None:
+            story.append(Spacer(1, 0.4 * cm))
+            story.append(Paragraph("Ekipman Üzerindeki Fiziki QR Kodu", styles["h2"]))
+            # QR kod solda + açıklama sağda (2 sütunlu tablo)
+            qr_row = Table(
+                [[qr_img,
+                  Paragraph(
+                      f"<b>Bağlantı:</b><br/>"
+                      f"<font color='#0e7490'>{fiziki_link}</font><br/><br/>"
+                      f"<font color='#64748b'>Bu QR kod ekipmanın üzerindeki fiziki karekoda karşılık gelir.</font>",
+                      styles["normal"],
+                  )]],
+                colWidths=[4.2 * cm, 12.5 * cm],
+            )
+            qr_row.setStyle(TableStyle([
+                ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#0e7490")),
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f0fdfa")),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ("TOPPADDING", (0, 0), (-1, -1), 6),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ]))
+            story.append(KeepTogether([qr_row]))
 
     # Açıklama
     aciklama = rapor.get("aciklama")

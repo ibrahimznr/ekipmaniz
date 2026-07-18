@@ -1,0 +1,44 @@
+{
+  "summary": "fiziki_qr_linki → PDF QR embed feature tam kapsam test edildi. 7 yeni test PASS + 21 regression test PASS (toplam 28/28). Backend'de kritik/minör bug bulunmadı.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_bulk_pdf_qr_embed.py",
+    "/app/test_reports/pytest/bulk_pdf_qr_embed_results.xml",
+    "/app/test_reports/pytest/bulk_pdf_regression_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "services/rapor_pdf.py: _qr_image_from_url() error_correction=M ve box_size=8 ile makul QR üretiyor; hatada None döner ve build_rapor_story if qr_img is not None kontrolü yapıyor — sağlam.",
+    "build_rapor_story içindeki QR bloğu KeepTogether ile sarmalanmış; sayfa arası kırılmaz. İyi.",
+    "URL doğrulaması yok — herhangi bir string encode ediliyor. Bu bilinçli tercih (QR içi URL zorunlu değil), test edildi ve 500 dönmüyor.",
+    "PyPDF2 DeprecationWarning: sadece test bağımlılığı; opsiyonel olarak pypdf'e geçilebilir.",
+    "Not: fiziki_qr_linki için pydantic HttpUrl doğrulaması eklenirse 'boş string' ve 'URL olmayan metin' senaryoları bozulur — mevcut Optional[str] doğru seçim."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_bulk_pdf_qr_embed.py (yeni)"
+  ],
+  "success_rate": {"backend": "100% (28/28: 7 yeni QR + 21 regression)", "frontend": "N/A (frontend değişikliği yok)"},
+  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Modül scope'lu 5+6=11 TEST-BULK-QR-* rapor oluşturuldu, testler bitince temizlendi (module teardown). Seed rapor 94a60e02'nin fiziki_qr_linki'si her testten sonra set_seed_qr fixture teardown ile ve modül sonu safety cleanup ile boş stringe geri döndürüldü. Kalıntı doğrulandı: 0 TEST-BULK-QR- rapor, seed rapor fiziki_qr_linki=''.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "test_bulk_pdf_qr_embed.py hem QR embed feature'ını (7 test) hem de baseline/regression'ı (title yok, image XObject count = medya count) doğruluyor. Mevcut bulk_pdf regression için test_bulk_pdf.py + test_bulk_pdf_hardening.py hala 21/21 PASS. Bir sonraki iterasyonda bulk-pdf değişirse önce bu 3 dosya çalıştırılmalı: pytest tests/test_bulk_pdf.py tests/test_bulk_pdf_hardening.py tests/test_bulk_pdf_qr_embed.py -v",
+  "detailed_verifications": [
+    "Baseline (fiziki_qr_linki=''): PDF 200, 'Fiziki QR Kodu' başlığı YOK, image XObject count >= 1 (seed medya 47c50440.png embed)",
+    "Baseline (fiziki_qr_linki=None): PDF 200, 'Fiziki QR Kodu' başlığı YOK",
+    "Seed rapor + URL set: PDF 200, 'Fiziki QR Kodu' başlığı PDF text'te var, URL substring '94a60e02' okunuyor",
+    "Seed rapor + URL set: image XObject count == 2 (1 medya + 1 QR) — PASS",
+    "Seed rapor + non-URL string ('bu bir url degil - random string 123 !@#\\$%'): PDF 200 (500 dönmedi), başlık ve QR embed var (count>=2)",
+    "5 rapor merged (idx 0,2 QR'lı, 1,3,4 boş): PDF 200, image XObject count == 2, PDF text'te 'mixed-0' ve 'mixed-2' var; 'mixed-1/3/4' YOK",
+    "6 rapor ZIP (idx 1,4 QR'lı, kalanı boş): ZIP 200, 6 PDF, 2 PDF'te 'Fiziki QR Kodu' + image XObject>=1, 4 PDF'te başlık yok ve image XObject == 0",
+    "Regression 21/21: single/merged/zip thresholds (1/5/6), validation (empty/>100/unknown/unauth), basename fallback (broken absolute + Windows-style path), missing basename resilience, /api/uploads/<uuid>.png 200, list/zip-export/public/bulk-delete etkilenmedi"
+  ]
+}
