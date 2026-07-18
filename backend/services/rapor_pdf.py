@@ -195,6 +195,21 @@ def _is_image(filename: str) -> bool:
     return ext in {"jpg", "jpeg", "png", "gif", "webp", "bmp"}
 
 
+QR_SIZE_MAP_CM = {
+    "kucuk": 2.5,
+    "orta": 3.5,
+    "buyuk": 5.0,
+}
+
+
+def _qr_size_cm(rapor_or_key) -> float:
+    """Rapor dict veya string key'ten cm boyutu döner. Bilinmeyen → 3.5."""
+    key = rapor_or_key.get("pdf_qr_boyutu") if isinstance(rapor_or_key, dict) else rapor_or_key
+    if not key:
+        return QR_SIZE_MAP_CM["orta"]
+    return QR_SIZE_MAP_CM.get(str(key).lower(), QR_SIZE_MAP_CM["orta"])
+
+
 def _qr_image_from_url(url: str, size_cm: float = 3.5) -> Optional[RLImage]:
     """Verilen URL için PNG QR kod üretir ve RLImage döner. Hata olursa None."""
     if not url or not url.strip():
@@ -309,20 +324,25 @@ def build_rapor_story(rapor: Dict[str, Any], medya_dosyalari: List[Dict[str, Any
     # Fiziki QR Linki (varsa) → QR kod göm
     fiziki_link = (rapor.get("fiziki_qr_linki") or "").strip()
     if fiziki_link:
-        qr_img = _qr_image_from_url(fiziki_link, size_cm=3.5)
+        qr_size = _qr_size_cm(rapor)
+        qr_img = _qr_image_from_url(fiziki_link, size_cm=qr_size)
         if qr_img is not None:
             story.append(Spacer(1, 0.4 * cm))
             story.append(Paragraph("Ekipman Üzerindeki Fiziki QR Kodu", styles["h2"]))
-            # QR kod solda + açıklama sağda (2 sütunlu tablo)
+            # QR görsel genişliği + 0.7cm boşluk kalanı text sütununa
+            qr_col_w = qr_size + 0.7  # cm
+            text_col_w = _CONTENT_WIDTH_CM - qr_col_w - 0.3
+            size_label = {2.5: "Küçük", 3.5: "Orta", 5.0: "Büyük"}.get(qr_size, "Orta")
             qr_row = Table(
                 [[qr_img,
                   Paragraph(
                       f"<b>Bağlantı:</b><br/>"
                       f"<font color='#0e7490'>{fiziki_link}</font><br/><br/>"
-                      f"<font color='#64748b'>Bu QR kod ekipmanın üzerindeki fiziki karekoda karşılık gelir.</font>",
+                      f"<font color='#64748b'>Bu QR kod ekipmanın üzerindeki fiziki karekoda karşılık gelir. "
+                      f"Baskı boyutu: {size_label} ({qr_size:g} × {qr_size:g} cm).</font>",
                       styles["normal"],
                   )]],
-                colWidths=[4.2 * cm, 12.5 * cm],
+                colWidths=[qr_col_w * cm, text_col_w * cm],
             )
             qr_row.setStyle(TableStyle([
                 ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#0e7490")),

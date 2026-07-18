@@ -9,8 +9,12 @@ Endpoint'ler:
 """
 
 from fastapi import APIRouter, HTTPException, Depends, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
 from datetime import datetime, timezone
+import io
+
+import qrcode
+from qrcode.constants import ERROR_CORRECT_M
 
 from database import db
 from models import QRYonlendirme, QRYonlendirmeCreate, QRYonlendirmeRebind
@@ -43,9 +47,23 @@ async def create_qr_binding(
     data: QRYonlendirmeCreate,
     current_user: dict = Depends(get_current_user),
 ):
-    """Yeni bir QR bind oluştur (yeni bir qr_id + hedef eşleşmesi)."""
+    """Yeni bir QR bind oluştur. Eğer aynı hedef için zaten bind varsa mevcut olanı döner."""
     if data.hedef_tipi not in ALLOWED_HEDEF_TIPLERI:
         raise HTTPException(status_code=400, detail=f"Geçersiz hedef_tipi: {data.hedef_tipi}")
+
+    # Idempotency: aynı hedefe zaten bind varsa onu döner (yeni qr_id üretmez).
+    existing = await db.qr_yonlendirmeleri.find_one(
+        {"hedef_tipi": data.hedef_tipi, "hedef_id": data.hedef_id},
+        {"_id": 0},
+    )
+    if existing:
+        return {
+            "qr_id": existing["qr_id"],
+            "hedef_tipi": existing["hedef_tipi"],
+            "hedef_id": existing["hedef_id"],
+            "bridge_path": f"/api/qr/{existing['qr_id']}",
+            "existing": True,
+        }
 
     doc = QRYonlendirme(
         hedef_tipi=data.hedef_tipi,
@@ -61,10 +79,43 @@ async def create_qr_binding(
         "qr_id": doc.qr_id,
         "hedef_tipi": doc.hedef_tipi,
         "hedef_id": doc.hedef_id,
-        # Bu URL fiziki QR kodun içine gömülür — kod aynı kalsa bile
-        # hedef değiştirilebilir (rebind).
         "bridge_path": f"/api/qr/{doc.qr_id}",
+        "existing": False,
     }
+
+
+@router.get("/{qr_id}/image")
+async def qr_image(qr_id: str, request: Request):
+    """Bridge URL için QR PNG üretir (public).
+    Kullanım: <img src="/api/qr/{qr_id}/image" /> — sahaya basılabilir."""
+    binding = await db.qr_yonlendirmeleri.find_one({"qr_id": qr_id}, {"_id": 0})
+    if not binding:
+        raise HTTPException(status_code=404, detail="QR bulunamadı")
+
+    scheme = request.url.scheme
+    host = request.headers.get("host") or request.url.netloc
+    bridge_url = f"{scheme}://{host}/api/qr/{qr_id}"
+
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=ERROR_CORRECT_M,
+        box_size=10,
+        border=2,
+    )
+    qr.add_data(bridge_url)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="black", back_color="white")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="image/png",
+        headers={
+            "Content-Disposition": f'inline; filename="qr_{qr_id}.png"',
+            "Cache-Control": "public, max-age=300",
+        },
+    )
 
 
 @router.get("/{qr_id}/info")

@@ -11,7 +11,8 @@ import {
 } from '@/components/ui/dialog';
 import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { Upload, FileText, Download, Trash2, Calendar, Building, MapPin, Package, Eye, Image as ImageIcon, Edit, Clipboard, QrCode, Link, Copy, ExternalLink } from 'lucide-react';
+import { Upload, FileText, Download, Trash2, Calendar, Building, MapPin, Package, Eye, Image as ImageIcon, Edit, Clipboard, QrCode, Link, Copy, ExternalLink, Loader2, RefreshCw, Zap } from 'lucide-react';
+import { QRScanInput } from './QRScanInput';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -23,6 +24,12 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete }) => {
   const [isDragging, setIsDragging] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [shareInfo, setShareInfo] = useState(null);
+  const [qrMode, setQrMode] = useState('direct'); // 'direct' | 'bridge' | 'bind'
+  const [bridgeInfo, setBridgeInfo] = useState(null);
+  const [bridgeLoading, setBridgeLoading] = useState(false);
+  const [manualQrId, setManualQrId] = useState('');
+  const [rebindLoading, setRebindLoading] = useState(false);
+  const [showBindScanner, setShowBindScanner] = useState(false);
   const dropZoneRef = useRef(null);
 
   useEffect(() => {
@@ -110,6 +117,119 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete }) => {
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+    }
+  };
+
+  const generateBridgeQr = async () => {
+    if (!rapor?.id) return;
+    setBridgeLoading(true);
+    try {
+      const response = await axios.post(
+        `${API}/qr`,
+        { hedef_tipi: 'rapor', hedef_id: rapor.id },
+        { headers: { Authorization: `Bearer ${getToken()}` } }
+      );
+      setBridgeInfo(response.data);
+      if (response.data.existing) {
+        toast.info('Bu rapor için mevcut bir bridge QR bulundu');
+      } else {
+        toast.success('Bridge QR üretildi');
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Bridge QR üretilemedi');
+    } finally {
+      setBridgeLoading(false);
+    }
+  };
+
+  const downloadBridgeQr = async () => {
+    if (!bridgeInfo?.qr_id) return;
+    try {
+      const response = await axios.get(
+        `${API}/qr/${bridgeInfo.qr_id}/image`,
+        { responseType: 'blob' }
+      );
+      const url = window.URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `bridge_qr_${bridgeInfo.qr_id}.png`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      toast.error('QR indirilemedi');
+    }
+  };
+
+  /**
+   * Verilen değerden qr_id'yi çıkartır.
+   * Kabul edilen formatlar:
+   *   - "abc123def456" (12 hex char raw qr_id)
+   *   - "https://.../api/qr/abc123def456" (bridge URL)
+   *   - "https://.../qr/abc123def456"
+   */
+  const extractQrId = (raw) => {
+    if (!raw) return null;
+    const s = String(raw).trim();
+    // URL içinden yakala
+    const m = s.match(/\/qr\/([a-f0-9]{6,32})(?:\/|$|\?|#)/i);
+    if (m) return m[1].toLowerCase();
+    // Sadece hex string
+    if (/^[a-f0-9]{6,32}$/i.test(s)) return s.toLowerCase();
+    return null;
+  };
+
+  const handleRebindToRapor = async (rawInput) => {
+    const qrId = extractQrId(rawInput);
+    if (!qrId) {
+      toast.error('Geçerli bir QR kimliği/URL değil');
+      return;
+    }
+    setRebindLoading(true);
+    try {
+      // Önce mevcut QR'ı bul (info) — kullanıcı bilgilendirme için
+      let priorTarget = null;
+      try {
+        const info = await axios.get(`${API}/qr/${qrId}/info`);
+        priorTarget = info.data;
+      } catch (_e) {
+        // yeni oluşturulacak — sunucu 404 dönüyorsa rebind da 404 verecek; önce oluştur
+      }
+
+      if (!priorTarget) {
+        // qr_id sunucuda yok → önce yeni bir bind oluşturalım, sonra bu qr_id ile update edelim
+        // Ancak yeni bir bind zaten unique qr_id üretiyor. Kullanıcının okuttuğu qr_id gerçek bir bind olmalı.
+        toast.error('Bu QR sistemde kayıtlı değil. Önce bir yerde üretilmiş olmalı.');
+        return;
+      }
+
+      // Rebind
+      await axios.put(
+        `${API}/qr/rebind`,
+        { qr_id: qrId, hedef_tipi: 'rapor', hedef_id: rapor.id },
+        { headers: { Authorization: `Bearer ${getToken()}` } }
+      );
+      toast.success(
+        priorTarget && priorTarget.hedef_id !== rapor.id
+          ? 'QR yeni hedefe (bu rapora) bağlandı'
+          : 'QR bu rapora bağlandı'
+      );
+      setManualQrId('');
+      setShowBindScanner(false);
+      // Bridge info güncelle
+      setBridgeInfo({
+        qr_id: qrId,
+        hedef_tipi: 'rapor',
+        hedef_id: rapor.id,
+        bridge_path: `/api/qr/${qrId}`,
+        existing: true,
+      });
+      setQrMode('bridge');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'QR bağlanamadı');
+    } finally {
+      setRebindLoading(false);
     }
   };
 
@@ -594,68 +714,224 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete }) => {
           
           {shareInfo && (
             <div className="space-y-4 py-4">
-              {/* QR Code */}
-              <div className="flex flex-col items-center">
-                <div className="bg-white p-4 rounded-lg border shadow-sm">
-                  <img 
-                    src={shareInfo.qr_code_url} 
-                    alt="QR Kod"
-                    className="w-48 h-48"
-                  />
-                </div>
-                <p className="text-sm text-gray-500 mt-2">{shareInfo.rapor_no}</p>
+              {/* Mode Selector */}
+              <div
+                className="grid grid-cols-3 gap-1 bg-gray-100 p-1 rounded-lg"
+                data-testid="qr-mode-selector"
+              >
+                {[
+                  { v: 'direct', label: 'Direkt QR', icon: QrCode },
+                  { v: 'bridge', label: 'Bridge QR', icon: Zap },
+                  { v: 'bind', label: 'QR Bağla', icon: RefreshCw },
+                ].map((m) => (
+                  <button
+                    key={m.v}
+                    type="button"
+                    onClick={() => {
+                      setQrMode(m.v);
+                      if (m.v === 'bridge' && !bridgeInfo) {
+                        generateBridgeQr();
+                      }
+                    }}
+                    className={`flex items-center justify-center gap-1 py-2 text-xs font-medium rounded-md transition-colors ${
+                      qrMode === m.v
+                        ? 'bg-white text-purple-700 shadow-sm'
+                        : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                    data-testid={`qr-mode-${m.v}-btn`}
+                  >
+                    <m.icon className="h-3.5 w-3.5" />
+                    <span>{m.label}</span>
+                  </button>
+                ))}
               </div>
 
-              {/* Public URL */}
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">Paylaşım Linki</Label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={shareInfo.public_url}
-                    readOnly
-                    className="flex-1 px-3 py-2 text-sm bg-gray-50 border rounded-lg"
-                  />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => copyToClipboard(shareInfo.public_url)}
-                    title="Kopyala"
-                  >
-                    <Copy className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={openPublicLink}
-                    title="Aç"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
+              {qrMode === 'direct' && (
+                <div data-testid="qr-mode-direct-panel">
+                  {/* QR Code */}
+                  <div className="flex flex-col items-center">
+                    <div className="bg-white p-4 rounded-lg border shadow-sm">
+                      <img
+                        src={shareInfo.qr_code_url}
+                        alt="QR Kod"
+                        className="w-48 h-48"
+                        data-testid="direct-qr-image"
+                      />
+                    </div>
+                    <p className="text-sm text-gray-500 mt-2">{shareInfo.rapor_no}</p>
+                    <p className="text-xs text-gray-400 mt-1 text-center">
+                      Bu QR raporun public URL&apos;ine sabit yönlendirir.
+                    </p>
+                  </div>
 
-              {/* Action Buttons */}
-              <div className="flex gap-2 pt-2">
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={downloadQrCode}
-                >
-                  <Download className="h-4 w-4 mr-2" />
-                  QR Kodu İndir
-                </Button>
-                <Button
-                  className="flex-1 bg-purple-600 hover:bg-purple-700"
-                  onClick={() => copyToClipboard(shareInfo.public_url)}
-                >
-                  <Copy className="h-4 w-4 mr-2" />
-                  Linki Kopyala
-                </Button>
-              </div>
+                  {/* Public URL */}
+                  <div className="space-y-2 mt-3">
+                    <Label className="text-sm font-medium">Paylaşım Linki</Label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={shareInfo.public_url}
+                        readOnly
+                        className="flex-1 px-3 py-2 text-sm bg-gray-50 border rounded-lg"
+                      />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => copyToClipboard(shareInfo.public_url)}
+                        title="Kopyala"
+                      >
+                        <Copy className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={openPublicLink}
+                        title="Aç"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex gap-2 pt-2">
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={downloadQrCode}
+                    >
+                      <Download className="h-4 w-4 mr-2" />
+                      QR Kodu İndir
+                    </Button>
+                    <Button
+                      className="flex-1 bg-purple-600 hover:bg-purple-700"
+                      onClick={() => copyToClipboard(shareInfo.public_url)}
+                    >
+                      <Copy className="h-4 w-4 mr-2" />
+                      Linki Kopyala
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {qrMode === 'bridge' && (
+                <div data-testid="qr-mode-bridge-panel">
+                  {bridgeLoading && (
+                    <div className="text-center py-10">
+                      <Loader2 className="h-6 w-6 mx-auto animate-spin text-teal-600" />
+                      <p className="text-sm text-gray-600 mt-2">Bridge QR üretiliyor...</p>
+                    </div>
+                  )}
+                  {!bridgeLoading && bridgeInfo && (
+                    <>
+                      <div className="flex flex-col items-center">
+                        <div className="bg-white p-4 rounded-lg border-2 border-teal-200 shadow-sm">
+                          <img
+                            src={`${API}/qr/${bridgeInfo.qr_id}/image`}
+                            alt="Bridge QR"
+                            className="w-48 h-48"
+                            data-testid="bridge-qr-image"
+                          />
+                        </div>
+                        <p className="text-sm text-teal-700 mt-2 font-mono font-semibold" data-testid="bridge-qr-id">
+                          {bridgeInfo.qr_id}
+                        </p>
+                        <p className="text-xs text-gray-500 mt-1 text-center">
+                          Bu köprü QR, hedefi sonradan değiştirilebilir (rebind).
+                        </p>
+                      </div>
+                      <div className="space-y-2 mt-3">
+                        <Label className="text-sm font-medium">Bridge URL</Label>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={`${BACKEND_URL}${bridgeInfo.bridge_path}`}
+                            readOnly
+                            className="flex-1 px-3 py-2 text-sm bg-gray-50 border rounded-lg"
+                            data-testid="bridge-url-input"
+                          />
+                          <Button variant="outline" size="sm" onClick={() => copyToClipboard(`${BACKEND_URL}${bridgeInfo.bridge_path}`)} title="Kopyala">
+                            <Copy className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                      <div className="flex gap-2 pt-2">
+                        <Button variant="outline" className="flex-1" onClick={downloadBridgeQr} data-testid="bridge-qr-download-btn">
+                          <Download className="h-4 w-4 mr-2" />
+                          Bridge QR İndir
+                        </Button>
+                        <Button className="flex-1 bg-teal-600 hover:bg-teal-700" onClick={() => copyToClipboard(`${BACKEND_URL}${bridgeInfo.bridge_path}`)}>
+                          <Copy className="h-4 w-4 mr-2" />
+                          URL Kopyala
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                  {!bridgeLoading && !bridgeInfo && (
+                    <div className="text-center py-8">
+                      <Button onClick={generateBridgeQr} className="bg-teal-600 hover:bg-teal-700" data-testid="generate-bridge-qr-btn">
+                        <Zap className="h-4 w-4 mr-2" />
+                        Bridge QR Üret
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {qrMode === 'bind' && (
+                <div className="space-y-4" data-testid="qr-mode-bind-panel">
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                    <p className="text-sm text-amber-800">
+                      Sahadaki mevcut bir QR karekodunu okutup <b>bu rapora</b> bağlayın.
+                      Eski hedef otomatik olarak değişir.
+                    </p>
+                  </div>
+
+                  <QRScanInput
+                    value=""
+                    onChange={(decoded) => {
+                      if (decoded) {
+                        setManualQrId(decoded);
+                        handleRebindToRapor(decoded);
+                      }
+                    }}
+                    label="Kamera veya Galeriden QR Oku"
+                    placeholder="QR kod otomatik doldurulur..."
+                    helperText="Kamera açıp QR taratın veya galeriden görsel seçin. Okunan kod otomatik olarak bu rapora bağlanacaktır."
+                    testIdPrefix="qr-bind-scan"
+                  />
+
+                  <div className="pt-2 border-t">
+                    <Label className="text-sm font-medium">Veya Manuel Kod Gir</Label>
+                    <div className="flex gap-2 mt-1">
+                      <input
+                        type="text"
+                        value={manualQrId}
+                        onChange={(e) => setManualQrId(e.target.value)}
+                        placeholder="QR kimliği (12 karakter)"
+                        className="flex-1 px-3 py-2 text-sm border rounded-lg font-mono"
+                        data-testid="qr-bind-manual-input"
+                      />
+                      <Button
+                        onClick={() => handleRebindToRapor(manualQrId)}
+                        disabled={rebindLoading || !manualQrId.trim()}
+                        className="bg-purple-600 hover:bg-purple-700"
+                        data-testid="qr-bind-manual-submit"
+                      >
+                        {rebindLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : (<><Link className="h-4 w-4 mr-1" />Bağla</>)}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">
+                      QR koddaki 12 karakterli hex kimliği ya da tam URL yapıştırabilirsiniz.
+                    </p>
+                  </div>
+                </div>
+              )}
 
               <p className="text-xs text-gray-500 text-center pt-2">
-                Bu link ile herkes raporu görüntüleyebilir (düzenleme yapamaz).
+                {qrMode === 'direct' && 'Bu link ile herkes raporu görüntüleyebilir (düzenleme yapamaz).'}
+                {qrMode === 'bridge' && 'Bridge QR sabit karekodtur; hedefi istediğiniz zaman değiştirebilirsiniz.'}
+                {qrMode === 'bind' && 'Bağlama yapıldıktan sonra bu QR eskisi yerine artık bu raporu açacaktır.'}
               </p>
             </div>
           )}

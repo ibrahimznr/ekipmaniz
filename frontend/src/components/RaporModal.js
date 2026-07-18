@@ -53,6 +53,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
     uygunluk: '',
     aciklama: '',
     fiziki_qr_linki: '',
+    pdf_qr_boyutu: 'orta',
   });
 
   useEffect(() => {
@@ -78,6 +79,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
         uygunluk: rapor.uygunluk || '',
         aciklama: rapor.aciklama || '',
         fiziki_qr_linki: rapor.fiziki_qr_linki || '',
+        pdf_qr_boyutu: rapor.pdf_qr_boyutu || 'orta',
       });
       
       // Load alt kategoriler if kategori exists
@@ -326,7 +328,8 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
       gecerlilik_tarihi: '',
       uygunluk: '',
       aciklama: '',
-      fiziki_qr_linki: ''
+      fiziki_qr_linki: '',
+      pdf_qr_boyutu: 'orta'
     }));
     setSelectedImages([]);
     setSelectedImageFiles([]);
@@ -518,7 +521,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
                   </SelectTrigger>
                   <SelectContent className="max-h-60">
                     {sehirler.map((sehir) => (
-                      <SelectItem key={sehir.kod} value={sehir.isim}>
+                      <SelectItem key={`${sehir.kod}-${sehir.isim}`} value={sehir.isim}>
                         {sehir.isim}
                       </SelectItem>
                     ))}
@@ -709,7 +712,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
           </div>
 
           {/* Fiziki QR / Link */}
-          <div className="border-t pt-4">
+          <div className="border-t pt-4 space-y-3">
             <QRScanInput
               value={formData.fiziki_qr_linki}
               onChange={(v) => handleChange('fiziki_qr_linki', v)}
@@ -717,6 +720,49 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
               helperText="Ekipman üzerindeki fiziki karekodu kamera ile okutun, galeriden yükleyin veya manuel yapıştırın. Yalnızca URL kaydedilir."
               testIdPrefix="rapor-fiziki-qr"
             />
+
+            {formData.fiziki_qr_linki && (
+              <div
+                className="p-3 bg-teal-50 border border-teal-200 rounded-md"
+                data-testid="rapor-pdf-qr-boyut-container"
+              >
+                <Label className="text-teal-800 mb-2 block text-sm font-medium">
+                  PDF QR Baskı Boyutu
+                </Label>
+                <div className="flex flex-wrap gap-3">
+                  {[
+                    { v: 'kucuk', label: 'Küçük', hint: '2.5 × 2.5 cm — El aletleri' },
+                    { v: 'orta', label: 'Orta', hint: '3.5 × 3.5 cm — Standart' },
+                    { v: 'buyuk', label: 'Büyük', hint: '5.0 × 5.0 cm — Vinç / iskele' },
+                  ].map((opt) => (
+                    <label
+                      key={opt.v}
+                      className={`flex-1 min-w-[140px] cursor-pointer rounded-md border-2 p-2 transition-colors ${
+                        formData.pdf_qr_boyutu === opt.v
+                          ? 'border-teal-600 bg-white shadow-sm'
+                          : 'border-teal-200 bg-white/60 hover:border-teal-400'
+                      }`}
+                      data-testid={`rapor-pdf-qr-boyut-${opt.v}`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="radio"
+                          name="pdf_qr_boyutu"
+                          value={opt.v}
+                          checked={formData.pdf_qr_boyutu === opt.v}
+                          onChange={() => handleChange('pdf_qr_boyutu', opt.v)}
+                          className="accent-teal-600"
+                        />
+                        <span className="font-semibold text-sm text-gray-800">
+                          {opt.label}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-gray-500 mt-1 ml-6">{opt.hint}</p>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
             </div>
           )}

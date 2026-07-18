@@ -50,7 +50,7 @@ SEHIRLER = [
     {"kod": "KLS", "isim": "Kilis"},
     {"kod": "KIR", "isim": "Kırıkkale"},
     {"kod": "KRK", "isim": "Kırklareli"},
-    {"kod": "KRS", "isim": "Kırşehir"},
+    {"kod": "KSH", "isim": "Kırşehir"},
     {"kod": "KOC", "isim": "Kocaeli"},
     {"kod": "KON", "isim": "Konya"},
     {"kod": "KUT", "isim": "Kütahya"},

@@ -24,6 +24,7 @@ class Rapor(BaseModel):
     uygunluk: Optional[str] = None  # Uygun/Uygun Değil
     durum: str = "Aktif"  # Aktif/Pasif
     fiziki_qr_linki: Optional[str] = None  # Ekipman üzerindeki fiziki karekodun URL'i
+    pdf_qr_boyutu: Optional[str] = "orta"  # kucuk / orta / buyuk
     created_by: str
     created_by_username: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -44,6 +45,7 @@ class RaporCreate(BaseModel):
     aciklama: Optional[str] = None
     uygunluk: Optional[str] = None
     fiziki_qr_linki: Optional[str] = None
+    pdf_qr_boyutu: Optional[str] = "orta"
 
 class RaporUpdate(BaseModel):
     proje_id: Optional[str] = None
@@ -60,3 +62,4 @@ class RaporUpdate(BaseModel):
     aciklama: Optional[str] = None
     uygunluk: Optional[str] = None
     fiziki_qr_linki: Optional[str] = None
+    pdf_qr_boyutu: Optional[str] = None
