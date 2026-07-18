@@ -106,6 +106,14 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Boş/None ise QR bloğu hiç eklenmez (regression'a etki yok)
     - Test: `iteration_6.json` → **28/28 PASS** (7 yeni QR embed + 21 regression). Verifications: baseline (QR yok), URL set (title + URL text + Image XObject count=2), non-URL string (500 dönmez), merged 5-rapor karışık, ZIP 6-rapor karışık
 
+13. **QR Boyut Ayarı + Faz 2 (Bridge QR + Rebind) + Duplicate Key Fix**:
+    - **QR Boyut** (`Rapor.pdf_qr_boyutu: Optional[str]="orta"`): `QR_SIZE_MAP_CM = {kucuk:2.5, orta:3.5, buyuk:5.0}`; `_qr_size_cm()` helper; PDF içinde dinamik `colWidths` + boyut etiketi ("Küçük/Orta/Büyük — X.X × X.X cm")
+    - **RaporModal**: `fiziki_qr_linki` set edildiğinde 3'lü radio grup (küçük/orta/büyük) teal card içinde görünür
+    - **Faz 2 Backend**: `POST /api/qr` idempotent (aynı hedef için var olan `qr_id`'yi döner, `existing:true`); `GET /api/qr/{qr_id}/image` public PNG endpoint (bridge URL için QR image); `PUT /api/qr/rebind` (mevcuttu)
+    - **Faz 2 Frontend**: `RaporDetailModal` share modalı 3-sekmeli — **Direkt QR** (mevcut, public URL), **Bridge QR** (auto-generateBridgeQr, teal-bordered, indir + kopyala), **QR Bağla** (QRScanInput ile kamera/galeri + manuel qr_id input; `extractQrId()` URL veya raw hex kabul eder; rebind öncesi `info()` ile guard)
+    - **Duplicate Key Fix**: `constants.py`'da Kırşehir kodu `KRS` → `KSH` değişti (Kars ile çakışıyordu); RaporModal `SelectItem key` da `${sehir.kod}-${sehir.isim}` composite yapıldı
+    - Test: `testing_agent_v3_fork iteration_7.json` → **57/57 backend pytest (15 iter7 + 42 regression) + 19/19 frontend UI = 76/76 PASS**. React duplicate-key warning tamamen elimine (0 count).
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
