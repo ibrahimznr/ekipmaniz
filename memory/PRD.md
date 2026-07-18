@@ -100,6 +100,12 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Test: `testing_agent_v3_fork iteration_5.json` → **14/14 backend pytest + tüm frontend UI kontrolleri PASS**. Auth/validation/regression (mevcut `/public/{id}/qr` PNG endpoint dokunulmadı) doğrulandı.
     - Faz 2 (sıradaki iterasyon): Genel Share modaline "Mevcut QR'ı bu veriye bağla" seçeneği (kamera scan / manuel kod girme rebind flow)
 
+12. **Bulk PDF: fiziki_qr_linki → PDF içine QR kod göm**:
+    - `services/rapor_pdf.py`: `_qr_image_from_url()` yeni helper — `qrcode` lib ile PNG üretip 3.5x3.5cm `RLImage` döner (hata → None, PDF üretimi kesinlikle çökmez)
+    - `build_rapor_story()` içinde info_table sonrası ve Açıklama öncesi: `fiziki_qr_linki` doluysa teal-bordered 2-column tablo (sol: QR görseli, sağ: "Bağlantı: <URL>" + açıklama metni), `KeepTogether` ile sayfada bölünmez
+    - Boş/None ise QR bloğu hiç eklenmez (regression'a etki yok)
+    - Test: `iteration_6.json` → **28/28 PASS** (7 yeni QR embed + 21 regression). Verifications: baseline (QR yok), URL set (title + URL text + Image XObject count=2), non-URL string (500 dönmez), merged 5-rapor karışık, ZIP 6-rapor karışık
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
