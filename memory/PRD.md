@@ -144,6 +144,11 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - **rapor_no Edit feature**: `RaporUpdate.rapor_no: Optional[str]` eklendi. Backend uniqueness kontrolü: boş → 400, cross-rapor duplicate → 409, self-collision → 200. Frontend: `RaporModal` edit modunda üstte mavi kart içinde `data-testid='rapor-no-input'` (create modunda gizli); Create payload'undan rapor_no destructure ile çıkarıldı (otomatik atama davranışı korunuyor).
     - Test: `testing_agent_v3_fork iteration_12.json` → **69/69 backend PASS + 3/3 frontend PASS** (9 yeni + 60 regression; 3 eski hardcoded assertion yeni davranışa uyarlandı — `TEST-BULK-*` → `kategori/ekipman.pdf`).
 
+18. **ZIP Filename Revert: ekipman_adi → rapor_no** (kullanıcı isteği):
+    - Kullanıcı: PDF dosya adları tekrar `rapor_no`'ya göre olsun, kategori klasör yapısı aynı kalsın.
+    - Değişiklik (`routers/raporlar.py bulk-pdf`): ZIP writer `equip_name` → `base_name = _safe_name(rapor.get("rapor_no"))`. Tek rapor filename de aynı şekilde.
+    - Test (curl): 6 test rapor ile doğrulandı — `Kaldırma-İletme/TEST-ZIP-2026-001.pdf` gibi doğru yol, Türkçe karakter korunuyor, unsafe karakterler temizleniyor.
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
