@@ -1,0 +1,53 @@
+{
+  "summary": "Iteration_14: Dashboard project_id filter + Ekipman Dağılım Analizi (Pie+StackedBar) fully verified. Backend: 10/10 pytest passed (structure, filter semantics, math consistency, auth). Frontend: All requested data-testids present; project selector opens with 4 projects + 'Tüm Projeler'; DORA (1 rapor) → charts render, Test Proje (0 rapor) → 'ekipman-dagilim-empty' shown & Ekipman Özet Toplam=0; 'Tüm Projeler' → geri döner (Toplam=1). Mobile 390x844 wrapper+card visible.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "/api/dashboard/stats?project_id=<valid>",
+        "issue": "iskele_stats.total = 0 for any specific project because seeded iskele_bilesenleri documents don't have proje_id set. Filter code is correct (proje_id match), but the seed/data path never populates proje_id for iskele bileşenleri. May confuse users. Not a code bug, but a seed/UX consideration."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Dashboard @ 390x844 (mobile)",
+        "issues": [
+          "Global horizontal overflow: dashboard-project-selector-wrapper bbox width=605px extends beyond the 390px viewport (x=32→637). Whole dashboard container appears not to constrain to viewport width on small screens. Root layout width issue, not new-feature specific. Content is still visible/scrollable — non-blocking."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_dashboard_project_filter.py",
+    "/app/test_reports/pytest/iter14_dashboard_filter.xml"
+  ],
+  "action_items": [
+    "(Optional) Fix mobile horizontal overflow on Dashboard container (Layout / max-w constraint) so wrapper width fits into small viewports without horizontal scroll.",
+    "(Optional) When project_id filter is applied and iskele_bilesenleri have no proje_id set, consider either backfilling proje_id in seed data or documenting that iskele stats become 0 for any specific project. The dashboard endpoint itself is correct.",
+    "No critical fixes required. Feature is production-ready."
+  ],
+  "critical_code_review_comments": [
+    "backend/routers/dashboard.py:53-56 fetches ALL matching raporlar into memory (to_list(20000)). Works fine with <1k reports; if raporlar grows to tens of thousands per project, memory + latency will degrade. Consider aggregation pipelines instead.",
+    "backend/routers/dashboard.py: kategori bucket routing — for uygunluk NOT in ('Uygun','Uygun Değil') (empty/unknown), lines 84-85 fall back to 'bakim' or 'uygun'. This blurs the semantic (unknown values counted as 'uygun'). Consider adding an 'unknown' bucket or explicitly filtering.",
+    "EkipmanDagilimAnaliziWidget.js: barData is fed as-is from alt_kategori_dagilim (up to 20 items). With 20+ bars in a stacked chart the X-axis labels become cramped at -30° rotation. Consider paging/scroll or top-N with 'Diğer' bucket.",
+    "IskeleWidget.js:23 uses `proje_id: 'all'` string as fallback; backend accepts 'all' as no-filter, but relies on unspoken contract. Sending no param (as EkipmanOzetWidget does) is cleaner.",
+    "DashboardProjectContext.js has NO persistence — selection resets on route change/refresh. Consider localStorage sync for better UX."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_dashboard_project_filter.py (new pytest suite)"
+  ],
+  "success_rate": {
+    "backend": "100% (10/10 tests)",
+    "frontend": "100% (all requested testids + interaction flows verified)"
+  },
+  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (from /app/memory/test_credentials.md) - login OK",
+  "seed_data_creation": "None - used existing data (1 Forklift/Elektrikli Forklift rapor in DORA YAPI EVLERİ project, 4 projects total).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "iteration_14 = dashboard project filter + new fields + Ekipman Dağılım Analizi widget. All backend contract (kategori_uygunluk_dagilim, alt_kategori_dagilim, project_id echo) validated. project_id filter semantics: 'all'/'' = no filter (project_id echoed as None); explicit id echoed and applied to both raporlar and iskele_query. Sum of kategori bucket totals == total_raporlar; uygun+uygun_degil+bakim per bucket == total. Frontend widgets EkipmanOzetWidget + IskeleWidget + EkipmanDagilimAnaliziWidget all react to context change. Empty state ('ekipman-dagilim-empty') shows when total=0. Login page has 2 sets of inputs (desktop header + mobile card); when writing Playwright login for mobile, iterate over visible elements or use nth. Only data-testid-having input is the desktop header (hidden on mobile).",
+  "rca of the issue": "N/A - feature validation, no bugs found."
+}

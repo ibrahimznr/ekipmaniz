@@ -11,6 +11,8 @@ import { toast } from 'sonner';
 import Layout from '@/components/Layout';
 import QuickActionsBar from '@/components/dashboard/QuickActionsBar';
 import WidgetCustomizer from '@/components/dashboard/WidgetCustomizer';
+import DashboardProjectSelector from '@/components/dashboard/DashboardProjectSelector';
+import EkipmanDagilimAnaliziWidget from '@/components/dashboard/widgets/EkipmanDagilimAnaliziWidget';
 import EkipmanOzetWidget from '@/components/dashboard/widgets/EkipmanOzetWidget';
 import MetrajGDraftWidget from '@/components/dashboard/widgets/MetrajGDraftWidget';
 import IskeleWidget from '@/components/dashboard/widgets/IskeleWidget';
@@ -19,10 +21,12 @@ import VocabularyWidget from '@/components/dashboard/widgets/VocabularyWidget';
 import CekilisKombinasyonWidget from '@/components/dashboard/widgets/CekilisKombinasyonWidget';
 import HafizaOyunuWidget from '@/components/dashboard/widgets/HafizaOyunuWidget';
 import StokDetayWidget from '@/components/dashboard/widgets/StokDetayWidget';
+import { DashboardProjectProvider } from '@/context/DashboardProjectContext';
 
 const STORAGE_KEY = 'ekos_dashboard_widgets_v1';
 
 const TECHNICAL_WIDGETS = [
+  { key: 'ekipmanDagilim', label: 'Ekipman Dağılım Analizi', color: 'bg-emerald-500' },
   { key: 'ekipman', label: 'Ekipman Kontrol Özeti', color: 'bg-blue-500' },
   { key: 'metrajGDraft', label: 'Metraj & G-Draft', color: 'bg-emerald-500' },
   { key: 'iskele', label: 'İskele Modülleri', color: 'bg-indigo-500' },
@@ -81,72 +85,84 @@ const Dashboard = () => {
 
   return (
     <Layout>
-      <div className="px-4 py-4 max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800">
-              {greeting}, <span className="text-blue-700">{user.username || 'Kullanıcı'}</span>
-            </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Ekipmanİz Dashboard • {today.toLocaleDateString('tr-TR', { day: '2-digit', month: 'long', year: 'numeric' })}
-            </p>
-          </div>
-          <WidgetCustomizer
-            widgets={allWidgetsForCustomizer}
-            visible={visible}
-            onChange={handleVisibilityChange}
-          />
-        </div>
-
-        {/* Quick actions */}
-        <QuickActionsBar />
-
-        {/* Technical & business panels */}
-        <section className="mb-6">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-3 px-1">
-            Teknik & İş Panelleri
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
-            {visible.ekipman !== false && <EkipmanOzetWidget />}
-            {visible.metrajGDraft !== false && <MetrajGDraftWidget />}
-            {visible.iskele !== false && <IskeleWidget />}
-            {visible.makine !== false && <MakineWidget />}
-          </div>
-          {/* Bileşen Stok Detay Tablosu - tam genişlik */}
-          {visible.stokDetay !== false && (
-            <div className="mt-4">
-              <StokDetayWidget />
+      <DashboardProjectProvider>
+        <div className="px-4 py-4 max-w-7xl mx-auto">
+          {/* Header */}
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h1 className="text-2xl font-bold text-gray-800">
+                {greeting}, <span className="text-blue-700">{user.username || 'Kullanıcı'}</span>
+              </h1>
+              <p className="text-sm text-gray-500 mt-1">
+                Ekipmanİz Dashboard • {today.toLocaleDateString('tr-TR', { day: '2-digit', month: 'long', year: 'numeric' })}
+              </p>
             </div>
-          )}
-          {!Object.entries(visible).some(([k, v]) => TECHNICAL_WIDGETS.find(w => w.key === k) && v) && (
-            <p className="text-sm text-gray-500 italic px-2 py-4 bg-gray-50 rounded">
-              Teknik panel kapalı. "Düzenle" butonundan açabilirsiniz.
-            </p>
-          )}
-        </section>
+            <WidgetCustomizer
+              widgets={allWidgetsForCustomizer}
+              visible={visible}
+              onChange={handleVisibilityChange}
+            />
+          </div>
 
-        {/* Utility / personal panels — admin only */}
-        {user.role === 'admin' && (
-          <section>
+          {/* Global proje filtresi */}
+          <DashboardProjectSelector />
+
+          {/* Ekipman Dağılım Analizi (yeni analytics kartı) */}
+          {visible.ekipmanDagilim !== false && (
+            <section className="mb-6">
+              <EkipmanDagilimAnaliziWidget />
+            </section>
+          )}
+
+          {/* Quick actions */}
+          <QuickActionsBar />
+
+          {/* Technical & business panels */}
+          <section className="mb-6">
             <h2 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-3 px-1">
-              Kişisel Gelişim & Eğlence
+              Teknik & İş Panelleri
             </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {visible.vocabulary !== false && <VocabularyWidget />}
-              {visible.cekilis !== false && <CekilisKombinasyonWidget />}
-              {visible.hafiza !== false && <HafizaOyunuWidget />}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
+              {visible.ekipman !== false && <EkipmanOzetWidget />}
+              {visible.metrajGDraft !== false && <MetrajGDraftWidget />}
+              {visible.iskele !== false && <IskeleWidget />}
+              {visible.makine !== false && <MakineWidget />}
             </div>
+            {/* Bileşen Stok Detay Tablosu - tam genişlik */}
+            {visible.stokDetay !== false && (
+              <div className="mt-4">
+                <StokDetayWidget />
+              </div>
+            )}
+            {!Object.entries(visible).some(([k, v]) => TECHNICAL_WIDGETS.find(w => w.key === k) && v) && (
+              <p className="text-sm text-gray-500 italic px-2 py-4 bg-gray-50 rounded">
+                Teknik panel kapalı. &quot;Düzenle&quot; butonundan açabilirsiniz.
+              </p>
+            )}
           </section>
-        )}
 
-        {/* Footer hint */}
-        <div className="mt-8 text-center">
-          <p className="text-xs text-gray-400">
-            Tüm modüller için "Hızlı İşlemler" şeridini ya da sol menüyü kullanabilirsiniz.
-          </p>
+          {/* Utility / personal panels — admin only */}
+          {user.role === 'admin' && (
+            <section>
+              <h2 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-3 px-1">
+                Kişisel Gelişim & Eğlence
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {visible.vocabulary !== false && <VocabularyWidget />}
+                {visible.cekilis !== false && <CekilisKombinasyonWidget />}
+                {visible.hafiza !== false && <HafizaOyunuWidget />}
+              </div>
+            </section>
+          )}
+
+          {/* Footer hint */}
+          <div className="mt-8 text-center">
+            <p className="text-xs text-gray-400">
+              Tüm modüller için &quot;Hızlı İşlemler&quot; şeridini ya da sol menüyü kullanabilirsiniz.
+            </p>
+          </div>
         </div>
-      </div>
+      </DashboardProjectProvider>
     </Layout>
   );
 };

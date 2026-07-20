@@ -6,28 +6,36 @@ import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Building2, ArrowRight, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
+import { useDashboardProject } from '@/context/DashboardProjectContext';
 import api from '@/utils/api';
 
 export default function IskeleWidget() {
   const navigate = useNavigate();
+  const { projectId } = useDashboardProject();
   const [stats, setStats] = useState(null);
   const [cepheList, setCepheList] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    setLoading(true);
     (async () => {
       try {
+        const iskeleParams = { proje_id: projectId && projectId !== 'all' ? projectId : 'all' };
         const [s, c] = await Promise.all([
-          api.get('/iskele-bilesenleri/stats/filtered').catch(() => ({ data: null })),
+          api.get('/iskele-bilesenleri/stats/filtered', { params: iskeleParams }).catch(() => ({ data: null })),
           api.get('/cephe-iskeleleri').catch(() => ({ data: [] })),
         ]);
         setStats(s.data);
-        setCepheList(Array.isArray(c.data) ? c.data : []);
+        const cepheAll = Array.isArray(c.data) ? c.data : [];
+        const filteredCephe = projectId && projectId !== 'all'
+          ? cepheAll.filter((x) => x.proje_id === projectId)
+          : cepheAll;
+        setCepheList(filteredCephe);
       } finally {
         setLoading(false);
       }
     })();
-  }, []);
+  }, [projectId]);
 
   const totalAlan = cepheList.reduce((s, x) => s + (Number(x.alan_m2) || 0), 0);
   const uygunOran = stats && stats.toplam ? Math.round((stats.uygun / stats.toplam) * 100) : 0;

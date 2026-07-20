@@ -6,17 +6,21 @@ import { useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { FileText, ArrowRight, CheckCircle2, XCircle, Calendar, Loader2 } from 'lucide-react';
+import { useDashboardProject } from '@/context/DashboardProjectContext';
 import api from '@/utils/api';
 
 export default function EkipmanOzetWidget() {
   const navigate = useNavigate();
+  const { projectId } = useDashboardProject();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    setLoading(true);
     (async () => {
       try {
-        const r = await api.get('/dashboard/stats');
+        const params = projectId && projectId !== 'all' ? { project_id: projectId } : {};
+        const r = await api.get('/dashboard/stats', { params });
         setStats(r.data);
       } catch (e) {
         // ignore
@@ -24,7 +28,7 @@ export default function EkipmanOzetWidget() {
         setLoading(false);
       }
     })();
-  }, []);
+  }, [projectId]);
 
   return (
     <Card className="p-5 border-l-4 border-l-blue-500 shadow-sm">
