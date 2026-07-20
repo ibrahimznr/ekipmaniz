@@ -130,6 +130,13 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - **server.py**: startup event'te `init_storage()` çağrısı; `EMERGENT_LLM_KEY` `backend/.env`'e eklendi
     - Test: `testing_agent_v3_fork iteration_9.json` → **56/56 pytest PASS** (15 yeni object storage + 41 regression). Verifications: dual-write, storage fallback (disk silinse bile 200 PNG), path traversal 400, bulk-pdf storage fallback, backward compat, startup init log.
 
+16. **Bulk PDF: Medya Grid Layout (aynı sayfaya sığdırma)**:
+    - Kullanıcı: "Rapor medyasını mümkün olduğunca ayrı sayfa olarak basılmasın, ilgili rapor sayfasına, medya görselleri başlığının altına ölçeklendirerek sığdır."
+    - Öncesi: her görsel 17cm×20cm max, `KeepTogether` ile sarılıyordu → sonraki görseller yeni sayfaya taşıyordu (6 görsel → 6-7 sayfa)
+    - Sonrası: görsel sayısına göre 2D grid + dinamik `max_h`: **1→(1 sütun, 12cm), 2→(1, 8), 3-4→(2, 6.5), 5-6→(2, 5.5), 7+→(3, 4.5)**. `KeepTogether` kaldırıldı → akışkan yerleşim. Grid `Table` olarak render edilir (VALIGN TOP, CENTER align, minimal padding).
+    - `cell_w = (_CONTENT_WIDTH_CM=17 - (cols-1)*0.4) / cols`. `build_image_cell()` iç helper disk-then-storage fallback korunuyor.
+    - Test: `testing_agent_v3_fork iteration_10.json` → **51/51 pytest PASS** (8 yeni grid + 43 regression). Örnek: 6 görsel → 2 sayfa, "Saha Medyaları" 1. sayfada; 9 görsel → 2 sayfa (3 sütunlu grid).
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
