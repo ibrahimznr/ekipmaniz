@@ -149,6 +149,15 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Değişiklik (`routers/raporlar.py bulk-pdf`): ZIP writer `equip_name` → `base_name = _safe_name(rapor.get("rapor_no"))`. Tek rapor filename de aynı şekilde.
     - Test (curl): 6 test rapor ile doğrulandı — `Kaldırma-İletme/TEST-ZIP-2026-001.pdf` gibi doğru yol, Türkçe karakter korunuyor, unsafe karakterler temizleniyor.
 
+19. **Raporlar: Google Tarzı Sayfalama Kontrolleri** (20 Temmuz 2026):
+    - Kullanıcı: Raporlar listesine ilk/son sayfa butonları, numaralı sayfa butonları ve doğrudan sayfa numarası girerek gitme özelliği.
+    - Değişiklik (`frontend/src/pages/Raporlar.js`): Basit "Önceki/Sonraki" pagination → Google tarzı tam kontrol paneli.
+      - Yeni butonlar: `pagination-first-btn` («« ChevronsLeft), `pagination-prev-btn` (‹), numaralı butonlar `pagination-page-{n}` (aktif sayfa mavi arkaplan + aria-current='page'), `pagination-next-btn` (›), `pagination-last-btn` (»» ChevronsRight).
+      - Ellipsis mantığı: delta=1 komşu, 1 ve totalPages sabit; aradaki büyük boşluklarda '…' gösterilir (`pagination-ellipsis-*`).
+      - "Sayfaya git" formu (`pagination-goto-form`): number input + Git butonu. Geçersiz sayfa (0, negatif, >totalPages, boş, harf) için toast hata mesajı. Filtre değişimi mevcut ilk sayfaya dönme davranışını korur.
+      - `pageInput` state ve `ChevronsLeft/ChevronsRight` lucide-react ikonları eklendi.
+    - Test: `testing_agent_v3_fork iteration_13.json` → **13/13 pagination checks PASS** (Playwright: 45+60 rapor seed, ellipsis, disabled states, goto input, filtre reset dahil). Test verisi cleanup ile silindi.
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
