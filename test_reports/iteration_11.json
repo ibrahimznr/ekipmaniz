@@ -1,0 +1,60 @@
+{
+  "summary": "Backend-only test of iteration_11 fix: routers/raporlar.py bulk-pdf ZIP mode kategori klasörleri + ekipman_adi bazlı dosya adları (rapor_no yerine). Yeni /app/backend/tests/test_bulk_pdf_zip_categories.py 9 test ile: (1) 6-rapor ZIP struct doğru (Kaldırma_ve_İletme_Ekipmanları/, Elektrikli_Basınçlı_Ekipmanlar/, Yangın_Güvenliği/, Diger/), (2) duplicate ekipman_adi → _2 suffix + boş ekipman → rapor.pdf fallback, (3) unsafe karakter (/, boşluk, parantez) → underscore + Türkçe (ç,ğ,ı,ö,ş,ü,İ) korunuyor, (4) tek rapor filename={ekipman_adi}.pdf (rapor_no değil), (5) boş ekipman fallback rapor.pdf, (6) merged mode (5 rapor) filename değişmedi 'toplu_raporlar.pdf', (7) seed rapor image embed regression OK. SONUÇ: 8/9 PASS, 1/9 FAIL — Türkçe karakterli ekipman_adi tek-rapor indirmede HTTP 500 (UnicodeEncodeError latin-1). Ek regresyon çalıştırıldı: eski test_bulk_pdf.py + test_bulk_pdf_media_grid.py toplam 8 test fail (naming değişikliğinden dolayı hardcoded 'TEST-BULK-*.pdf' assertion'ları + 500 hatası).",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/raporlar/bulk-pdf",
+        "issue": "Tek rapor (<=5 && len==1) indirmede ekipman_adi Türkçe karakter (ı, ğ, ş, ö, ç, ü, İ) içerdiğinde HTTP 500 UnicodeEncodeError: 'latin-1' codec can't encode character '\\u011f'. Sebep: Content-Disposition header'a f'attachment; filename=\"{filename}\"' ile ham UTF-8 string yazılıyor; HTTP header spec Latin-1 zorunluyor. ZIP entry'de sorun yok (zipfile UTF-8'i içeride encode ediyor) ama HTTP header'da patlıyor. RCA: routers/raporlar.py L292-293 (tek PDF) — filename RFC 5987 filename*=UTF-8'' formatında encode edilmeli. Örnek fix: from urllib.parse import quote; headers={'Content-Disposition': f'attachment; filename=\"rapor.pdf\"; filename*=UTF-8\\'\\'{quote(filename)}'}. Aynı risk L323 ZIP filename için ASCII 'ekipmaniz_raporlari.zip' olduğundan orada patlamıyor. Reprodüksiyon: POST bulk-pdf {\"rapor_ids\":[<id>]} rapor.ekipman_adi='Öğütücü Şaftı' → 500.",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "POST /api/raporlar/bulk-pdf (ZIP mode)",
+        "issue": "used_names sözlüğü seti kullanıyor, dosya adı büyük/küçük harf duyarlı; iki farklı ekipman 'Kule Vinç a' ve 'Kule Vinç A' (case-fark) aynı klasörde çakışmaz ama Windows'ta unzip edilirken çakışabilir. Case-insensitive normalization düşünülebilir (opsiyonel)."
+      },
+      {
+        "endpoint": "POST /api/raporlar/bulk-pdf",
+        "issue": "_safe_name kategori/ekipman için allow-list 'alnum + -_. + boşluk'. Boşluk sonradan _ oluyor ama '(', ')' ret ediliyor ve _ oluyor — kullanıcı 'El Aleti (Matkap)' → 'El_Aleti_Matkap' (istenen ise 'El_Aleti_(Matkap)' olabilir). Şu an spec-uygun, sadece ürün kararı."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_bulk_pdf_zip_categories.py",
+    "/app/test_reports/pytest/iter11_zip_categories.xml",
+    "/app/test_reports/pytest/iter11_regression.xml"
+  ],
+  "action_items": [
+    "HIGH: routers/raporlar.py bulk_pdf_raporlar — tek PDF dalı (L289-296) ve ZIP filename için Content-Disposition'ı RFC 5987 'filename*=UTF-8'' encoding ile üret. Türkçe karakterli ekipman_adi 500 dönüyor. Örnek: from urllib.parse import quote; safe_ascii='rapor.pdf'; utf8=quote(filename, safe=''); headers={'Content-Disposition': f'attachment; filename=\"{safe_ascii}\"; filename*=UTF-8\\'\\'{utf8}'}",
+    "MEDIUM: Eski regresyon testleri güncellenmeli — test_bulk_pdf.py::test_six_raporlar_returns_zip_with_six_pdfs L187-188 ('TEST-BULK-' prefiksli filename kontrolü artık geçersiz — yeni format 'İskele/Test_Ekipman_N.pdf'). Ayrıca test_bulk_pdf_media_grid.py'de kategori/ekipman-based naming'e uyum için filename assert'leri revize edilmeli (line ~288, ~331, ~352, ~383). Bu testler naming değişikliği sebebiyle 8/8 fail veriyor; DAVRANIŞ değişikliği KASITLI olduğu için testlerin update edilmesi gerekir.",
+    "LOW: Naming çakışması durumunda 100+ duplicate ekipman durumunda while loop O(n²) kalır — büyük dataset için used_names[kategori] sözlüğüne counter tutmak daha efektif olur."
+  ],
+  "critical_code_review_comments": [
+    "routers/raporlar.py L289-296 (tek PDF branch): Content-Disposition header'ında raw UTF-8 filename kullanılıyor — HTTP header spec Latin-1 ISO-8859-1 zorunlu. Türkçe karakter içeren ekipman_adi → UnicodeEncodeError → 500. Bu, 'Türkçe karakter korunuyor' iddiasını single-rapor download akışında bozuyor. Fix: RFC 5987 filename*=UTF-8'' encoding.",
+    "L302-317 ZIP writer bloğu — used_names dict + set + while candidate in names_in_folder yapısı temiz. Ancak ekipman_adi çok uzun (>200 karakter) olursa filename OS limit'ini aşabilir; ZIP spec 255 byte limitine dikkat.",
+    "_safe_name fallback 'rapor' ve 'Diger' hardcoded — TR/EN karışık ('Diger' Türkçe fakat aksansız). Kullanıcı 'Diğer' isteyebilir; küçük detay.",
+    "Eski regresyon testleri (test_bulk_pdf.py::TestBulkPdfHappyPath::test_six_raporlar_returns_zip_with_six_pdfs + test_bulk_pdf_media_grid.py 8 test) bu değişiklikle 'TEST-BULK-*.pdf' hardcoded olduğu için kırıldı — davranış değişikliği kasıtlı olduğundan testlerin yeni naming'e uyarlanması gerekir. Bu, gerileme değil, test bakımı.",
+    "Aynı kategori klasöründe suffix ile çakışma önleme (_2, _3) çalışıyor; ancak fallback 'rapor.pdf' (boş ekipman) da suffix alır: aynı boş kategori/boş ekipman kombinasyonunda 'rapor.pdf', 'rapor_2.pdf' üretilir — test ile doğrulandı."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_bulk_pdf_zip_categories.py (yeni — 9 test, 8 pass 1 fail)",
+    "/app/test_reports/pytest/iter11_zip_categories.xml",
+    "/app/test_reports/pytest/iter11_regression.xml",
+    "/app/test_reports/iteration_11.json"
+  ],
+  "success_rate": {
+    "backend": "89% (8/9 yeni ZIP category test + eski regresyon 28/36 yani toplam 36/45=80%)",
+    "frontend": "N/A (backend only requested)"
+  },
+  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** — login çalıştı (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "test_bulk_pdf_zip_categories.py modül fixture'ında 6 senaryo raporu (rapor_no TEST-ZIP-001..006, farklı kategoriler + Kule Vinç A dupe + boş ekipman + boş kategori + İskele X + El Aleti (Matkap) + Yangın Söndürücü). Ayrıca dinamik test-scope raporlar: TEST-ZIP-SINGLE-001 (ASCII), TEST-ZIP-SINGLE-EMPTY (boş ekipman), TEST-ZIP-SINGLE-TR (Türkçe 'Öğütücü Şaftı'), TEST-ZIP-MERGE-000..004 (5 rapor). Her fixture teardown'da delete_many; module teardown regex 'TEST-ZIP-*'. Final DB kontrol: 0 leftover TEST-ZIP- rapor.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iteration_11: kategori klasör + ekipman_adi filename fix — 3 ana sorun:\n\n1) HIGH REGRESSION (yeni bulundu): routers/raporlar.py L289-296, tek rapor download (len==1) filename Türkçe karakter içerdiğinde 500 döner. Content-Disposition header Latin-1 zorunlu ancak kod raw UTF-8 gönderiyor. Fix örneği: `from urllib.parse import quote` sonra `headers={'Content-Disposition': f'attachment; filename=\"rapor.pdf\"; filename*=UTF-8\\'\\'{quote(filename)}'}`. Bu düzeltilince test_single_rapor_turkish_chars_preserved geçmeli.\n\n2) Eski test'ler naming update bekliyor: test_bulk_pdf.py L187-188 ('TEST-BULK-*' kontrolü) + test_bulk_pdf_media_grid.py L288/331/352/383. Bu testler eski davranışa göre yazılmış; kasıtlı yeni davranışa uyarlanmalı.\n\n3) Feature intent (kategori klasör + suffix + Türkçe koruma + boş fallback) test_bulk_pdf_zip_categories.py ile 8/9 test geçerek doğrulandı. ZIP entries UTF-8 ile encode ediliyor (zipfile) o yüzden ZIP mode Türkçe destekliyor; sadece HTTP Content-Disposition problemi var.\n\nSeed rapor 94a60e02-... ekipman_adi='Elektirkli Forklift' (ASCII, sorun yok).",
+  "rca of the issue": "Bug: Tek rapor (len(items)==1) bulk-pdf indirmede ekipman_adi Türkçe karakter içerdiğinde 500. RCA: Starlette/uvicorn HTTP header'ları Latin-1 (ISO-8859-1) ile encode eder (RFC 7230). Fix'ten önce kod rapor.rapor_no (ör 'TEST-ZIP-001', ASCII-only) kullanıyordu → sorun yoktu. Fix sonrası rapor.ekipman_adi kullanılıyor → 'Öğütücü Şaftı' gibi değerler '\\u011f', '\\u015f' içerir → uvicorn h11 latin-1 encode ederken UnicodeEncodeError fırlatır → ASGI exception → 500. Reprodüksiyon: (a) rapor oluştur ekipman_adi='Öğütücü Şaftı', (b) POST /api/raporlar/bulk-pdf {\"rapor_ids\":[id]}. Mitigasyon: Content-Disposition header için RFC 5987 filename*=UTF-8''<url-encoded> kullan; fallback için ASCII filename= koru. from urllib.parse import quote; safe_utf8 = quote(filename, safe=''); headers['Content-Disposition'] = f'attachment; filename=\"rapor.pdf\"; filename*=UTF-8\\'\\'{safe_utf8}'. Aynı fix ZIP dalında (ekipmaniz_raporlari.zip ASCII olduğundan zorunlu değil ama tutarlılık için önerilir)."
+}

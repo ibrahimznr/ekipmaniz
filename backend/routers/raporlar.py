@@ -269,9 +269,23 @@ async def bulk_pdf_raporlar(
         items.append((rapor, medyalar))
 
     # Hibrit: <=5 birleşik PDF, >5 ZIP
+    def _safe_name(s: str, fallback: str = "rapor") -> str:
+        cleaned = "".join(
+            ch if (ch.isalnum() or ch in ("-", "_", ".", " ")) else "_"
+            for ch in (s or "").strip()
+        )
+        cleaned = cleaned.replace(" ", "_")
+        while "__" in cleaned:
+            cleaned = cleaned.replace("__", "_")
+        cleaned = cleaned.strip("._")
+        return cleaned or fallback
+
     if len(items) <= 5:
         pdf_bytes = render_merged_pdf(items)
-        filename = "toplu_raporlar.pdf" if len(items) > 1 else f"{ordered[0].get('rapor_no', 'rapor')}.pdf"
+        if len(items) > 1:
+            filename = "toplu_raporlar.pdf"
+        else:
+            filename = f"{_safe_name(ordered[0].get('ekipman_adi'), 'rapor')}.pdf"
         return StreamingResponse(
             io.BytesIO(pdf_bytes),
             media_type="application/pdf",
@@ -281,14 +295,26 @@ async def bulk_pdf_raporlar(
             },
         )
 
-    # ZIP modu
+    # ZIP modu — kategori klasörlerine ayır, dosya adı ekipman adı
     zip_buf = io.BytesIO()
+    used_names = {}  # kategori_klasör → set(dosya_adı) — çakışma önleme
     with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for rapor, medyalar in items:
             single_pdf = render_single_pdf(rapor, medyalar)
-            safe_no = "".join(c for c in str(rapor.get("rapor_no") or rapor["id"])
-                              if c.isalnum() or c in ("-", "_"))
-            zf.writestr(f"{safe_no or rapor['id']}.pdf", single_pdf)
+            kategori_folder = _safe_name(rapor.get("kategori") or "", "Diger")
+            equip_name = _safe_name(rapor.get("ekipman_adi") or "", "rapor")
+
+            # Aynı klasörde aynı ekipman adı birden fazla varsa suffix ekle
+            key = kategori_folder
+            names_in_folder = used_names.setdefault(key, set())
+            candidate = f"{equip_name}.pdf"
+            n = 2
+            while candidate in names_in_folder:
+                candidate = f"{equip_name}_{n}.pdf"
+                n += 1
+            names_in_folder.add(candidate)
+
+            zf.writestr(f"{kategori_folder}/{candidate}", single_pdf)
     zip_buf.seek(0)
     return StreamingResponse(
         zip_buf,
