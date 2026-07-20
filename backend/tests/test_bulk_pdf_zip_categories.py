@@ -269,6 +269,8 @@ class TestSingleRaporFilename:
             mongo.raporlar.delete_one({"id": rid})
 
     def test_single_rapor_turkish_chars_preserved(self, auth_headers, mongo, proje):
+        """RFC 5987: ASCII filename= is safe-fallback (Turkish → _); UTF-8 filename*= preserves."""
+        from urllib.parse import unquote
         rid = _insert_rapor(mongo, proje, "SINGLE-TR", "Öğütücü Şaftı", "İskele")
         try:
             r = requests.post(f"{BASE_URL}/api/raporlar/bulk-pdf",
@@ -276,8 +278,14 @@ class TestSingleRaporFilename:
                               json={"rapor_ids": [rid]},
                               timeout=60)
             assert r.status_code == 200
-            fname = _extract_filename(r.headers.get("content-disposition", ""))
-            assert fname == "Öğütücü_Şaftı.pdf", f"Türkçe karakter korunmalı, {fname}"
+            cd = r.headers.get("content-disposition", "")
+            # filename*=UTF-8''<encoded> Turkish chars preserved
+            import re as _re
+            m = _re.search(r"filename\*=UTF-8''(\S+)", cd)
+            assert m, f"filename*=UTF-8'' missing: {cd}"
+            decoded = unquote(m.group(1))
+            assert decoded == "Öğütücü_Şaftı.pdf", \
+                f"UTF-8 filename Turkish korunmalı, alındı: {decoded}"
         finally:
             mongo.raporlar.delete_one({"id": rid})
 

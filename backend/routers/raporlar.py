@@ -181,8 +181,27 @@ async def update_rapor(
     rapor = await db.raporlar.find_one({"id": rapor_id}, {"_id": 0})
     if not rapor:
         raise HTTPException(status_code=404, detail="Rapor bulunamadı")
-    
+
     update_data = {k: v for k, v in rapor_update.model_dump().items() if v is not None}
+
+    # rapor_no değişiyorsa benzersizlik kontrolü
+    new_rapor_no = update_data.get("rapor_no")
+    if new_rapor_no is not None:
+        cleaned = new_rapor_no.strip()
+        if not cleaned:
+            raise HTTPException(status_code=400, detail="Rapor numarası boş olamaz")
+        if cleaned != rapor.get("rapor_no"):
+            exists = await db.raporlar.find_one(
+                {"rapor_no": cleaned, "id": {"$ne": rapor_id}},
+                {"_id": 0, "id": 1},
+            )
+            if exists:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"'{cleaned}' rapor numarası başka bir raporda kullanılıyor",
+                )
+        update_data["rapor_no"] = cleaned
+
     update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
     
     await db.raporlar.update_one({"id": rapor_id}, {"$set": update_data})
@@ -280,6 +299,17 @@ async def bulk_pdf_raporlar(
         cleaned = cleaned.strip("._")
         return cleaned or fallback
 
+    def _content_disposition(filename: str, ascii_fallback: str = "rapor.pdf") -> str:
+        """RFC 5987 uyumlu Content-Disposition header — Türkçe karakter destekli.
+        HTTP header Latin-1 zorunlu olduğu için UTF-8 filename URL-encode edilir."""
+        from urllib.parse import quote
+        # ASCII-only fallback için tehlikeli karakterleri temizle
+        ascii_safe = "".join(ch if (32 <= ord(ch) < 127) and ch not in '"\\' else "_" for ch in filename)
+        if not ascii_safe.strip("._"):
+            ascii_safe = ascii_fallback
+        utf8_enc = quote(filename, safe='')
+        return f'attachment; filename="{ascii_safe}"; filename*=UTF-8\'\'{utf8_enc}'
+
     if len(items) <= 5:
         pdf_bytes = render_merged_pdf(items)
         if len(items) > 1:
@@ -290,7 +320,7 @@ async def bulk_pdf_raporlar(
             io.BytesIO(pdf_bytes),
             media_type="application/pdf",
             headers={
-                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Content-Disposition": _content_disposition(filename, "rapor.pdf"),
                 "Content-Length": str(len(pdf_bytes)),
             },
         )

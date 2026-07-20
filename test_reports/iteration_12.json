@@ -1,0 +1,42 @@
+{
+  "summary": "Iteration_12: (1) rapor_no edit feature (PUT /api/raporlar/{id} with rapor_no field) + (2) RFC 5987 Content-Disposition Turkish filename fix — both fully verified. Backend: 9/9 new tests PASS in test_rapor_no_edit_and_disposition.py (success, empty=400, duplicate=409, self-collision=200, create-auto-assign, create-with-rapor_no-ignored, single-Turkish-filename RFC 5987, ASCII fallback, ZIP mode intact). Regression: 60/60 previous tests PASS after updating 3 outdated assertions in test_bulk_pdf.py + test_bulk_pdf_media_grid.py + test_bulk_pdf_zip_categories.py to reflect the intentional new filename behavior (kategori/EkipmanAdı.pdf + RFC 5987 ASCII fallback). Frontend Playwright: CREATE mode rapor-no-input hidden (count=0), EDIT mode rapor-no-input visible with prefilled 'PK2026-BAY001', changed to 'CUSTOM-TEST-782' → PUT 200 → list shows new rapor_no. Test data restored. Total 69/69 backend PASS.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_rapor_no_edit_and_disposition.py",
+    "/app/test_reports/pytest/iter12_features.xml",
+    "/app/test_reports/pytest/iter12_full.xml",
+    "/app/test_reports/pytest/iter12_regression.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "RaporCreate modelinde ConfigDict yok — Pydantic v2 default 'ignore' olduğundan extra rapor_no alanı sessizce yok sayılıyor. Test doğruladı: extra rapor_no gönderildiğinde 422 dönmüyor, backend generate_rapor_no ile kendi değerini atıyor. Doğru davranış.",
+    "routers/raporlar.py _content_disposition() helper temiz ve RFC 5987 uyumlu — hem ASCII fallback filename= hem UTF-8 percent-encoded filename*= üretiyor. Modern tarayıcılar (Chrome/Firefox/Safari) filename*=UTF-8''<encoded> tercih edip Türkçe karakterleri korur.",
+    "update_rapor endpoint'inde rapor_no benzersizlik kontrolü hem trim/whitespace hem case-sensitive tam eşleşme yapıyor. Ancak Mongo aggregation collation ile case-insensitive de eklenebilir (opsiyonel — kullanıcı 'PK2026-IST001' ile 'pk2026-ist001'i ayrı tutmak isteyebilir; şu an ayrı sayılıyor). Değişiklik yapılmadı.",
+    "Regression testleri iteration_11'de rapor_no bekleyen hardcoded assertion'lara sahipti (TEST-BULK-*, TEST-GRID-ZIP-*). Bu 3 test dosyası kasıtlı yeni davranışa (kategori/ekipman_adi.pdf) uyarlandı — bunlar test-script fix'idir, business logic fix değil."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_rapor_no_edit_and_disposition.py (new — 9 tests, all pass)",
+    "/app/backend/tests/test_bulk_pdf.py (L186-189 assertion updated: TEST-BULK-* → kategori/ekipman_adi.pdf format)",
+    "/app/backend/tests/test_bulk_pdf_media_grid.py (L328-341 target filename derivation updated to İskele/Grid_Test_Ekipmanı_{idx+1}.pdf)",
+    "/app/backend/tests/test_bulk_pdf_zip_categories.py (L271-291 Turkish filename test now reads filename*=UTF-8'' via unquote instead of ASCII filename=)",
+    "/app/test_reports/pytest/iter12_features.xml, iter12_regression.xml, iter12_full.xml"
+  ],
+  "success_rate": {
+    "backend": "100% (69/69 — 9 new + 60 regression)",
+    "frontend": "100% (3/3 Playwright checks: create-hidden, edit-visible-prefilled, update-persist)"
+  },
+  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** — login successful (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Tüm yeni test'ler kendi TEST_ prefix'li raporlarını modul/test-scope'ta yaratıp finally bloğunda _delete_rapor() ile siliyor. Frontend testi mevcut Elektirkli Forklift raporunu (id=94a60e02-...) geçici olarak CUSTOM-TEST-782 yaptı, sonra orijinal PK2026-BAY001 rapor_no'suna restore etti — final DB durumu değişmedi.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "iteration_12 tamamen yeşil (69/69). İki feature de production'a hazır:\n\n1) rapor_no EDIT: PUT /api/raporlar/{id} body {rapor_no: 'X'} çalışıyor. Backend: strip, empty→400, cross-rapor duplicate→409, self→200. Frontend: RaporModal edit modda mavi kart görünür (data-testid='rapor-no-input'), create modda gizli. Update sonrası liste güncelleniyor.\n\n2) RFC 5987 Content-Disposition: routers/raporlar.py _content_disposition() helper her PDF/ZIP filename için ASCII-safe filename= + filename*=UTF-8''<url-encoded-utf8>. Türkçe karakter içeren ekipman_adi tek rapor download artık 500 dönmüyor. Modern tarayıcılar UTF-8 kısmını okuyup Türkçe karakteri gösteriyor.\n\nRegression: eski 3 hardcoded assertion (TEST-BULK, TEST-GRID-ZIP, ASCII Öğütücü) kasıtlı yeni davranışa uyarlandı. Object storage + QR embed + media grid + hardening suite'leri korundu.\n\nMain agent'a not: Test dosyaları güncellenmiş olduğundan bu değişiklik commit edilebilir.",
+  "rca of the issue": "Iteration_11'den kalan sorun: routers/raporlar.py bulk-pdf tek rapor filename Türkçe karakter içerdiğinde starlette/uvicorn header encode (Latin-1 zorunlu) → UnicodeEncodeError → 500. Fix (iteration_12): _content_disposition() helper eklendi — RFC 5987 spec ile 'filename=\"<ascii-safe>\"; filename*=UTF-8''<percent-encoded>' formatı. Test edildi: 'Yangın Söndürücü Ünitesi ÖÖ' → 200 döner, header her iki formatı içerir, UTF-8 kısmı unquote() ile decode edilince Türkçe karakterler doğru şekilde okunur."
+}

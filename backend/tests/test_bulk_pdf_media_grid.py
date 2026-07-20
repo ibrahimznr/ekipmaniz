@@ -325,11 +325,18 @@ class TestZipMode6Raporlar:
                     assert data[:4] == b"%PDF", f"{n} PDF magic yok"
                     p = _pdf_pages(data)
                     assert p <= 2, f"{n} tek/iki sayfa olmalı, {p} sayfa çıktı"
-                # 4-medyalı raporun PDF'i (rapor_no ile eşleş)
+                # 4-medyalı raporun PDF'i (kategori/ekipman_adi.pdf formatı)
                 target_rapor = mongo.raporlar.find_one({"id": multi_media_target})
-                target_name = f"{target_rapor['rapor_no']}.pdf"
-                assert target_name in names, f"{target_name} ZIP'te yok: {names}"
-                target_pdf = zf.read(target_name)
+                # Multiple raporlar aynı ekipman_adi'na sahip → suffix _2, _3 vs.
+                # multi_media_target rids[3] → 4. rapor → suffix _4 beklenir
+                # Kategori "İskele", ekipman_adi "Grid Test Ekipmanı" (safe: Grid_Test_Ekipmanı)
+                idx = rids.index(multi_media_target)  # 3
+                if idx == 0:
+                    candidate = "İskele/Grid_Test_Ekipmanı.pdf"
+                else:
+                    candidate = f"İskele/Grid_Test_Ekipmanı_{idx + 1}.pdf"
+                assert candidate in names, f"{candidate} ZIP'te yok: {names}"
+                target_pdf = zf.read(candidate)
                 xobjs = _image_xobject_count(target_pdf)
                 assert xobjs == 4, f"4 medyalı rapor PDF'inde 4 Image XObject beklendi, {xobjs}"
                 target_text = _first_page_text(target_pdf)

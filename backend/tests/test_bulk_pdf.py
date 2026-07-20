@@ -183,9 +183,10 @@ class TestBulkPdfHappyPath:
                 assert n.endswith(".pdf"), f"ZIP entry PDF değil: {n}"
                 data = zf.read(n)
                 assert data[:4] == b"%PDF", f"{n} PDF magic bytes yok"
-            # Beklenen naming: RaporNo.pdf (TEST-BULK-XXX.pdf)
+            # Beklenen naming: kategori/EkipmanAdı.pdf (ör: İskele/Test_Ekipman_0.pdf)
             for n in names:
-                assert n.startswith("TEST-BULK-") or "-" in n, f"beklenmedik isim: {n}"
+                assert n.endswith(".pdf"), f"beklenmedik isim: {n}"
+                assert "/" in n, f"kategori klasörü yok: {n}"
 
     def test_seeded_rapor_image_embedded_smoke(self, auth_headers):
         """Görselli seed rapor için PDF üretilir ve PDF içinde image XObject var mı basit kontrol."""

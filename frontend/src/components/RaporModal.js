@@ -54,6 +54,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
     aciklama: '',
     fiziki_qr_linki: '',
     pdf_qr_boyutu: 'orta',
+    rapor_no: '',
   });
 
   useEffect(() => {
@@ -80,6 +81,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
         aciklama: rapor.aciklama || '',
         fiziki_qr_linki: rapor.fiziki_qr_linki || '',
         pdf_qr_boyutu: rapor.pdf_qr_boyutu || 'orta',
+        rapor_no: rapor.rapor_no || '',
       });
       
       // Load alt kategoriler if kategori exists
@@ -247,14 +249,15 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
       let raporId = rapor?.id;
       
       if (rapor) {
-        // Update
+        // Update — rapor_no dahil tüm alanları gönder
         await axios.put(`${API}/raporlar/${rapor.id}`, formData, {
           headers: { Authorization: `Bearer ${token}` },
         });
         toast.success('Rapor güncellendi');
       } else {
-        // Create
-        const response = await axios.post(`${API}/raporlar`, formData, {
+        // Create — rapor_no'yu payload'dan çıkar (backend otomatik atar)
+        const { rapor_no: _rn, ...createPayload } = formData;
+        const response = await axios.post(`${API}/raporlar`, createPayload, {
           headers: { Authorization: `Bearer ${token}` },
         });
         raporId = response.data.id;
@@ -464,6 +467,29 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-6 py-4">
+          {/* Rapor No — sadece düzenleme modunda görünür + düzenlenebilir */}
+          {rapor && (
+            <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg space-y-2">
+              <Label htmlFor="rapor_no" className="text-blue-900 font-medium">
+                Rapor No
+              </Label>
+              <div className="flex gap-2">
+                <Input
+                  id="rapor_no"
+                  data-testid="rapor-no-input"
+                  value={formData.rapor_no}
+                  onChange={(e) => handleChange('rapor_no', e.target.value)}
+                  className="font-mono bg-white"
+                  placeholder="Örn: PK2026-IST001"
+                />
+              </div>
+              <p className="text-xs text-blue-700">
+                Rapor numarası sistem tarafından otomatik atanır ancak burada özelleştirebilirsiniz.
+                Benzersiz olmalıdır.
+              </p>
+            </div>
+          )}
+
           {/* ==================== ÜST BİLGİLER (SABİT) ==================== */}
           <div className="space-y-4">
             <div className="flex items-center justify-between">

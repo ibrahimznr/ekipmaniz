@@ -48,6 +48,7 @@ class RaporCreate(BaseModel):
     pdf_qr_boyutu: Optional[str] = "orta"
 
 class RaporUpdate(BaseModel):
+    rapor_no: Optional[str] = None
     proje_id: Optional[str] = None
     sehir: Optional[str] = None
     ekipman_adi: Optional[str] = None
