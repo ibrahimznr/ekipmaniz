@@ -137,6 +137,13 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - `cell_w = (_CONTENT_WIDTH_CM=17 - (cols-1)*0.4) / cols`. `build_image_cell()` iç helper disk-then-storage fallback korunuyor.
     - Test: `testing_agent_v3_fork iteration_10.json` → **51/51 pytest PASS** (8 yeni grid + 43 regression). Örnek: 6 görsel → 2 sayfa, "Saha Medyaları" 1. sayfada; 9 görsel → 2 sayfa (3 sütunlu grid).
 
+17. **Bulk PDF ZIP: Kategori Klasörleri + Ekipman Adı Filename** + **rapor_no Edit Feature** + **RFC 5987 Türkçe Filename Fix**:
+    - **ZIP yapısı** (`routers/raporlar.py`): ZIP artık `{kategori_klasoru}/{ekipman_adi}.pdf` yapısında (önceden `{rapor_no}.pdf` düz yapı). `_safe_name()` unsafe karakterleri underscore'a çevirir; Türkçe karakter (ç, ğ, ı, ö, ş, ü, İ) korunur. Aynı klasörde tekrar eden ekipman adları için `_2, _3, ...` suffix. Boş kategori → `Diger/` klasörü; boş ekipman → `rapor.pdf` fallback.
+    - **Tek rapor filename** (≤5 senaryosunda len=1): `{ekipman_adi}.pdf` (önceden `{rapor_no}.pdf`).
+    - **RFC 5987 Content-Disposition** (`_content_disposition()` helper): Türkçe karakterli filename için Latin-1 encoding 500 hatası düzeltildi. Format: `attachment; filename="<ascii-safe>"; filename*=UTF-8''<percent-encoded-utf8>`. Modern tarayıcılar UTF-8 kısmını okur, Türkçe karakter korunur.
+    - **rapor_no Edit feature**: `RaporUpdate.rapor_no: Optional[str]` eklendi. Backend uniqueness kontrolü: boş → 400, cross-rapor duplicate → 409, self-collision → 200. Frontend: `RaporModal` edit modunda üstte mavi kart içinde `data-testid='rapor-no-input'` (create modunda gizli); Create payload'undan rapor_no destructure ile çıkarıldı (otomatik atama davranışı korunuyor).
+    - Test: `testing_agent_v3_fork iteration_12.json` → **69/69 backend PASS + 3/3 frontend PASS** (9 yeni + 60 regression; 3 eski hardcoded assertion yeni davranışa uyarlandı — `TEST-BULK-*` → `kategori/ekipman.pdf`).
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
