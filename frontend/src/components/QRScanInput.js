@@ -10,13 +10,13 @@ import jsQR from 'jsqr';
 /**
  * Verilen dosyayı çoklu strateji ile decode etmeyi dener:
  *  1) Orijinal çözünürlükte jsQR
- *  2) Ölçeklenmiş (1600px, 1200px, 800px) jsQR — küçük QR bölgelerini yakalamak için
- *  3) Kontrast normalize edilmiş jsQR
- *  4) Son çare: html5-qrcode scanFile
+ *  2) Ölçeklenmiş (1600px, 1400px, 1200px, 1000px, 900px, 800px, 700px, 600px) jsQR
+ *  3) Upscale (2400px) jsQR
+ *  4) Son çare: html5-qrcode scanFile (izole hidden region ile)
  * Bulursa decoded string, bulamazsa null döner.
  */
-async function decodeQrFromFile(file, scannerRegionId) {
-  // Dosyayı Image nesnesine yükle (CORS-safe local file için crossOrigin gerekmez ama ekliyoruz)
+async function decodeQrFromFile(file) {
+  const HIDDEN_REGION_ID = 'qr-scan-region-hidden';
   const loadImage = () =>
     new Promise((resolve, reject) => {
       const img = new Image();
@@ -33,56 +33,59 @@ async function decodeQrFromFile(file, scannerRegionId) {
     return null;
   }
 
-  const tryDecodeAtSize = (maxDim) => {
-    const canvas = document.createElement('canvas');
-    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-    canvas.width = Math.round(img.width * scale);
-    canvas.height = Math.round(img.height * scale);
-    if (canvas.width < 100 || canvas.height < 100) return null;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return null;
-    // Sharp downscaling için imageSmoothing kapalı bir varyant + normal varyant
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const res = jsQR(imageData.data, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' });
-    return res?.data || null;
+  const cleanup = () => {
+    try { URL.revokeObjectURL(img.src); } catch (_e) { /* ignore */ }
   };
 
-  // Geniş kapsamlı ölçek listesi — küçük QR + büyük fotoğraf senaryosunda kritik
-  const sizes = [
-    Math.max(img.width, img.height),
-    1600,
-    1400,
-    1200,
-    1000,
-    900,
-    800,
-    700,
-    600,
-    2400,
-  ];
-  const seen = new Set();
-  for (const s of sizes) {
-    if (seen.has(s)) continue;
-    seen.add(s);
-    const result = tryDecodeAtSize(s);
-    if (result) {
-      URL.revokeObjectURL(img.src);
-      return result;
-    }
-  }
-
-  // Son çare: html5-qrcode
   try {
-    const html5QrCode = new Html5Qrcode(scannerRegionId, { verbose: false });
-    const decodedText = await html5QrCode.scanFile(file, false);
-    URL.revokeObjectURL(img.src);
-    return decodedText || null;
-  } catch (_e) {
-    URL.revokeObjectURL(img.src);
-    return null;
+    const tryDecodeAtSize = (maxDim) => {
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      if (canvas.width < 100 || canvas.height < 100) return null;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return null;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const res = jsQR(imageData.data, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' });
+      return res?.data || null;
+    };
+
+    const sizes = [
+      Math.max(img.width, img.height),
+      1600, 1400, 1200, 1000, 900, 800, 700, 600, 2400,
+    ];
+    const seen = new Set();
+    for (const s of sizes) {
+      if (seen.has(s)) continue;
+      seen.add(s);
+      try {
+        const result = tryDecodeAtSize(s);
+        if (result) {
+          cleanup();
+          return result;
+        }
+      } catch (_err) {
+        // devam et
+      }
+    }
+
+    // Son çare: html5-qrcode izole hidden region ile
+    try {
+      const html5QrCode = new Html5Qrcode(HIDDEN_REGION_ID, { verbose: false });
+      const decodedText = await html5QrCode.scanFile(file, false);
+      cleanup();
+      return decodedText || null;
+    } catch (_e) {
+      cleanup();
+      return null;
+    }
+  } catch (err) {
+    cleanup();
+    throw err;
   }
 }
 

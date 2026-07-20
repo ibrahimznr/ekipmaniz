@@ -12,13 +12,14 @@ içerir. Tüm endpoint'ler /routers/ klasöründeki modüllere taşınmıştır.
 """
 
 from fastapi import FastAPI, APIRouter, Request
-from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 import os
 import logging
 from pathlib import Path
 from datetime import datetime, timezone
+
+from services.object_storage import init_storage
 
 from database import db
 from constants import KATEGORI_ALT_KATEGORI
@@ -111,17 +112,25 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Serve uploaded files (report media: images, PDFs) as static files.
-# Public rapor önizleme ve panel modalı bu yolu kullanır.
-# UUID tabanlı dosya adları olduğu için tahmin edilemez; auth gerektirmez.
-# NOTE: Kubernetes ingress /api ile başlayan yolları backend'e yönlendirir.
-app.mount("/api/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
+# NOTE: /api/uploads/{filename} artık files_router içindeki dinamik endpoint tarafından servis ediliyor.
+# Sıralama: önce yerel disk (backward compat), sonra Emergent Object Storage.
+# Bu, production'da ephemeral filesystem sorununu (redeploy'da dosya kaybı) çözer.
 
 
 @app.on_event("startup")
 async def startup_db():
     """Initialize database indexes and default data on startup"""
-    
+
+    # Init object storage session (persistent uploads across redeploys)
+    try:
+        key = init_storage()
+        if key:
+            logger.info("Emergent Object Storage session initialized")
+        else:
+            logger.warning("Object storage disabled (no EMERGENT_LLM_KEY or init failed)")
+    except Exception as e:
+        logger.error(f"Object storage init error: {e}")
+
     # Create indexes for better performance
     try:
         # Users collection indexes

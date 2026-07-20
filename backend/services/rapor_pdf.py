@@ -63,6 +63,32 @@ def _resolve_media_path(dosya_yolu: str) -> Path:
             return candidate
     return primary if primary else Path(basename)
 
+
+def _fetch_media_bytes(medya: dict) -> Optional[bytes]:
+    """
+    Medya kayıtlı bir dosyanın bytes'ını okur:
+    1) Yerel disk (dosya_yolu veya UPLOAD_DIR + basename)
+    2) Object storage (storage_path)
+    Hiçbiri çalışmazsa None.
+    """
+    dosya_yolu = medya.get("dosya_yolu") or ""
+    p = _resolve_media_path(dosya_yolu)
+    if p and p.exists():
+        try:
+            return p.read_bytes()
+        except Exception:
+            pass
+    storage_path = medya.get("storage_path")
+    if storage_path:
+        try:
+            from services.object_storage import get_object
+            result = get_object(storage_path)
+            if result:
+                return result[0]
+        except Exception:
+            pass
+    return None
+
 _FONT_REGISTERED = False
 _FONT_NAME = "Helvetica"
 _BOLD_FONT = "Helvetica-Bold"
@@ -152,31 +178,35 @@ def _uygunluk_color(uygunluk: str):
     return colors.HexColor("#f59e0b")
 
 
-def _sized_image(image_path: Path, max_w_cm: float, max_h_cm: float = 20.0) -> RLImage:
+def _sized_image(image_source, max_w_cm: float, max_h_cm: float = 20.0) -> Optional[RLImage]:
     """
     Görseli orijinal en/boy oranını koruyarak sayfaya sığdırır.
+    image_source: Path veya BytesIO.
     DPI bilgisi varsa kullanır, yoksa 96dpi varsayar.
     Bozuk/desteklenmeyen dosyalar için None döner.
     """
     try:
         from PIL import Image as PILImage
-        with PILImage.open(str(image_path)) as im:
+        # Boyutları okumak için source'u kopyalayabilmeliyiz
+        if hasattr(image_source, "seek"):
+            image_source.seek(0)
+        with PILImage.open(image_source) as im:
             iw, ih = im.size
             dpi_info = im.info.get("dpi") if hasattr(im, "info") else None
+        if hasattr(image_source, "seek"):
+            image_source.seek(0)
     except Exception:
         return None
 
     if iw <= 0 or ih <= 0:
         return None
 
-    # DPI: 1 inch = 2.54 cm. Bilinmiyorsa 96dpi.
     dpi = 96.0
     if isinstance(dpi_info, tuple) and dpi_info and dpi_info[0] and dpi_info[0] > 0:
         dpi = float(dpi_info[0])
     px_per_cm = dpi / 2.54
 
     ratio = ih / iw
-    # Orijinal boyutu cm cinsinden hesapla, sonra sayfa sınırlarına sığdır
     natural_w_cm = iw / px_per_cm
     w_cm = min(max_w_cm, natural_w_cm) if natural_w_cm > 0 else max_w_cm
     h_cm = w_cm * ratio
@@ -185,7 +215,9 @@ def _sized_image(image_path: Path, max_w_cm: float, max_h_cm: float = 20.0) -> R
         w_cm = h_cm / ratio if ratio > 0 else max_w_cm
 
     try:
-        return RLImage(str(image_path), width=w_cm * cm, height=h_cm * cm)
+        # RLImage BytesIO veya str path kabul eder
+        source_for_rl = str(image_source) if isinstance(image_source, Path) else image_source
+        return RLImage(source_for_rl, width=w_cm * cm, height=h_cm * cm)
     except Exception:
         return None
 
@@ -373,32 +405,39 @@ def build_rapor_story(rapor: Dict[str, Any], medya_dosyalari: List[Dict[str, Any
         for idx, d in enumerate(images, 1):
             path_str = d.get("dosya_yolu") or ""
             p = _resolve_media_path(path_str)
-            if not p or not p.exists():
+            img = None
+
+            if p and p.exists():
+                try:
+                    img = _sized_image(p, max_w_cm=_CONTENT_WIDTH_CM, max_h_cm=20.0)
+                except Exception:
+                    img = None
+
+            # Diskte yoksa object storage'dan indirmeyi dene
+            if img is None:
+                data = _fetch_media_bytes(d)
+                if data:
+                    try:
+                        buf = io.BytesIO(data)
+                        img = _sized_image(buf, max_w_cm=_CONTENT_WIDTH_CM, max_h_cm=20.0)
+                    except Exception:
+                        img = None
+
+            if img is None:
                 # Kritik: PDF üretimi çökmesin. Görseli atla, notu ekle.
                 story.append(Paragraph(
                     f"({idx}) {_fmt(d.get('dosya_adi'))} — dosya bulunamadı",
                     styles["small_muted"]
                 ))
                 continue
-            try:
-                img = _sized_image(p, max_w_cm=_CONTENT_WIDTH_CM, max_h_cm=20.0)
-            except Exception:
-                img = None
-            if img is None:
-                story.append(Paragraph(
-                    f"({idx}) {_fmt(d.get('dosya_adi'))} — okunamadı",
-                    styles["small_muted"]
-                ))
-                continue
+
             caption = Paragraph(
                 f"<font color='#64748b'>({idx}) {_fmt(d.get('dosya_adi'))}</font>",
                 styles["small_muted"],
             )
-            # Görsel + altına küçük başlık; sayfada bölünmesin
             try:
                 story.append(KeepTogether([img, caption, Spacer(1, 0.4 * cm)]))
             except Exception:
-                # Son çare: görsel eklenemiyorsa metin notu bırak, devam et
                 story.append(Paragraph(
                     f"({idx}) {_fmt(d.get('dosya_adi'))} — eklenemedi",
                     styles["small_muted"]
