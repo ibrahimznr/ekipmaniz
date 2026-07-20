@@ -1,0 +1,40 @@
+{
+  "summary": "Backend-only iteration for MEDIA GRID LAYOUT in POST /api/raporlar/bulk-pdf (services/rapor_pdf.py :: build_rapor_story medya bloğu refactor). Yeni test dosyası /app/backend/tests/test_bulk_pdf_media_grid.py 8 senaryo ile oluşturuldu: (1) 1 medyalı seed rapor pages==1 + XObject==1, (2) 3 medyalı test rapor 2 sütun grid pages≤2 + 'Saha Medyaları' 1. sayfada + XObject==3, (3) 6 medyalı 2 sütun grid pages≤2 + XObject==6, (4) 9 medyalı 3 sütun grid pages≤2 + XObject==9, (5) medyasız rapor 'Saha Medyaları' başlığı YOK + pages==1, (6) 6-rapor ZIP mode (>5 threshold) 4 medyalı hedef PDF grid + 'Saha Medyaları' 1. sayfada, (7) fiziki_qr_linki + 3 medya regression (QR başlığı hala görünür, XObject≥4), (8) diskten silinmiş 3 medya storage fallback ile grid içinde gömülür. Tüm 8 yeni test PASS + 43 regresyon (test_bulk_pdf.py, test_bulk_pdf_hardening.py, test_bulk_pdf_qr_embed.py, test_object_storage_uploads.py) PASS = 51/51 pytest green. Cleanup verified: 0 leftover TEST-GRID- raporlar ve 0 test-grid- medya kaldı DB'de.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_bulk_pdf_media_grid.py",
+    "/app/test_reports/pytest/iter10_grid.xml",
+    "/app/test_reports/pytest/iter10_regression.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "services/rapor_pdf.py build_rapor_story() line ~397-491: grid refactor temiz, KeepTogether kaldırılması akışkan yerleşim sağladı. Ancak 9+ görselli durumda hala ReportLab flowable bir hücre A4 sayfa yüksekliğini aşarsa layout hatası olabilir — cell_h formülü max_h*cm sabit, ama Paragraph caption yüksekliği eklenince toplam >27cm olabilir. Test 9 görselde 2 sayfada bitti; ancak 15+ görselli edge case için bir üst sınır (ör. sayı>12 için grid yerine sayfa başına 12'lik gruba böl) düşünülebilir.",
+    "build_image_cell() içindeki disk-then-storage fallback her hücrede senkron blocking requests çağrısı yapıyor. 9 medyalı senaryoda 9 sıralı storage GET riski var — asyncio.to_thread veya ön yükleme (prefetch) ile paralelleştirmek toplu PDF üretimini hızlandırır (özellikle >5 ZIP modunda).",
+    "cell_w = (_CONTENT_WIDTH_CM - (cols - 1) * 0.4) / cols → cols=1 durumunda cell_w=17cm; büyük çözünürlüklü portrait fotoğraflarda _sized_image() width'e kilitlenip max_h=12cm'i aşabilir. _sized_image() implementasyonu görüldü değil ama muhtemelen aspect-ratio korumalı; test-runtime'da pages==1 döndü, dolayısıyla OK. Yine de _sized_image() içinde hem max_w hem max_h enforce edildiğini garanti etmek için unit test faydalı olur.",
+    "Grid Table hAlign='LEFT' — orta hizalanmış bir görünüm istenirse 'CENTER' düşünülebilir (kullanıcı isteği değil, sadece estetik).",
+    "PyPDF2 deprecation warning — /app/backend/requirements.txt içinde PyPDF2 var; pypdf'e geçiş next iteration item olabilir (production'ı bozmaz, yalnızca DeprecationWarning)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_bulk_pdf_media_grid.py (new — 8 test cases)",
+    "/app/test_reports/pytest/iter10_grid.xml",
+    "/app/test_reports/pytest/iter10_regression.xml"
+  ],
+  "success_rate": {
+    "backend": "100% (51/51 pytest — 8 new grid + 43 regression)",
+    "frontend": "N/A (backend only requested)"
+  },
+  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** — login çalıştı (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "8 test scenario'da runtime'da oluşturuldu: (a) mongo.raporlar.insert_one ile TEST-GRID-{suffix} raporları, (b) POST /api/upload/{rapor_id} ile Pillow-generated 120x120 unique-color PNG medyalar (dosya_adi prefix 'test-grid-'). Her testin finally bloğunda DELETE /api/dosyalar/{fid} + mongo.raporlar.delete_one() cleanup. Module-level fixture teardown da regex temizlik yapıyor. Final DB kontrol: 0 leftover TEST-GRID- rapor + 0 leftover test-grid- medya.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Grid layout tamamen doğrulandı. Görsel sayısına göre matris n=1→(1col,12cm), n=2→(1,8), n=3-4→(2,6.5), n=5-6→(2,5.5), n=7+→(3,4.5); cell_w = (17-(cols-1)*0.4)/cols. Test dosyası test_bulk_pdf_media_grid.py idempotent + self-cleaning; SEED_RAPOR_ID=94a60e02-... prod veri (image.png medya), diğer 7 test dinamik olarak oluşturuyor. QR-only test rapor için fiziki_qr_linki='https://example.com/fiziki-qr-test'. Storage fallback testi disk file'ı os.remove() ile siliyor ama DB kaydını koruyor — services/object_storage.get_object() ile _fetch_media_bytes çalışıyor. 9-medyalı senaryo pages=2 çıktı (spec'e uygun ≤2).",
+  "rca of the issue": "N/A — feature verification, bug yok. Grid refactor'un tüm assertion'ları geçti."
+}

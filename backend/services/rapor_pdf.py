@@ -394,54 +394,90 @@ def build_rapor_story(rapor: Dict[str, Any], medya_dosyalari: List[Dict[str, Any
         story.append(Paragraph("Açıklama", styles["h2"]))
         story.append(Paragraph(str(aciklama).replace("\n", "<br/>"), styles["normal"]))
 
-    # Medyalar (alt alta görseller)
+    # Medyalar — mümkün olduğunca aynı sayfaya sığdır (grid + ölçekleme)
     if medya_dosyalari:
         images = [d for d in medya_dosyalari if _is_image(d.get("dosya_adi", ""))]
         pdfs = [d for d in medya_dosyalari if (d.get("dosya_adi", "") or "").lower().endswith(".pdf")]
 
-        story.append(Spacer(1, 0.4 * cm))
+        story.append(Spacer(1, 0.3 * cm))
         story.append(Paragraph(f"Saha Medyaları ({len(images)} görsel, {len(pdfs)} PDF)", styles["h2"]))
 
-        for idx, d in enumerate(images, 1):
-            path_str = d.get("dosya_yolu") or ""
-            p = _resolve_media_path(path_str)
-            img = None
+        n = len(images)
+        if n > 0:
+            # Görsel sayısına göre grid + hücre boyutu:
+            #   1 görsel   → 1 sütun, max 12cm yükseklik
+            #   2 görsel   → 1 sütun, max 8cm
+            #   3-4 görsel → 2 sütun, max 6.5cm
+            #   5-6 görsel → 2 sütun, max 5.5cm
+            #   7+ görsel  → 3 sütun, max 4.5cm
+            if n == 1:
+                cols, max_h = 1, 12.0
+            elif n == 2:
+                cols, max_h = 1, 8.0
+            elif n <= 4:
+                cols, max_h = 2, 6.5
+            elif n <= 6:
+                cols, max_h = 2, 5.5
+            else:
+                cols, max_h = 3, 4.5
+            cell_w = (_CONTENT_WIDTH_CM - (cols - 1) * 0.4) / cols
 
-            if p and p.exists():
-                try:
-                    img = _sized_image(p, max_w_cm=_CONTENT_WIDTH_CM, max_h_cm=20.0)
-                except Exception:
-                    img = None
-
-            # Diskte yoksa object storage'dan indirmeyi dene
-            if img is None:
-                data = _fetch_media_bytes(d)
-                if data:
+            def build_image_cell(d, idx):
+                path_str = d.get("dosya_yolu") or ""
+                p = _resolve_media_path(path_str)
+                img = None
+                if p and p.exists():
                     try:
-                        buf = io.BytesIO(data)
-                        img = _sized_image(buf, max_w_cm=_CONTENT_WIDTH_CM, max_h_cm=20.0)
+                        img = _sized_image(p, max_w_cm=cell_w, max_h_cm=max_h)
                     except Exception:
                         img = None
+                if img is None:
+                    data = _fetch_media_bytes(d)
+                    if data:
+                        try:
+                            img = _sized_image(io.BytesIO(data), max_w_cm=cell_w, max_h_cm=max_h)
+                        except Exception:
+                            img = None
+                caption = Paragraph(
+                    f"<font color='#64748b'>({idx}) {_fmt(d.get('dosya_adi'))}</font>",
+                    styles["small_muted"],
+                )
+                if img is None:
+                    return [Paragraph(
+                        f"({idx}) {_fmt(d.get('dosya_adi'))} — dosya bulunamadı",
+                        styles["small_muted"]
+                    )]
+                return [img, caption]
 
-            if img is None:
-                # Kritik: PDF üretimi çökmesin. Görseli atla, notu ekle.
-                story.append(Paragraph(
-                    f"({idx}) {_fmt(d.get('dosya_adi'))} — dosya bulunamadı",
-                    styles["small_muted"]
-                ))
-                continue
+            # Grid satırlarını inşa et
+            grid_rows = []
+            for row_start in range(0, n, cols):
+                row_cells = []
+                for c in range(cols):
+                    i = row_start + c
+                    if i < n:
+                        row_cells.append(build_image_cell(images[i], i + 1))
+                    else:
+                        row_cells.append("")  # boş hücre
+                grid_rows.append(row_cells)
 
-            caption = Paragraph(
-                f"<font color='#64748b'>({idx}) {_fmt(d.get('dosya_adi'))}</font>",
-                styles["small_muted"],
+            grid_table = Table(
+                grid_rows,
+                colWidths=[cell_w * cm] * cols,
+                hAlign="LEFT",
             )
-            try:
-                story.append(KeepTogether([img, caption, Spacer(1, 0.4 * cm)]))
-            except Exception:
-                story.append(Paragraph(
-                    f"({idx}) {_fmt(d.get('dosya_adi'))} — eklenemedi",
-                    styles["small_muted"]
-                ))
+            grid_table.setStyle(TableStyle([
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 2),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ]))
+            # KeepTogether yerine akışkan yerleşim — ReportLab kalan sayfa yüksekliğine
+            # göre otomatik böler; hücre yükseklikleri küçük tutulduğu için genelde
+            # rapor sayfasında kalır.
+            story.append(grid_table)
 
         if pdfs:
             story.append(Spacer(1, 0.2 * cm))
