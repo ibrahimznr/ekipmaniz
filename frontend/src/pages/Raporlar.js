@@ -27,7 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { Plus, Search, Download, Upload, Eye, Edit, Trash2, FileText, AlertCircle, ArrowUpDown, ChevronLeft, ChevronRight, ChevronDown, Building2, Archive, Loader2, CheckSquare, Square, XSquare, FileDown } from 'lucide-react';
+import { Plus, Search, Download, Upload, Eye, Edit, Trash2, FileText, AlertCircle, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronDown, Building2, Archive, Loader2, CheckSquare, Square, XSquare, FileDown } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -58,6 +58,7 @@ const Raporlar = () => {
   const [sortOrder, setSortOrder] = useState('newest'); // 'newest' or 'oldest'
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(20);
+  const [pageInput, setPageInput] = useState('');
   
   const [showRaporModal, setShowRaporModal] = useState(false);
   const [showIskeleBileseniModal, setShowIskeleBileseniModal] = useState(false);
@@ -873,40 +874,164 @@ const Raporlar = () => {
             ))}
           </div>
 
-          {/* Pagination - Mobile friendly */}
+          {/* Pagination - Google-style */}
           {totalPages > 1 && (
-            <Card className="shadow-md mt-4 sm:mt-6">
+            <Card className="shadow-md mt-4 sm:mt-6" data-testid="pagination-card">
               <CardContent className="py-3 px-3 sm:py-4 sm:px-6">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="flex flex-col gap-3">
                   <div className="text-xs sm:text-sm text-gray-600 text-center sm:text-left">
-                    <span className="font-medium">{currentPage}/{totalPages}</span>
+                    <span className="font-medium" data-testid="pagination-current-info">Sayfa {currentPage} / {totalPages}</span>
                     <span className="text-gray-400 ml-1">
                       ({((currentPage - 1) * itemsPerPage) + 1}-{Math.min(currentPage * itemsPerPage, sortedRaporlar.length)} / {sortedRaporlar.length})
                     </span>
                   </div>
-                  <div className="flex gap-2 justify-center">
+
+                  <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-2">
+                    <Button
+                      onClick={() => setCurrentPage(1)}
+                      disabled={currentPage === 1}
+                      variant="outline"
+                      size="sm"
+                      className="h-9 px-2 sm:px-3"
+                      title="İlk sayfa"
+                      data-testid="pagination-first-btn"
+                    >
+                      <ChevronsLeft className="h-4 w-4" />
+                    </Button>
                     <Button
                       onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                       disabled={currentPage === 1}
                       variant="outline"
                       size="sm"
-                      className="h-10 px-3 sm:px-4"
+                      className="h-9 px-2 sm:px-3"
+                      title="Önceki sayfa"
+                      data-testid="pagination-prev-btn"
                     >
-                      <ChevronLeft className="h-4 w-4 sm:mr-1" />
-                      <span className="hidden sm:inline">Önceki</span>
+                      <ChevronLeft className="h-4 w-4" />
                     </Button>
+
+                    {(() => {
+                      const pages = [];
+                      const delta = 1; // neighbours on each side of current
+                      const range = [];
+                      const rangeWithDots = [];
+                      let last;
+
+                      for (let i = 1; i <= totalPages; i++) {
+                        if (
+                          i === 1 ||
+                          i === totalPages ||
+                          (i >= currentPage - delta && i <= currentPage + delta)
+                        ) {
+                          range.push(i);
+                        }
+                      }
+
+                      for (const i of range) {
+                        if (last) {
+                          if (i - last === 2) {
+                            rangeWithDots.push(last + 1);
+                          } else if (i - last !== 1) {
+                            rangeWithDots.push('...');
+                          }
+                        }
+                        rangeWithDots.push(i);
+                        last = i;
+                      }
+
+                      rangeWithDots.forEach((p, idx) => {
+                        if (p === '...') {
+                          pages.push(
+                            <span
+                              key={`dots-${idx}`}
+                              className="px-2 text-gray-500 select-none"
+                              data-testid={`pagination-ellipsis-${idx}`}
+                            >
+                              …
+                            </span>
+                          );
+                        } else {
+                          const isActive = p === currentPage;
+                          pages.push(
+                            <Button
+                              key={p}
+                              onClick={() => setCurrentPage(p)}
+                              variant={isActive ? 'default' : 'outline'}
+                              size="sm"
+                              className={`h-9 min-w-[36px] px-2 sm:px-3 ${isActive ? 'bg-blue-600 hover:bg-blue-700 text-white' : ''}`}
+                              data-testid={`pagination-page-${p}`}
+                              aria-current={isActive ? 'page' : undefined}
+                            >
+                              {p}
+                            </Button>
+                          );
+                        }
+                      });
+                      return pages;
+                    })()}
+
                     <Button
                       onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                       disabled={currentPage === totalPages}
                       variant="outline"
                       size="sm"
-                      className="h-10 px-3 sm:px-4"
+                      className="h-9 px-2 sm:px-3"
+                      title="Sonraki sayfa"
+                      data-testid="pagination-next-btn"
                     >
-                      <span className="hidden sm:inline">Sonraki</span>
-                      <ChevronRight className="h-4 w-4 sm:ml-1" />
-                      <ChevronRight className="h-4 w-4 ml-1" />
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      onClick={() => setCurrentPage(totalPages)}
+                      disabled={currentPage === totalPages}
+                      variant="outline"
+                      size="sm"
+                      className="h-9 px-2 sm:px-3"
+                      title="Son sayfa"
+                      data-testid="pagination-last-btn"
+                    >
+                      <ChevronsRight className="h-4 w-4" />
                     </Button>
                   </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const num = parseInt(pageInput, 10);
+                      if (Number.isNaN(num) || num < 1 || num > totalPages) {
+                        toast.error(`Lütfen 1 ile ${totalPages} arasında geçerli bir sayfa numarası girin.`);
+                        return;
+                      }
+                      setCurrentPage(num);
+                      setPageInput('');
+                    }}
+                    className="flex items-center justify-center gap-2"
+                    data-testid="pagination-goto-form"
+                  >
+                    <label htmlFor="pagination-goto-input" className="text-xs sm:text-sm text-gray-600">
+                      Sayfaya git:
+                    </label>
+                    <Input
+                      id="pagination-goto-input"
+                      type="number"
+                      min={1}
+                      max={totalPages}
+                      value={pageInput}
+                      onChange={(e) => setPageInput(e.target.value)}
+                      placeholder={`1-${totalPages}`}
+                      className="h-9 w-20 sm:w-24 text-center"
+                      data-testid="pagination-goto-input"
+                    />
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      size="sm"
+                      className="h-9 px-3"
+                      data-testid="pagination-goto-btn"
+                    >
+                      Git
+                    </Button>
+                  </form>
                 </div>
               </CardContent>
             </Card>
