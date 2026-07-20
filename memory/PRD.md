@@ -114,6 +114,22 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - **Duplicate Key Fix**: `constants.py`'da Kırşehir kodu `KRS` → `KSH` değişti (Kars ile çakışıyordu); RaporModal `SelectItem key` da `${sehir.kod}-${sehir.isim}` composite yapıldı
     - Test: `testing_agent_v3_fork iteration_7.json` → **57/57 backend pytest (15 iter7 + 42 regression) + 19/19 frontend UI = 76/76 PASS**. React duplicate-key warning tamamen elimine (0 count).
 
+14. **QRScanInput: Multi-scale jsQR (küçük QR + büyük fotoğraf)**:
+    - `components/QRScanInput.js`: `decodeQrFromFile()` yeni helper — `jsqr` lib ile 10 farklı ölçekte (orijinal → 1600 → 1400 → 1200 → 1000 → 900 → 800 → 700 → 600 → 2400) `inversionAttempts: 'attemptBoth'` ile decode denemesi. Bulamazsa son çare html5-qrcode (izole hidden region ile).
+    - `handleFileChange`: MIME kontrolü (`image/*`), zenginleştirilmiş hata mesajı.
+    - Kullanıcının sağladığı gerçek saha fotoğrafı (778×2000, QR fotoğrafın %10'u) → 1200px scale'de decode başarılı (bogazicirapor.com URL).
+    - Test: `iteration_8.json` → **4/4 senaryo PASS** (valid QR / no-QR image / non-image / regression).
+
+15. **Kalıcı Dosya Depolama (Emergent Object Storage)** — production ephemeral filesystem fix:
+    - **Root cause**: production'da her redeploy'da `/app/uploads/` siliniyor → eski yüklenen medya dosyaları kayboluyor → `/api/uploads/<file>` StaticFiles 404
+    - **Yeni modül**: `services/object_storage.py` — `init_storage()` (session-scoped key + lock), `put_object()` (403 retry ile), `get_object()`, `build_upload_path()` (APP_NAME='ekipmaniz' prefix)
+    - **files.py**: `upload_file` artık HEM disk HEM storage'a yazıyor (dual-write); DB'ye `storage_path` alanı ekleniyor
+    - **files.py**: yeni `GET /api/uploads/{filename}` dinamik endpoint — önce disk (backward compat), sonra storage fallback; path traversal koruması; StaticFiles mount kaldırıldı
+    - **files.py**: `/dosyalar/{dosya_id}/indir` de storage fallback'e sahip
+    - **services/rapor_pdf.py**: `_fetch_media_bytes()` helper (disk-then-storage); `_sized_image()` `BytesIO` desteği ile bulk-pdf storage'dan görsel gömüyor
+    - **server.py**: startup event'te `init_storage()` çağrısı; `EMERGENT_LLM_KEY` `backend/.env`'e eklendi
+    - Test: `testing_agent_v3_fork iteration_9.json` → **56/56 pytest PASS** (15 yeni object storage + 41 regression). Verifications: dual-write, storage fallback (disk silinse bile 200 PNG), path traversal 400, bulk-pdf storage fallback, backward compat, startup init log.
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
