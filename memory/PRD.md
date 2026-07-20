@@ -158,6 +158,23 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
       - `pageInput` state ve `ChevronsLeft/ChevronsRight` lucide-react ikonları eklendi.
     - Test: `testing_agent_v3_fork iteration_13.json` → **13/13 pagination checks PASS** (Playwright: 45+60 rapor seed, ellipsis, disabled states, goto input, filtre reset dahil). Test verisi cleanup ile silindi.
 
+20. **Dashboard: Proje Filtresi + Ekipman Dağılım Analizi (Pie + Stacked Bar)** (20 Temmuz 2026):
+    - Kullanıcı: Dashboard'a global proje seçici + kategori dağılımı (donut) + alt kategori uygunluk (stacked bar) grafikleri.
+    - **Backend** (`routers/dashboard.py`): `/api/dashboard/stats` endpoint'e `project_id: Optional[str]` query param eklendi. Filtre hem `raporlar` (base_query) hem `iskele_stats` (iskele_query) için uygulanır. `all` veya boş → filtresiz. Yeni response alanları:
+      - `kategori_uygunluk_dagilim`: [{kategori, uygun, uygun_degil, bakim, total}, ...] — tüm kategoriler total desc.
+      - `alt_kategori_dagilim`: [{kategori, alt_kategori, uygun, uygun_degil, bakim, total}, ...] — top 20.
+      - `project_id`: echo (nil ise None).
+      - "Bakım/Yaklaşan" hesabı: uygunluk='Uygun' iken gecerlilik_tarihi 30 gün içindeyse `bakim` bucket'ına düşer.
+      - `expiring_30_days`, `expiring_7_days`, `kategori_dagilim`, `iskele_stats` mevcut davranışı korunur (backward compatible).
+    - **Frontend**:
+      - `recharts@3.10` eklendi.
+      - `context/DashboardProjectContext.js`: `projectId` state (varsayılan `'all'`).
+      - `components/dashboard/DashboardProjectSelector.js`: shadcn Select tabanlı gradient banner (`dashboard-project-selector-wrapper`, `dashboard-project-select-trigger`). `Tüm Projeler` + `/api/projeler` listesi.
+      - `components/dashboard/widgets/EkipmanDagilimAnaliziWidget.js`: sol Donut (Recharts PieChart), sağ Stacked Bar (`uygun` yeşil, `uygun_degil` kırmızı, `bakim` sarı). Tooltip/legend özel. Empty state → `ekipman-dagilim-empty`.
+      - `Dashboard.js` `<DashboardProjectProvider>` ile sarıldı; selector ve yeni widget üst tarafa yerleşti.
+      - `EkipmanOzetWidget` ve `IskeleWidget` context'i tüketip `project_id`/`proje_id` query'lerini geçiriyor; projectId değişince refetch.
+    - Test: `testing_agent_v3_fork iteration_14.json` → **Backend 10/10 pytest PASS + Frontend tüm testids ve etkileşim akışları PASS** (proje filtreleme, empty state, "Tüm Projeler" reset, mobile 390x844 görünürlük). Kritik sorun yok. Test dosyası: `/app/backend/tests/test_dashboard_project_filter.py`.
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
