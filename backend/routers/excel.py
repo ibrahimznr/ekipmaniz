@@ -536,7 +536,9 @@ async def download_template():
     headers = [
         "Şehir", "Ekipman Adı", "Kategori", "Firma", "Lokasyon", "Marka/Model",
         "Seri No", "Alt Kategori", "Periyot", "Geçerlilik Tarihi",
-        "Uygunluk", "Açıklama"
+        "Uygunluk", "Açıklama",
+        "Üretim Yılı", "Kapasite", "Kaldırma Yüksekliği",
+        "En (mm)", "Boy (mm)", "Yükseklik (mm)"
     ]
     
     header_fill = PatternFill(start_color="1e40af", end_color="1e40af", fill_type="solid")
@@ -550,10 +552,13 @@ async def download_template():
     
     examples = [
         ["İstanbul", "Asansör A1", "Asansör", "ABC Firma", "İstanbul Ofis", "Otis 2000",
-         "SN12345", "Yolcu Asansörü", "6 Aylık", "2025-12-31", "Uygun", "Örnek açıklama"],
+         "SN12345", "Yolcu Asansörü", "6 Aylık", "2025-12-31", "Uygun", "Örnek açıklama",
+         "2020", "1000 kg", "10 m", "1200", "2000", "2200"],
         ["Ankara", "Hidrofor H2", "Basınçlı Kaplar", "XYZ Ltd", "Ankara Fabrika", "Grundfos",
-         "SN67890", "Hidrofor", "3 Aylık", "2025-09-30", "Uygun Değil", ""],
-        ["İzmir", "Forklift F3", "Forklift", "Test Firma", "İzmir Depo", "Toyota", "", "", "", "", "", ""]
+         "SN67890", "Hidrofor", "3 Aylık", "2025-09-30", "Uygun Değil", "",
+         "2018", "500 L", "", "800", "600", "1500"],
+        ["İzmir", "Forklift F3", "Forklift", "Test Firma", "İzmir Depo", "Toyota", "", "", "", "", "", "",
+         "", "", "", "", "", ""]
     ]
     
     for row_idx, example in enumerate(examples, 2):
@@ -631,6 +636,12 @@ async def import_excel(
                 gecerlilik_tarihi = str(get_cell(9)) if get_cell(9) else None
                 uygunluk = str(get_cell(10)) if get_cell(10) else None
                 aciklama = str(get_cell(11)) if get_cell(11) else None
+                uretim_yili = str(get_cell(12)) if get_cell(12) else None
+                kapasite = str(get_cell(13)) if get_cell(13) else None
+                kaldirma_yuksekligi = str(get_cell(14)) if get_cell(14) else None
+                en_mm = str(get_cell(15)) if get_cell(15) else None
+                boy_mm = str(get_cell(16)) if get_cell(16) else None
+                yukseklik_mm = str(get_cell(17)) if get_cell(17) else None
                 
                 if not ekipman_adi or not kategori or not firma:
                     errors.append(f"Satır {row_idx}: Zorunlu alanlar eksik (Ekipman Adı, Kategori, Firma)")
@@ -682,6 +693,12 @@ async def import_excel(
                     "gecerlilik_tarihi": gecerlilik_tarihi,
                     "uygunluk": uygunluk,
                     "aciklama": aciklama,
+                    "uretim_yili": uretim_yili,
+                    "kapasite": kapasite,
+                    "kaldirma_yuksekligi": kaldirma_yuksekligi,
+                    "en_mm": en_mm,
+                    "boy_mm": boy_mm,
+                    "yukseklik_mm": yukseklik_mm,
                     "durum": "Aktif",
                     "created_by": current_user["id"],
                     "created_by_username": current_user.get("username", current_user.get("email", "")),

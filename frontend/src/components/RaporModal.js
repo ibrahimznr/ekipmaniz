@@ -55,6 +55,12 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
     fiziki_qr_linki: '',
     pdf_qr_boyutu: 'orta',
     rapor_no: '',
+    uretim_yili: '',
+    kapasite: '',
+    kaldirma_yuksekligi: '',
+    en_mm: '',
+    boy_mm: '',
+    yukseklik_mm: '',
   });
 
   useEffect(() => {
@@ -82,6 +88,12 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
         fiziki_qr_linki: rapor.fiziki_qr_linki || '',
         pdf_qr_boyutu: rapor.pdf_qr_boyutu || 'orta',
         rapor_no: rapor.rapor_no || '',
+        uretim_yili: rapor.uretim_yili || '',
+        kapasite: rapor.kapasite || '',
+        kaldirma_yuksekligi: rapor.kaldirma_yuksekligi || '',
+        en_mm: rapor.en_mm || '',
+        boy_mm: rapor.boy_mm || '',
+        yukseklik_mm: rapor.yukseklik_mm || '',
       });
       
       // Load alt kategoriler if kategori exists
@@ -332,7 +344,13 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
       uygunluk: '',
       aciklama: '',
       fiziki_qr_linki: '',
-      pdf_qr_boyutu: 'orta'
+      pdf_qr_boyutu: 'orta',
+      uretim_yili: '',
+      kapasite: '',
+      kaldirma_yuksekligi: '',
+      en_mm: '',
+      boy_mm: '',
+      yukseklik_mm: ''
     }));
     setSelectedImages([]);
     setSelectedImageFiles([]);
@@ -722,6 +740,86 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
                   <SelectItem value="Uygun Değil">Uygun Değil</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+          </div>
+
+          {/* Teknik Özellikler */}
+          <div className="border-t pt-4">
+            <div className="mb-3">
+              <Label className="text-sm font-semibold text-gray-700">Teknik Özellikler</Label>
+              <p className="text-xs text-gray-500 mt-0.5">Ekipmanın üretim ve boyut bilgileri (opsiyonel)</p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="uretim_yili">Üretim Yılı</Label>
+                <Input
+                  id="uretim_yili"
+                  type="text"
+                  inputMode="numeric"
+                  value={formData.uretim_yili}
+                  onChange={(e) => handleChange('uretim_yili', e.target.value)}
+                  placeholder="2020"
+                  data-testid="uretim-yili-input"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="kapasite">Kapasite</Label>
+                <Input
+                  id="kapasite"
+                  type="text"
+                  value={formData.kapasite}
+                  onChange={(e) => handleChange('kapasite', e.target.value)}
+                  placeholder="1000 kg, 500 L"
+                  data-testid="kapasite-input"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="kaldirma_yuksekligi">Kaldırma Yüksekliği</Label>
+                <Input
+                  id="kaldirma_yuksekligi"
+                  type="text"
+                  value={formData.kaldirma_yuksekligi}
+                  onChange={(e) => handleChange('kaldirma_yuksekligi', e.target.value)}
+                  placeholder="3 m, 5.5 m"
+                  data-testid="kaldirma-yuksekligi-input"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="en_mm">En (mm)</Label>
+                <Input
+                  id="en_mm"
+                  type="text"
+                  inputMode="numeric"
+                  value={formData.en_mm}
+                  onChange={(e) => handleChange('en_mm', e.target.value)}
+                  placeholder="1200"
+                  data-testid="en-mm-input"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="boy_mm">Boy (mm)</Label>
+                <Input
+                  id="boy_mm"
+                  type="text"
+                  inputMode="numeric"
+                  value={formData.boy_mm}
+                  onChange={(e) => handleChange('boy_mm', e.target.value)}
+                  placeholder="2000"
+                  data-testid="boy-mm-input"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="yukseklik_mm">Yükseklik (mm)</Label>
+                <Input
+                  id="yukseklik_mm"
+                  type="text"
+                  inputMode="numeric"
+                  value={formData.yukseklik_mm}
+                  onChange={(e) => handleChange('yukseklik_mm', e.target.value)}
+                  placeholder="2200"
+                  data-testid="yukseklik-mm-input"
+                />
+              </div>
             </div>
           </div>
 

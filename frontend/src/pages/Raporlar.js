@@ -54,6 +54,7 @@ const Raporlar = () => {
     periyot: '',
     uygunluk: '',
     firma: '',
+    seri_no: '',
   });
   const [sortOrder, setSortOrder] = useState('newest'); // 'newest' or 'oldest'
   const [currentPage, setCurrentPage] = useState(1);
@@ -127,12 +128,17 @@ const Raporlar = () => {
       }
       
       const params = new URLSearchParams();
+      // Effective filter set: explicit customFilters override current state (empty string
+      // clears the filter). Without customFilters, current filters state is used.
+      const hasCustom = customFilters && Object.keys(customFilters).length > 0;
+      const eff = hasCustom ? { ...filters, ...customFilters } : filters;
       
       if (searchTerm) params.append('arama', searchTerm);
-      if (customFilters.kategori || filters.kategori) params.append('kategori', customFilters.kategori || filters.kategori);
-      if (customFilters.periyot || filters.periyot) params.append('periyot', customFilters.periyot || filters.periyot);
-      if (customFilters.uygunluk || filters.uygunluk) params.append('uygunluk', customFilters.uygunluk || filters.uygunluk);
-      if (customFilters.firma || filters.firma) params.append('firma', customFilters.firma || filters.firma);
+      if (eff.kategori) params.append('kategori', eff.kategori);
+      if (eff.periyot) params.append('periyot', eff.periyot);
+      if (eff.uygunluk) params.append('uygunluk', eff.uygunluk);
+      if (eff.firma) params.append('firma', eff.firma);
+      if (eff.seri_no) params.append('seri_no', eff.seri_no);
       
       // Add limit for better performance
       params.append('limit', '500');

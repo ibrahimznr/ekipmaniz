@@ -57,6 +57,7 @@ async def get_raporlar(
     uygunluk: Optional[str] = None,
     firma: Optional[str] = None,
     proje_id: Optional[str] = None,
+    seri_no: Optional[str] = None,
     limit: int = 500,
     skip: int = 0,
     current_user: dict = Depends(get_current_user)
@@ -80,14 +81,16 @@ async def get_raporlar(
                 {"$or": [
                     {"rapor_no": {"$regex": arama, "$options": "i"}},
                     {"ekipman_adi": {"$regex": arama, "$options": "i"}},
-                    {"firma": {"$regex": arama, "$options": "i"}}
+                    {"firma": {"$regex": arama, "$options": "i"}},
+                    {"seri_no": {"$regex": arama, "$options": "i"}}
                 ]}
             ]
         else:
             query["$or"] = [
                 {"rapor_no": {"$regex": arama, "$options": "i"}},
                 {"ekipman_adi": {"$regex": arama, "$options": "i"}},
-                {"firma": {"$regex": arama, "$options": "i"}}
+                {"firma": {"$regex": arama, "$options": "i"}},
+                {"seri_no": {"$regex": arama, "$options": "i"}}
             ]
     
     if kategori:
@@ -98,6 +101,10 @@ async def get_raporlar(
     
     if uygunluk:
         query["uygunluk"] = uygunluk
+
+    if seri_no:
+        # Seri no için substring/case-insensitive arama
+        query["seri_no"] = {"$regex": seri_no, "$options": "i"}
     
     raporlar = await db.raporlar.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
     
@@ -159,7 +166,15 @@ async def create_rapor(rapor_create: RaporCreate, current_user: dict = Depends(g
         periyot=rapor_create.periyot,
         gecerlilik_tarihi=rapor_create.gecerlilik_tarihi,
         aciklama=rapor_create.aciklama,
-        uygunluk=rapor_create.uygunluk
+        uygunluk=rapor_create.uygunluk,
+        fiziki_qr_linki=rapor_create.fiziki_qr_linki,
+        pdf_qr_boyutu=rapor_create.pdf_qr_boyutu or "orta",
+        uretim_yili=rapor_create.uretim_yili,
+        kapasite=rapor_create.kapasite,
+        kaldirma_yuksekligi=rapor_create.kaldirma_yuksekligi,
+        en_mm=rapor_create.en_mm,
+        boy_mm=rapor_create.boy_mm,
+        yukseklik_mm=rapor_create.yukseklik_mm,
     )
     
     doc = rapor.model_dump()
@@ -207,6 +222,12 @@ async def duplicate_rapor(rapor_id: str, current_user: dict = Depends(get_curren
         durum=source.get("durum") or "Aktif",
         fiziki_qr_linki=source.get("fiziki_qr_linki"),
         pdf_qr_boyutu=source.get("pdf_qr_boyutu") or "orta",
+        uretim_yili=source.get("uretim_yili"),
+        kapasite=source.get("kapasite"),
+        kaldirma_yuksekligi=source.get("kaldirma_yuksekligi"),
+        en_mm=source.get("en_mm"),
+        boy_mm=source.get("boy_mm"),
+        yukseklik_mm=source.get("yukseklik_mm"),
     )
 
     doc = new_rapor.model_dump()

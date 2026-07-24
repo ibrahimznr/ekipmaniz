@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -19,6 +20,7 @@ const FiltrelemePanel = ({ filters, onFilterChange, raporlar = [] }) => {
   const [kategoriler, setKategoriler] = useState([]);
   const [firmalar, setFirmalar] = useState([]);
   const [localFilters, setLocalFilters] = useState(filters);
+  const [seriNoInput, setSeriNoInput] = useState(filters.seri_no || '');
 
   useEffect(() => {
     fetchKategoriler();
@@ -26,7 +28,19 @@ const FiltrelemePanel = ({ filters, onFilterChange, raporlar = [] }) => {
 
   useEffect(() => {
     setLocalFilters(filters);
+    setSeriNoInput(filters.seri_no || '');
   }, [filters]);
+
+  // Debounced seri_no filter - user typing için 400ms bekle
+  useEffect(() => {
+    if (seriNoInput === (localFilters.seri_no || '')) return;
+    const t = setTimeout(() => {
+      const newFilters = { ...localFilters, seri_no: seriNoInput };
+      setLocalFilters(newFilters);
+      onFilterChange(newFilters);
+    }, 400);
+    return () => clearTimeout(t);
+  }, [seriNoInput]); // eslint-disable-line
 
   useEffect(() => {
     // Extract unique firma names from raporlar
@@ -55,12 +69,13 @@ const FiltrelemePanel = ({ filters, onFilterChange, raporlar = [] }) => {
   };
 
   const handleClearFilters = () => {
-    const clearedFilters = { kategori: '', periyot: '', uygunluk: '', firma: '' };
+    const clearedFilters = { kategori: '', periyot: '', uygunluk: '', firma: '', seri_no: '' };
     setLocalFilters(clearedFilters);
+    setSeriNoInput('');
     onFilterChange(clearedFilters);
   };
 
-  const hasActiveFilters = localFilters.kategori || localFilters.periyot || localFilters.uygunluk || localFilters.firma;
+  const hasActiveFilters = localFilters.kategori || localFilters.periyot || localFilters.uygunluk || localFilters.firma || localFilters.seri_no;
 
   return (
     <div className="space-y-3">
@@ -80,7 +95,7 @@ const FiltrelemePanel = ({ filters, onFilterChange, raporlar = [] }) => {
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {/* Kategori Filter */}
         <div className="space-y-1">
           <Label className="text-xs text-gray-600">Kategori</Label>
@@ -158,6 +173,19 @@ const FiltrelemePanel = ({ filters, onFilterChange, raporlar = [] }) => {
               <SelectItem value="Uygun Değil">Uygun Değil</SelectItem>
             </SelectContent>
           </Select>
+        </div>
+
+        {/* Seri No Filter */}
+        <div className="space-y-1">
+          <Label className="text-xs text-gray-600">Seri No</Label>
+          <Input
+            type="text"
+            value={seriNoInput}
+            onChange={(e) => setSeriNoInput(e.target.value)}
+            placeholder="Seri no ara..."
+            className="h-10"
+            data-testid="filter-seri-no-input"
+          />
         </div>
       </div>
     </div>
