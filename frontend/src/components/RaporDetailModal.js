@@ -529,6 +529,51 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete }) => {
                 )}
               </div>
 
+              {/* Teknik Özellikler */}
+              {(rapor.uretim_yili || rapor.kapasite || rapor.kaldirma_yuksekligi || rapor.en_mm || rapor.boy_mm || rapor.yukseklik_mm) && (
+                <div className="mt-6 pt-4 border-t border-gray-200" data-testid="detail-teknik-ozellikler">
+                  <h5 className="font-semibold text-gray-800 mb-3 text-sm">Teknik Özellikler</h5>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+                    {rapor.uretim_yili && (
+                      <div>
+                        <Label className="text-gray-500">Üretim Yılı</Label>
+                        <p className="font-medium text-gray-800" data-testid="detail-uretim-yili">{rapor.uretim_yili}</p>
+                      </div>
+                    )}
+                    {rapor.kapasite && (
+                      <div>
+                        <Label className="text-gray-500">Kapasite</Label>
+                        <p className="font-medium text-gray-800" data-testid="detail-kapasite">{rapor.kapasite}</p>
+                      </div>
+                    )}
+                    {rapor.kaldirma_yuksekligi && (
+                      <div>
+                        <Label className="text-gray-500">Kaldırma Yüksekliği</Label>
+                        <p className="font-medium text-gray-800" data-testid="detail-kaldirma-yuksekligi">{rapor.kaldirma_yuksekligi}</p>
+                      </div>
+                    )}
+                    {rapor.en_mm && (
+                      <div>
+                        <Label className="text-gray-500">En (mm)</Label>
+                        <p className="font-medium text-gray-800" data-testid="detail-en-mm">{rapor.en_mm}</p>
+                      </div>
+                    )}
+                    {rapor.boy_mm && (
+                      <div>
+                        <Label className="text-gray-500">Boy (mm)</Label>
+                        <p className="font-medium text-gray-800" data-testid="detail-boy-mm">{rapor.boy_mm}</p>
+                      </div>
+                    )}
+                    {rapor.yukseklik_mm && (
+                      <div>
+                        <Label className="text-gray-500">Yükseklik (mm)</Label>
+                        <p className="font-medium text-gray-800" data-testid="detail-yukseklik-mm">{rapor.yukseklik_mm}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {rapor.aciklama && (
                 <div className="mt-4">
                   <Label className="text-gray-500">Açıklama</Label>

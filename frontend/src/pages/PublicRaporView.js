@@ -222,6 +222,51 @@ const PublicRaporView = () => {
               </div>
             </div>
 
+            {/* Teknik Özellikler */}
+            {(rapor.uretim_yili || rapor.kapasite || rapor.kaldirma_yuksekligi || rapor.en_mm || rapor.boy_mm || rapor.yukseklik_mm) && (
+              <div className="mt-6 p-4 bg-emerald-50 rounded-lg border border-emerald-100">
+                <h4 className="font-semibold text-gray-800 mb-3">Teknik Özellikler</h4>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
+                  {rapor.uretim_yili && (
+                    <div>
+                      <p className="text-xs text-gray-500">Üretim Yılı</p>
+                      <p className="font-medium text-gray-800">{rapor.uretim_yili}</p>
+                    </div>
+                  )}
+                  {rapor.kapasite && (
+                    <div>
+                      <p className="text-xs text-gray-500">Kapasite</p>
+                      <p className="font-medium text-gray-800">{rapor.kapasite}</p>
+                    </div>
+                  )}
+                  {rapor.kaldirma_yuksekligi && (
+                    <div>
+                      <p className="text-xs text-gray-500">Kaldırma Yüksekliği</p>
+                      <p className="font-medium text-gray-800">{rapor.kaldirma_yuksekligi}</p>
+                    </div>
+                  )}
+                  {rapor.en_mm && (
+                    <div>
+                      <p className="text-xs text-gray-500">En (mm)</p>
+                      <p className="font-medium text-gray-800">{rapor.en_mm}</p>
+                    </div>
+                  )}
+                  {rapor.boy_mm && (
+                    <div>
+                      <p className="text-xs text-gray-500">Boy (mm)</p>
+                      <p className="font-medium text-gray-800">{rapor.boy_mm}</p>
+                    </div>
+                  )}
+                  {rapor.yukseklik_mm && (
+                    <div>
+                      <p className="text-xs text-gray-500">Yükseklik (mm)</p>
+                      <p className="font-medium text-gray-800">{rapor.yukseklik_mm}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Açıklama */}
             {rapor.aciklama && (
               <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-100">

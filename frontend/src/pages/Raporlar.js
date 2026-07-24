@@ -853,6 +853,12 @@ const Raporlar = () => {
                             <span className="font-medium text-gray-800">{rapor.marka_model}</span>
                           </div>
                         )}
+                        {rapor.seri_no && (
+                          <div className="truncate" data-testid={`card-seri-no-${rapor.id}`}>
+                            <span className="text-gray-500">Seri No: </span>
+                            <span className="font-medium text-gray-800">{rapor.seri_no}</span>
+                          </div>
+                        )}
                       </div>
                     
                       {/* Actions - Horizontal on mobile, stacked on larger screens */}

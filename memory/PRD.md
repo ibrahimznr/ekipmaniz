@@ -199,6 +199,14 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
       - `components/RaporModal.js`: `formData` 6 yeni alan, useEffect load, `resetOnlyEquipmentFields` da temizler. Ekipman bölümünde yeni **Teknik Özellikler** grid'i (`md:grid-cols-2 lg:grid-cols-3`) 6 Input (`uretim-yili-input`, `kapasite-input`, `kaldirma-yuksekligi-input`, `en-mm-input`, `boy-mm-input`, `yukseklik-mm-input`).
     - Test: `testing_agent iteration_16.json` → **Backend 8/8 pytest PASS + Frontend %100**. Regex-injection fix curl ile doğrulandı: `?seri_no=.%2A` → 0 sonuç (literal), `?seri_no=grttyuee` → 1 sonuç (substring). Excel template 18 sütun doğrulandı.
 
+23. **Rapor Görüntüleme: Kartta Seri No + Detay Modalında/Public View'da Teknik Özellikler** (24 Temmuz 2026):
+    - Kullanıcı: Yeni eklenen 6 teknik alan Detay ve Public görüntülerinde de yer alsın; ayrıca liste kartında Seri No gösterilsin.
+    - **Frontend**:
+      - `pages/Raporlar.js`: Rapor kartındaki bilgi grid'ine `Seri No: <val>` satırı eklendi (`data-testid="card-seri-no-{id}"`), rapor.seri_no varsa gösterilir.
+      - `components/RaporDetailModal.js`: "Ek Bilgiler" kartının altına yeni **"Teknik Özellikler"** alt bölümü (`detail-teknik-ozellikler`) eklendi; 6 alanın herhangi biri doluysa görünür (Üretim Yılı, Kapasite, Kaldırma Yüksekliği, En/Boy/Yükseklik mm). Her alanın `detail-*-mm`/`detail-uretim-yili`/... testid'i var.
+      - `pages/PublicRaporView.js`: Aynı 6 alan için ayrı emerald-tonlu bir "Teknik Özellikler" kartı eklendi (grid `md:grid-cols-3`), tüm alanlar `undefined-safe` conditional render.
+    - Smoke: `/raporlar` sayfasında kartta "Seri No: grttyuee5yrg" doğrulandı; Görüntüle modalında Teknik Özellikler bölümünde Üretim Yılı=2027, Kapasite=TEST_240903 doğrulandı.
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
