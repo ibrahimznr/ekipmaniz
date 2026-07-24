@@ -190,6 +190,18 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Test: `testing_agent iteration_15.json` → **Backend 7/7 pytest PASS** (admin başarı, medya fiziksel bağımsız kopya, orijinal silme sonrası kopya erişimi, medyasız rapor, 404, 401, 403). **Frontend %100** (buton görünürlük + tıklama + toast + refresh + cleanup). Kritik sorun yok.
     - Kod review tavsiyesi uygulandı: disk yazımı + storage upload her ikisi de başarısızsa medya kaydı insert edilmez; disk yazılamazsa `dosya_yolu=None` set edilir (bozuk kayıt önlendi).
 
+22. **Raporlar: Seri No Filtresi + 6 Teknik Özellik + Excel Şablon Güncelleme** (24 Temmuz 2026):
+    - Kullanıcı: (a) Filtrelere seri numarasına göre arama, (b) Rapor formuna 6 teknik özellik alanı (Üretim Yılı, Kapasite, Kaldırma Yüksekliği, En/Boy/Yükseklik mm), (c) Excel import şablonunun bu alanları içermesi.
+    - **Backend**:
+      - `models/rapor.py`: `Rapor`/`RaporCreate`/`RaporUpdate` modellerine 6 `Optional[str]` alan eklendi: `uretim_yili`, `kapasite`, `kaldirma_yuksekligi`, `en_mm`, `boy_mm`, `yukseklik_mm`.
+      - `routers/raporlar.py`: `GET /raporlar` yeni `seri_no` query param + `arama` genişletildi (`seri_no` de $or listesinde). **Regex-injection önlemek için `re.escape()` uygulanır (arama ve seri_no)**. Create ve duplicate 6 yeni alanı geçirir.
+      - `routers/excel.py`: Şablon başlıkları 12 → 18 sütun (yeni 6 sütun sonda), örnek satırlar güncellendi; import 12..17 indekslerinden yeni alanları okur ve rapor_data içine yazar.
+    - **Frontend**:
+      - `components/FiltrelemePanel.js`: Grid `lg:grid-cols-5`, yeni **Seri No** Input (`filter-seri-no-input`). `seriNoInput` local state + 400ms debounce. `handleClearFilters` seri_no dahil sıfırlar.
+      - `pages/Raporlar.js`: `filters.seri_no` state, `fetchRaporlar` "effective filter" spread pattern (`{...filters, ...customFilters}`) — customFilters'daki '' explicit clear yapabilir. URLSearchParams'a `seri_no` eklendi.
+      - `components/RaporModal.js`: `formData` 6 yeni alan, useEffect load, `resetOnlyEquipmentFields` da temizler. Ekipman bölümünde yeni **Teknik Özellikler** grid'i (`md:grid-cols-2 lg:grid-cols-3`) 6 Input (`uretim-yili-input`, `kapasite-input`, `kaldirma-yuksekligi-input`, `en-mm-input`, `boy-mm-input`, `yukseklik-mm-input`).
+    - Test: `testing_agent iteration_16.json` → **Backend 8/8 pytest PASS + Frontend %100**. Regex-injection fix curl ile doğrulandı: `?seri_no=.%2A` → 0 sonuç (literal), `?seri_no=grttyuee` → 1 sonuç (substring). Excel template 18 sütun doğrulandı.
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)

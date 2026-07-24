@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import io
 import os
+import re
 import zipfile
 import shutil
 import tempfile
@@ -75,22 +76,24 @@ async def get_raporlar(
         query["firma"] = firma
     
     if arama:
+        # ReDoS/regex-injection önlemek için kullanıcı girişini escape et
+        arama_escaped = re.escape(arama)
         if user_firma and current_user.get("role") == "viewer":
             query["$and"] = [
                 {"firma": user_firma},
                 {"$or": [
-                    {"rapor_no": {"$regex": arama, "$options": "i"}},
-                    {"ekipman_adi": {"$regex": arama, "$options": "i"}},
-                    {"firma": {"$regex": arama, "$options": "i"}},
-                    {"seri_no": {"$regex": arama, "$options": "i"}}
+                    {"rapor_no": {"$regex": arama_escaped, "$options": "i"}},
+                    {"ekipman_adi": {"$regex": arama_escaped, "$options": "i"}},
+                    {"firma": {"$regex": arama_escaped, "$options": "i"}},
+                    {"seri_no": {"$regex": arama_escaped, "$options": "i"}}
                 ]}
             ]
         else:
             query["$or"] = [
-                {"rapor_no": {"$regex": arama, "$options": "i"}},
-                {"ekipman_adi": {"$regex": arama, "$options": "i"}},
-                {"firma": {"$regex": arama, "$options": "i"}},
-                {"seri_no": {"$regex": arama, "$options": "i"}}
+                {"rapor_no": {"$regex": arama_escaped, "$options": "i"}},
+                {"ekipman_adi": {"$regex": arama_escaped, "$options": "i"}},
+                {"firma": {"$regex": arama_escaped, "$options": "i"}},
+                {"seri_no": {"$regex": arama_escaped, "$options": "i"}}
             ]
     
     if kategori:
@@ -103,8 +106,8 @@ async def get_raporlar(
         query["uygunluk"] = uygunluk
 
     if seri_no:
-        # Seri no için substring/case-insensitive arama
-        query["seri_no"] = {"$regex": seri_no, "$options": "i"}
+        # Seri no için substring/case-insensitive arama (regex-injection önlemek için escape)
+        query["seri_no"] = {"$regex": re.escape(seri_no), "$options": "i"}
     
     raporlar = await db.raporlar.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
     
