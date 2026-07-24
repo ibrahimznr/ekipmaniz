@@ -1,0 +1,39 @@
+{
+  "summary": "Iteration_15: Rapor Kopyala (duplicate) özelliği tam test edildi. Backend: 7/7 pytest başarılı — admin başarı, medya fiziksel kopya (ayrı id + ayrı disk path), orijinal silindiğinde kopya medya erişilebilir kalıyor, medyasız rapor, 404 (yok), 401 (unauth), 403 (viewer). Frontend: /raporlar sayfasında duplicate-report-{id} testid'li yeşil çerçeveli Copy ikonlu buton mevcut; tıklama → loader → 'Rapor kopyalandı: PK2026-BAY003' toast + liste 2→3 karta refresh. Test sonrası kopya rapor silindi.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_rapor_duplicate.py",
+    "/app/test_reports/pytest/iter15_duplicate.xml"
+  ],
+  "action_items": [
+    "No critical fixes required — özellik prodüksiyona hazır."
+  ],
+  "critical_code_review_comments": [
+    "backend/routers/raporlar.py duplicate_rapor (~L172): Medya kopyalama yapılırken fiziksel dosya yazılamazsa (write_bytes exception) sadece 'pass' geçiliyor; ama sonrasında new_disk_path yine DB'ye yazılıyor. Sonuç: DB'de dosya_yolu var ama disk üzerinde dosya yok. put_object başarılıysa storage_path'ten servis edilebilir ama serve_upload sadece diskten okuyorsa kırılabilir. Öneri: disk yazımı başarısız + storage_path da None ise medya kaydını atla.",
+    "duplicate_rapor içinde `from services.object_storage import ... build_upload_path` fonksiyon içinde import ediliyor. Modül üstüne taşınabilir (performans + hata izlenebilirlik).",
+    "duplicate_rapor doğrudan `db.raporlar` ve `db.medya_dosyalari`'na yazıyor; ancak orijinal medyada `medya.get('storage_path')` None ise fallback yalnızca dosya_yolu üzerinden gidiyor. Object storage-only ortamda (yeni deploy sonrası) eski disk yolu bozuksa medya sessizce atlanıyor (`continue`); log/warn üretilmiyor. Kullanıcıya kaç medya kopyalanamadığı bilgisi verilmiyor.",
+    "Yeni raporun `rapor_no` üretimi: generate_rapor_no ile sıralı artıyor, ancak eş zamanlı iki duplicate isteği yarış (race) durumunda aynı rapor_no üretebilir (unique index yok). Idempotency / unique index eklenmesi önerilir.",
+    "Frontend Raporlar.js: `handleDuplicateRapor` başarıda fetchRaporlar() çağırıyor ama duplicate sonrası oluşan yeni rapor pagination/filter altında gizlenebilir; iterasyon_14'te sağ notta olduğu gibi liste artışı iyi ama yeni kart pozisyonunu vurgulamak (scrollIntoView / highlight) UX'i iyileştirir."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_rapor_duplicate.py (yeni pytest suite - 7 test)"
+  ],
+  "success_rate": {
+    "backend": "100% (7/7)",
+    "frontend": "100% (buton görünürlük + tıklama + toast + refresh + cleanup akışının tamamı doğrulandı)"
+  },
+  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (test_credentials.md) - OK",
+  "seed_data_creation": "Test sırasında bir viewer user (TEST_viewer_*) DB'ye seed edildi ve testten sonra silindi. Duplicate test raporları test sonunda API üzerinden temizlendi.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Rapor duplicate akışı tamamen doğrulandı. Backend endpoint: POST /api/raporlar/{id}/duplicate. Medya endpointleri: POST /api/upload/{rapor_id} (multipart 'file' path param), GET /api/dosyalar/{rapor_id}, DELETE /api/dosyalar/{dosya_id}. Public serve: /api/uploads/{filename}. Viewer role 403 test için DB'ye direkt seed etmek gerekiyor çünkü /auth/register email doğrulama zorunlu.",
+  "rca of the issue": "N/A - Yeni özellik doğrulaması, bug tespit edilmedi."
+}

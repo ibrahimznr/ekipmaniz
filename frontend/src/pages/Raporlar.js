@@ -27,7 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { Plus, Search, Download, Upload, Eye, Edit, Trash2, FileText, AlertCircle, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronDown, Building2, Archive, Loader2, CheckSquare, Square, XSquare, FileDown } from 'lucide-react';
+import { Plus, Search, Download, Upload, Eye, Edit, Trash2, FileText, AlertCircle, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronDown, Building2, Archive, Loader2, CheckSquare, Square, XSquare, FileDown, Copy } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -73,6 +73,7 @@ const Raporlar = () => {
   const [user, setUser] = useState(null);
   const [zipLoading, setZipLoading] = useState(false);
   const [bulkPdfLoading, setBulkPdfLoading] = useState(false);
+  const [duplicatingId, setDuplicatingId] = useState(null);
   
   // Notification Modal state
   const [notification, setNotification] = useState({
@@ -185,6 +186,26 @@ const Raporlar = () => {
   const handleDeleteClick = (raporId) => {
     setDeleteRaporId(raporId);
     setShowDeleteDialog(true);
+  };
+
+  const handleDuplicateRapor = async (rapor) => {
+    if (duplicatingId) return;
+    setDuplicatingId(rapor.id);
+    try {
+      const token = localStorage.getItem('token');
+      const response = await axios.post(
+        `${API}/raporlar/${rapor.id}/duplicate`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      const newRaporNo = response.data?.rapor_no || 'yeni';
+      showNotification('success', `Rapor kopyalandı: ${newRaporNo}`);
+      fetchRaporlar();
+    } catch (error) {
+      showNotification('error', error.response?.data?.detail || 'Rapor kopyalanamadı');
+    } finally {
+      setDuplicatingId(null);
+    }
   };
 
   const handleDeleteConfirm = async () => {
@@ -853,6 +874,23 @@ const Raporlar = () => {
                               <Edit className="h-4 w-4 mr-1 sm:mr-2" />
                               <span className="hidden xs:inline">Düzenle</span>
                               <span className="xs:hidden">Düzen</span>
+                            </Button>
+                            <Button
+                              onClick={() => handleDuplicateRapor(rapor)}
+                              variant="outline"
+                              size="sm"
+                              disabled={duplicatingId === rapor.id}
+                              className="flex-1 sm:flex-none h-9 border-emerald-600 text-emerald-700 hover:bg-emerald-50 disabled:opacity-60"
+                              data-testid={`duplicate-report-${rapor.id}`}
+                              title="Bu raporu tüm alanlarıyla kopyala ve yeni bir rapor numarası ata"
+                            >
+                              {duplicatingId === rapor.id ? (
+                                <Loader2 className="h-4 w-4 mr-1 sm:mr-2 animate-spin" />
+                              ) : (
+                                <Copy className="h-4 w-4 mr-1 sm:mr-2" />
+                              )}
+                              <span className="hidden xs:inline">Kopyala</span>
+                              <span className="xs:hidden">Kopya</span>
                             </Button>
                             <Button
                               onClick={() => handleDeleteClick(rapor.id)}
