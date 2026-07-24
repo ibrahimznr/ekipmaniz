@@ -261,22 +261,30 @@ async def duplicate_rapor(rapor_id: str, current_user: dict = Depends(get_curren
         new_filename = f"{new_file_id}.{ext}"
         new_disk_path = UPLOAD_DIR / new_filename
 
+        disk_ok = False
         try:
             new_disk_path.write_bytes(content)
+            disk_ok = True
         except Exception:
-            pass
+            disk_ok = False
 
         new_storage_path = build_upload_path(new_filename)
         try:
             put_object(new_storage_path, content, content_type)
+            storage_ok = True
         except Exception:
+            storage_ok = False
             new_storage_path = None
+
+        # Ne disk ne de storage başarılıysa medya kaydını atla (bozuk kayıt oluşturma)
+        if not disk_ok and not storage_ok:
+            continue
 
         new_medya = {
             "id": new_file_id,
             "rapor_id": new_rapor.id,
             "dosya_adi": orig_name,
-            "dosya_yolu": str(new_disk_path),
+            "dosya_yolu": str(new_disk_path) if disk_ok else None,
             "storage_path": new_storage_path,
             "dosya_tipi": content_type,
             "dosya_boyutu": len(content),
