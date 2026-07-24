@@ -180,13 +180,10 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - **Backend** (`routers/raporlar.py`): Yeni endpoint `POST /api/raporlar/{rapor_id}/duplicate`.
       - Admin/inspector için 200; viewer 403; olmayan id 404.
       - Yeni rapor_no `generate_rapor_no(sehir)` ile üretilir (sıralı artan).
-      - Kopyalanan alanlar: proje_id, sehir, ekipman_adi, kategori, alt_kategori, firma, lokasyon, marka_model, seri_no, periyot, gecerlilik_tarihi, aciklama, uygunluk, fiziki_qr_linki, pdf_qr_boyutu. `durum='Aktif'`, `created_by=current_user`, yeni `id`, yeni `created_at/updated_at`.
-      - Medya dosyaları FİZİKSEL olarak çoğaltılır: kaynak medya diskten veya object storage'dan okunur, yeni uuid ile yeni fiziksel dosya (`uploads/<uuid>.<ext>`) + yeni storage_path yazılır ve `medya_dosyalari` koleksiyonuna yeni id ile insert edilir. Orijinal silinse bile kopya erişilebilir kalır. Kaynak dosya erişilemezse o medya sessizce atlanır; hem disk hem storage yazımı başarısızsa medya kaydı hiç eklenmez (bozuk kayıt oluşmaz).
+      - Kopyalanan alanlar: proje_id, sehir, ekipman_adi, kategori, alt_kategori, firma, lokasyon, marka_model, seri_no, periyot, gecerlilik_tarihi, aciklama, uygunluk, fiziki_qr_linki, pdf_qr_boyutu + 6 teknik alan. `durum='Aktif'`, `created_by=current_user`, yeni `id`, yeni `created_at/updated_at`.
+      - **Medya kopyalanmaz** (24 Temmuz 2026 kullanıcı isteği): Yeni raporun medya seti boş başlar; kullanıcı ihtiyaç halinde manuel medya ekler. Curl testi ile doğrulandı: kaynak 1 medya, kopya 0 medya.
     - **Frontend** (`pages/Raporlar.js`):
-      - `Copy` (lucide) ikonu import edildi.
-      - `duplicatingId` state ile eşzamanlı çift tıklama engellendi.
-      - `handleDuplicateRapor(rapor)` handler → `POST /raporlar/{id}/duplicate` → başarı toast `Rapor kopyalandı: <yeni_rapor_no>` → `fetchRaporlar()`.
-      - Buton yeşil çerçeveli (emerald), Copy ikonlu, loader destekli, `data-testid="duplicate-report-{id}"`; Düzenle ile Sil arasında konumlandı; mobil için `Kopya` metin fallback.
+      - Buton yeşil çerçeveli (emerald), Copy ikonlu, loader destekli, `data-testid="duplicate-report-{id}"`; Düzenle ile Sil arasında konumlandı.
     - Test: `testing_agent iteration_15.json` → **Backend 7/7 pytest PASS** (admin başarı, medya fiziksel bağımsız kopya, orijinal silme sonrası kopya erişimi, medyasız rapor, 404, 401, 403). **Frontend %100** (buton görünürlük + tıklama + toast + refresh + cleanup). Kritik sorun yok.
     - Kod review tavsiyesi uygulandı: disk yazımı + storage upload her ikisi de başarısızsa medya kaydı insert edilmez; disk yazılamazsa `dosya_yolu=None` set edilir (bozuk kayıt önlendi).
 

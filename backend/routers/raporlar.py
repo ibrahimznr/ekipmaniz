@@ -190,9 +190,9 @@ async def create_rapor(rapor_create: RaporCreate, current_user: dict = Depends(g
 @router.post("/{rapor_id}/duplicate", response_model=Rapor)
 async def duplicate_rapor(rapor_id: str, current_user: dict = Depends(get_current_user)):
     """
-    Var olan bir raporu tüm alanlarıyla (ve medya dosyalarıyla) kopyalar.
-    Yeni bir rapor_no otomatik atanır; medya dosyaları fiziksel olarak
-    yeni ID'lerle çoğaltılır ki orijinali silmek yeni raporun dosyalarını etkilemesin.
+    Var olan bir raporu tüm alanlarıyla (metadata) kopyalar. Medya dosyaları
+    kopyalanmaz — yeni raporun kendi medya seti boş başlar. Yeni bir rapor_no
+    otomatik atanır.
     """
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Rapor kopyalama yetkiniz yok")
@@ -237,84 +237,6 @@ async def duplicate_rapor(rapor_id: str, current_user: dict = Depends(get_curren
     doc['created_at'] = doc['created_at'].isoformat()
     doc['updated_at'] = doc['updated_at'].isoformat()
     await db.raporlar.insert_one(doc)
-
-    # Medya dosyalarını fiziksel olarak çoğalt (yeni id + yeni fiziksel dosya)
-    import uuid as _uuid
-    from services.object_storage import get_object, put_object, build_upload_path
-
-    source_medyalar = await db.medya_dosyalari.find(
-        {"rapor_id": rapor_id}, {"_id": 0}
-    ).to_list(1000)
-
-    UPLOAD_DIR = Path(__file__).parent.parent.parent / "uploads"
-    UPLOAD_DIR.mkdir(exist_ok=True)
-
-    for medya in source_medyalar:
-        content = None
-        content_type = medya.get("dosya_tipi") or "application/octet-stream"
-
-        # 1) Yerel diskten okumayı dene
-        src_disk = medya.get("dosya_yolu")
-        if src_disk:
-            try:
-                p = Path(src_disk)
-                if p.exists():
-                    content = p.read_bytes()
-            except Exception:
-                content = None
-
-        # 2) Object storage'dan oku (fallback)
-        if content is None and medya.get("storage_path"):
-            try:
-                obj = get_object(medya["storage_path"])
-                if obj:
-                    content, ct = obj
-                    if ct:
-                        content_type = ct
-            except Exception:
-                content = None
-
-        if content is None:
-            # Kaynak dosya erişilemez — bu medyayı atla, raporu bozma
-            continue
-
-        # Yeni dosya id + uzantı
-        orig_name = medya.get("dosya_adi") or "dosya"
-        ext = (orig_name.rsplit(".", 1)[-1] if "." in orig_name else "bin").lower()
-        new_file_id = str(_uuid.uuid4())
-        new_filename = f"{new_file_id}.{ext}"
-        new_disk_path = UPLOAD_DIR / new_filename
-
-        disk_ok = False
-        try:
-            new_disk_path.write_bytes(content)
-            disk_ok = True
-        except Exception:
-            disk_ok = False
-
-        new_storage_path = build_upload_path(new_filename)
-        try:
-            put_object(new_storage_path, content, content_type)
-            storage_ok = True
-        except Exception:
-            storage_ok = False
-            new_storage_path = None
-
-        # Ne disk ne de storage başarılıysa medya kaydını atla (bozuk kayıt oluşturma)
-        if not disk_ok and not storage_ok:
-            continue
-
-        new_medya = {
-            "id": new_file_id,
-            "rapor_id": new_rapor.id,
-            "dosya_adi": orig_name,
-            "dosya_yolu": str(new_disk_path) if disk_ok else None,
-            "storage_path": new_storage_path,
-            "dosya_tipi": content_type,
-            "dosya_boyutu": len(content),
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        }
-        await db.medya_dosyalari.insert_one(new_medya)
 
     return new_rapor
 
