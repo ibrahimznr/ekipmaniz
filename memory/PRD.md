@@ -223,6 +223,14 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - **Environment**: `backend/.env` → `STORAGE_QUOTA_MB=5120` (kullanıcının Emergent planına göre bu değer güncellenmelidir; backend hot restart yeterli).
     - Smoke: Curl ile endpoint doğrulandı — 1.4 MB kullanılıyor / 5 GB kota, %0.03. UI popover'da medya 1.1 MB (1 dosya), DB 241.2 KB (1 rapor), boş alan 5.00 GB doğru gösterildi.
 
+25. **ZIP Export: Medya Görselleri + PDF Eklendi** (31 Temmuz 2026):
+    - Bug: `POST /api/raporlar/zip-export` (rapor seçip klasörle ZIP indir) her rapor için sadece `bilgi.txt` (wordpad-yorumlanan text) koyuyor, medya görselleri ZIP'e girmiyordu. Aynı bug proje ZIP export'unda da vardı.
+    - Sebep: Kod `dosya_yolu` (lokal diskteki geçici yol) üzerinden `shutil.copy2` yapıyordu; deploy sonrası ephemeral disk temizlendiği için dosya "yok" olarak görülüyor ve sessizce atlanıyordu. Object storage'a hiç fallback yoktu.
+    - Fix (`routers/raporlar.py` zip-export + proje ZIP endpoint):
+      - Her medya için önce diskten okumaya çalışır, olmazsa `services.object_storage.get_object(storage_path)` ile bulut belleğinden çeker; ikisi de erişilemezse o medya atlanır (rapor klasörü bozulmaz).
+      - Her rapor klasörüne ayrıca **`<rapor_no>.pdf`** dosyası yazılır (`services.rapor_pdf.render_single_pdf` ile üretilir, medya görselleri PDF'e gömülür).
+    - Test (curl): 1 raporlu ZIP export → `Forklift/RAPOR_PK2026-BAY001/` altında `bilgi.txt`, `PK2026-BAY001.pdf` (1.7 MB) ve `image.png` (1.1 MB) hep birlikte doğrulandı.
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)

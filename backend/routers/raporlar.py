@@ -540,27 +540,63 @@ Tarih: {datetime.now(timezone.utc).strftime('%d.%m.%Y %H:%M:%S')} UTC
                 with open(bilgi_path, "w", encoding="utf-8") as f:
                     f.write(bilgi_content)
                 
-                # Rapora ait dosyaları kopyala
+                # Rapora ait dosyaları kopyala (disk fallback + object storage fallback)
                 rapor_id = rapor.get("id")
                 dosyalar = await db.medya_dosyalari.find({"rapor_id": rapor_id}, {"_id": 0}).to_list(100)
-                
+
+                # Rapor PDF'ini üret ve klasöre koy
+                try:
+                    from services.rapor_pdf import render_single_pdf
+                    pdf_bytes = render_single_pdf(rapor, dosyalar)
+                    pdf_name = f"{safe_rapor_no}.pdf"
+                    pdf_dest = os.path.join(rapor_folder, pdf_name)
+                    with open(pdf_dest, "wb") as f:
+                        f.write(pdf_bytes)
+                except Exception as _pdf_err:
+                    # PDF üretilemezse rapor klasörünü bozma, sadece log
+                    print(f"[zip-export] PDF üretilemedi ({rapor_id}): {_pdf_err}")
+
+                from services.object_storage import get_object
+
                 for idx, dosya in enumerate(dosyalar):
-                    dosya_path = Path(dosya.get("dosya_yolu", ""))
-                    if dosya_path.exists():
-                        # Orijinal dosya adını kullan
-                        original_name = dosya.get("dosya_adi", f"dosya_{idx}")
-                        # Dosya adını güvenli hale getir
-                        safe_name = "".join(c if c.isalnum() or c in ".-_" else "_" for c in original_name)
-                        dest_path = os.path.join(rapor_folder, safe_name)
-                        
-                        # Aynı isimde dosya varsa numara ekle
-                        counter = 1
-                        base_name, ext = os.path.splitext(safe_name)
-                        while os.path.exists(dest_path):
-                            dest_path = os.path.join(rapor_folder, f"{base_name}_{counter}{ext}")
-                            counter += 1
-                        
-                        shutil.copy2(str(dosya_path), dest_path)
+                    original_name = dosya.get("dosya_adi", f"dosya_{idx}")
+                    # Dosya adını güvenli hale getir
+                    safe_name = "".join(c if c.isalnum() or c in ".-_" else "_" for c in original_name)
+                    dest_path = os.path.join(rapor_folder, safe_name)
+
+                    # Aynı isimde dosya varsa numara ekle
+                    counter = 1
+                    base_name, ext = os.path.splitext(safe_name)
+                    while os.path.exists(dest_path):
+                        dest_path = os.path.join(rapor_folder, f"{base_name}_{counter}{ext}")
+                        counter += 1
+
+                    content = None
+                    # 1) Diskten okumayı dene
+                    disk_path_str = dosya.get("dosya_yolu")
+                    if disk_path_str:
+                        try:
+                            p = Path(disk_path_str)
+                            if p.exists():
+                                content = p.read_bytes()
+                        except Exception:
+                            content = None
+
+                    # 2) Object storage fallback
+                    if content is None and dosya.get("storage_path"):
+                        try:
+                            obj = get_object(dosya["storage_path"])
+                            if obj:
+                                content, _ct = obj
+                        except Exception:
+                            content = None
+
+                    if content is None:
+                        # Kaynak erişilemez — bu medyayı atla ama rapor klasörünü bozma
+                        continue
+
+                    with open(dest_path, "wb") as f:
+                        f.write(content)
         
         # ZIP dosyası oluştur
         zip_buffer = io.BytesIO()
@@ -699,33 +735,67 @@ async def proje_zip_export(
                 with open(bilgi_path, "w", encoding="utf-8") as f:
                     f.write(bilgi_content)
                 
-                # Rapora ait medya dosyalarını kopyala
+                # Rapora ait medya dosyalarını kopyala (disk + object storage fallback)
                 rapor_id = rapor.get("id")
                 dosyalar = await db.medya_dosyalari.find({"rapor_id": rapor_id}, {"_id": 0}).to_list(100)
-                
+
+                # Rapor PDF'i
+                try:
+                    from services.rapor_pdf import render_single_pdf
+                    pdf_bytes = render_single_pdf(rapor, dosyalar)
+                    pdf_name = f"{safe_rapor_no}.pdf"
+                    pdf_dest = os.path.join(rapor_folder, pdf_name)
+                    with open(pdf_dest, "wb") as f:
+                        f.write(pdf_bytes)
+                    toplam_dosya += 1
+                    toplam_pdf += 1
+                except Exception as _pdf_err:
+                    print(f"[proje-zip] PDF üretilemedi ({rapor_id}): {_pdf_err}")
+
+                from services.object_storage import get_object
+
                 for idx, dosya in enumerate(dosyalar):
-                    dosya_path = Path(dosya.get("dosya_yolu", ""))
-                    if dosya_path.exists():
-                        original_name = dosya.get("dosya_adi", f"dosya_{idx}")
-                        safe_name = "".join(c if c.isalnum() or c in ".-_" else "_" for c in original_name)
-                        dest_path = os.path.join(rapor_folder, safe_name)
-                        
-                        # Aynı isimde dosya varsa numara ekle
-                        counter = 1
-                        base_name, ext = os.path.splitext(safe_name)
-                        while os.path.exists(dest_path):
-                            dest_path = os.path.join(rapor_folder, f"{base_name}_{counter}{ext}")
-                            counter += 1
-                        
-                        shutil.copy2(str(dosya_path), dest_path)
-                        toplam_dosya += 1
-                        
-                        # Dosya türü istatistikleri
-                        ext_lower = ext.lower()
-                        if ext_lower in ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp']:
-                            toplam_resim += 1
-                        elif ext_lower == '.pdf':
-                            toplam_pdf += 1
+                    original_name = dosya.get("dosya_adi", f"dosya_{idx}")
+                    safe_name = "".join(c if c.isalnum() or c in ".-_" else "_" for c in original_name)
+                    dest_path = os.path.join(rapor_folder, safe_name)
+
+                    counter = 1
+                    base_name, ext = os.path.splitext(safe_name)
+                    while os.path.exists(dest_path):
+                        dest_path = os.path.join(rapor_folder, f"{base_name}_{counter}{ext}")
+                        counter += 1
+
+                    content = None
+                    disk_path_str = dosya.get("dosya_yolu")
+                    if disk_path_str:
+                        try:
+                            p = Path(disk_path_str)
+                            if p.exists():
+                                content = p.read_bytes()
+                        except Exception:
+                            content = None
+
+                    if content is None and dosya.get("storage_path"):
+                        try:
+                            obj = get_object(dosya["storage_path"])
+                            if obj:
+                                content, _ct = obj
+                        except Exception:
+                            content = None
+
+                    if content is None:
+                        continue
+
+                    with open(dest_path, "wb") as f:
+                        f.write(content)
+                    toplam_dosya += 1
+
+                    # Dosya türü istatistikleri
+                    ext_lower = ext.lower()
+                    if ext_lower in ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp']:
+                        toplam_resim += 1
+                    elif ext_lower == '.pdf':
+                        toplam_pdf += 1
         
         # Proje özet dosyası oluştur
         ozet_content = f"""╔══════════════════════════════════════════════════════════════╗
