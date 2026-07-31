@@ -12,6 +12,7 @@ import Layout from '@/components/Layout';
 import QuickActionsBar from '@/components/dashboard/QuickActionsBar';
 import WidgetCustomizer from '@/components/dashboard/WidgetCustomizer';
 import DashboardProjectSelector from '@/components/dashboard/DashboardProjectSelector';
+import StorageUsageIndicator from '@/components/dashboard/StorageUsageIndicator';
 import EkipmanDagilimAnaliziWidget from '@/components/dashboard/widgets/EkipmanDagilimAnaliziWidget';
 import EkipmanOzetWidget from '@/components/dashboard/widgets/EkipmanOzetWidget';
 import MetrajGDraftWidget from '@/components/dashboard/widgets/MetrajGDraftWidget';
@@ -88,14 +89,17 @@ const Dashboard = () => {
       <DashboardProjectProvider>
         <div className="px-4 py-4 max-w-7xl mx-auto">
           {/* Header */}
-          <div className="flex items-center justify-between mb-4">
-            <div>
+          <div className="flex items-start sm:items-center justify-between mb-4 gap-3 flex-wrap">
+            <div className="min-w-0">
               <h1 className="text-2xl font-bold text-gray-800">
                 {greeting}, <span className="text-blue-700">{user.username || 'Kullanıcı'}</span>
               </h1>
-              <p className="text-sm text-gray-500 mt-1">
-                Ekipmanİz Dashboard • {today.toLocaleDateString('tr-TR', { day: '2-digit', month: 'long', year: 'numeric' })}
-              </p>
+              <div className="flex items-center gap-3 flex-wrap mt-1">
+                <p className="text-sm text-gray-500">
+                  Ekipmanİz Dashboard • {today.toLocaleDateString('tr-TR', { day: '2-digit', month: 'long', year: 'numeric' })}
+                </p>
+                <StorageUsageIndicator />
+              </div>
             </div>
             <WidgetCustomizer
               widgets={allWidgetsForCustomizer}

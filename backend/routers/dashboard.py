@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Depends, Query
 from datetime import datetime, timezone, timedelta
 from typing import Optional
+import os
 
 from routers.auth import get_current_user
 from database import db
@@ -181,4 +182,67 @@ async def get_dashboard_stats(
             "uygunluk_orani": round((iskele_uygun / total_iskele * 100), 1) if total_iskele > 0 else 0,
             "bilesen_dagilim": bilesen_dagilim
         }
+    }
+
+
+@router.get("/storage-usage")
+async def get_storage_usage(current_user: dict = Depends(get_current_user)):
+    """
+    Depolama kullanımı özeti:
+      - media_bytes: Tüm medya dosyalarının toplam boyutu (MongoDB'deki dosya_boyutu alanı toplamı)
+      - db_bytes: MongoDB veritabanı dataSize (rapor/proje/vs. metadata)
+      - quota_bytes: STORAGE_QUOTA_MB env değerinden hesaplanır (MB → byte)
+      - total_used_bytes: media_bytes + db_bytes
+      - free_bytes: quota_bytes - total_used_bytes (negatif olamaz)
+      - usage_percent: total_used_bytes / quota_bytes * 100
+    """
+    if current_user.get("role") not in ["admin", "inspector"]:
+        raise HTTPException(status_code=403, detail="Depolama bilgilerine erişim yetkiniz yok")
+
+    # Medya toplamı (sum of dosya_boyutu)
+    media_pipeline = [
+        {"$group": {
+            "_id": None,
+            "total_bytes": {"$sum": {"$ifNull": ["$dosya_boyutu", 0]}},
+            "count": {"$sum": 1}
+        }}
+    ]
+    media_result = await db.medya_dosyalari.aggregate(media_pipeline).to_list(1)
+    media_bytes = int(media_result[0]["total_bytes"]) if media_result else 0
+    media_count = int(media_result[0]["count"]) if media_result else 0
+
+    # MongoDB db stats
+    try:
+        stats = await db.command("dbStats", scale=1)
+        db_bytes = int(stats.get("dataSize") or 0)
+        db_storage_bytes = int(stats.get("storageSize") or 0)  # index+data on disk
+    except Exception:
+        db_bytes = 0
+        db_storage_bytes = 0
+
+    # Rapor sayısı
+    rapor_count = await db.raporlar.count_documents({})
+
+    # Kota
+    try:
+        quota_mb = int(os.environ.get("STORAGE_QUOTA_MB") or 0)
+    except ValueError:
+        quota_mb = 0
+    quota_bytes = quota_mb * 1024 * 1024
+
+    total_used = media_bytes + db_bytes
+    free = max(quota_bytes - total_used, 0) if quota_bytes else None
+    usage_percent = (total_used / quota_bytes * 100) if quota_bytes else None
+
+    return {
+        "media_bytes": media_bytes,
+        "media_count": media_count,
+        "db_bytes": db_bytes,
+        "db_storage_bytes": db_storage_bytes,
+        "rapor_count": rapor_count,
+        "quota_bytes": quota_bytes if quota_bytes else None,
+        "quota_mb": quota_mb if quota_mb else None,
+        "total_used_bytes": total_used,
+        "free_bytes": free,
+        "usage_percent": round(usage_percent, 2) if usage_percent is not None else None,
     }

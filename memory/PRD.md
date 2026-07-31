@@ -207,6 +207,22 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
       - `pages/PublicRaporView.js`: Aynı 6 alan için ayrı emerald-tonlu bir "Teknik Özellikler" kartı eklendi (grid `md:grid-cols-3`), tüm alanlar `undefined-safe` conditional render.
     - Smoke: `/raporlar` sayfasında kartta "Seri No: grttyuee5yrg" doğrulandı; Görüntüle modalında Teknik Özellikler bölümünde Üretim Yılı=2027, Kapasite=TEST_240903 doğrulandı.
 
+24. **Dashboard: Depolama Kullanım Göstergesi (Storage Usage)** (31 Temmuz 2026):
+    - Kullanıcı: Bulut belleğinin ne kadarının dolu olduğunu, medya ve veritabanının ayrı ayrı ne kadar yer kapladığını, kalan alanı gösteren bir gösterge Dashboard üst bilgisine eklensin.
+    - **Backend** (`routers/dashboard.py`): Yeni endpoint `GET /api/dashboard/storage-usage`.
+      - `media_bytes`/`media_count`: `medya_dosyalari` koleksiyonunda `dosya_boyutu` sum ve count.
+      - `db_bytes`/`db_storage_bytes`: MongoDB `dbStats` `dataSize` ve `storageSize`.
+      - `rapor_count`: raporlar toplam sayısı.
+      - `quota_bytes`/`quota_mb`: `.env` içindeki `STORAGE_QUOTA_MB` değeri (varsayılan **5120 MB = 5 GB**).
+      - `total_used_bytes` = media + db; `free_bytes` = max(quota - used, 0); `usage_percent` (round 2).
+      - Admin/inspector için 200; viewer 403.
+    - **Frontend**:
+      - `components/dashboard/StorageUsageIndicator.js`: Popover'lı kompakt gösterge. Header'da tarih satırının sonuna eklenir (`Dashboard.js` header flex-wrap).
+      - Kompakt bar: `<used> / <quota> · %<pct>`; renk kodlu (yeşil <60, sarı 60–85, kırmızı ≥85). Tıklanınca 320px popover açılır: toplam kullanım barı + medya/DB breakdown + boş alan. %85 üstünde ek AlertTriangle uyarısı.
+      - Kota belirtilmemişse (env yok) sarı ipucu kartıyla `STORAGE_QUOTA_MB` açıklaması gösterilir.
+    - **Environment**: `backend/.env` → `STORAGE_QUOTA_MB=5120` (kullanıcının Emergent planına göre bu değer güncellenmelidir; backend hot restart yeterli).
+    - Smoke: Curl ile endpoint doğrulandı — 1.4 MB kullanılıyor / 5 GB kota, %0.03. UI popover'da medya 1.1 MB (1 dosya), DB 241.2 KB (1 rapor), boş alan 5.00 GB doğru gösterildi.
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
