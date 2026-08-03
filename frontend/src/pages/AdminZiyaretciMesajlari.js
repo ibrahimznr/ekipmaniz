@@ -2,7 +2,8 @@
  * AdminZiyaretciMesajlari — Landing sayfasından gelen ziyaretçi iletilerinin
  * yönetim paneli. Liste, Okundu işaretle, Sil.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,9 @@ export default function AdminZiyaretciMesajlari() {
   const [sendingReply, setSendingReply] = useState(false);
   const [mailConfigured, setMailConfigured] = useState(true);
   const [expandedHistory, setExpandedHistory] = useState({});
+  const [highlightId, setHighlightId] = useState(null);
+  const cardRefs = useRef({});
+  const location = useLocation();
 
   const load = async () => {
     setLoading(true);
@@ -51,6 +55,22 @@ export default function AdminZiyaretciMesajlari() {
       .then((r) => setMailConfigured(!!r.data?.configured))
       .catch(() => setMailConfigured(false));
   }, []);
+
+  // Deep-link: bell'den ?mesaj=<id> geldiyse ilgili karta scroll + highlight
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const mid = params.get('mesaj');
+    if (!mid || loading) return;
+    setHighlightId(mid);
+    setFilter('all');
+    setQ('');
+    const timer = setTimeout(() => {
+      const el = cardRefs.current[mid];
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 150);
+    const clearTimer = setTimeout(() => setHighlightId(null), 4000);
+    return () => { clearTimeout(timer); clearTimeout(clearTimer); };
+  }, [location.search, loading, mesajlar.length]);
 
   const openReply = (m) => {
     setReplyOpenId(m.id);
@@ -207,7 +227,10 @@ export default function AdminZiyaretciMesajlari() {
             {filtered.map((m) => (
               <Card
                 key={m.id}
-                className={`shadow-sm border-l-4 ${m.yanitlandi ? 'border-l-emerald-500 bg-emerald-50/30' : m.okundu ? 'border-l-slate-300' : 'border-l-teal-500 bg-teal-50/30'}`}
+                ref={(el) => { if (el) cardRefs.current[m.id] = el; }}
+                className={`shadow-sm border-l-4 transition-all ${
+                  highlightId === m.id ? 'ring-2 ring-teal-400 ring-offset-2' : ''
+                } ${m.yanitlandi ? 'border-l-emerald-500 bg-emerald-50/30' : m.okundu ? 'border-l-slate-300' : 'border-l-teal-500 bg-teal-50/30'}`}
                 data-testid={`mesaj-card-${m.id}`}
               >
                 <CardContent className="p-4">
@@ -218,11 +241,19 @@ export default function AdminZiyaretciMesajlari() {
                           <User className="h-4 w-4 text-slate-500" />
                           <span data-testid={`mesaj-adsoyad-${m.id}`}>{m.ad_soyad}</span>
                         </div>
+                        {/* Durum etiketi */}
                         {!m.okundu && (
-                          <Badge className="bg-red-500 hover:bg-red-500 text-white text-[10px] py-0 px-1.5">YENİ</Badge>
+                          <Badge className="bg-red-500 hover:bg-red-500 text-white text-[10px] py-0 px-1.5" data-testid={`mesaj-status-unread-${m.id}`}>
+                            OKUNMADI
+                          </Badge>
+                        )}
+                        {m.okundu && !m.yanitlandi && (
+                          <Badge className="bg-slate-500 hover:bg-slate-500 text-white text-[10px] py-0 px-1.5" data-testid={`mesaj-status-read-${m.id}`}>
+                            OKUNDU
+                          </Badge>
                         )}
                         {m.yanitlandi && (
-                          <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-[10px] py-0 px-1.5">
+                          <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-[10px] py-0 px-1.5" data-testid={`mesaj-status-replied-${m.id}`}>
                             <CheckCircle2 className="h-3 w-3 mr-0.5" /> YANITLANDI
                           </Badge>
                         )}
@@ -234,7 +265,7 @@ export default function AdminZiyaretciMesajlari() {
                           <Mail className="h-3.5 w-3.5" /> {m.email}
                           <ExternalLink className="h-3 w-3 opacity-60" />
                         </a>
-                        <div className="flex items-center gap-1 text-xs text-slate-500 ml-auto">
+                        <div className="flex items-center gap-1 text-xs text-slate-500 ml-auto" data-testid={`mesaj-date-${m.id}`}>
                           <Clock className="h-3.5 w-3.5" />
                           {formatDT(m.created_at)}
                         </div>

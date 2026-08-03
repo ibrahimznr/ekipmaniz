@@ -122,6 +122,16 @@ const Layout = ({ children }) => {
 
   // View notification detail
   const handleViewNotification = (notification) => {
+    // Visitor mesajlarında direkt Ziyaretçi Mesajları sayfasına git + detay için query param
+    if (notification.type === 'visitor_message') {
+      if (!notification.is_read) {
+        handleMarkAsRead(notification.id);
+      }
+      const mesajId = notification.meta?.mesaj_id;
+      setNotificationsOpen(false);
+      navigate(mesajId ? `/admin/mesajlar?mesaj=${mesajId}` : '/admin/mesajlar');
+      return;
+    }
     setSelectedNotification(notification);
     setShowNotificationDetail(true);
     if (!notification.is_read) {

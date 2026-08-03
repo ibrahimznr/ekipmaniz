@@ -145,6 +145,11 @@ async def mark_read(mesaj_id: str, current_user: dict = Depends(get_current_user
     )
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Mesaj bulunamadı")
+    # Sync: bu mesaja ait tüm bildirimleri de okundu yap
+    await db.notifications.update_many(
+        {"type": "visitor_message", "meta.mesaj_id": mesaj_id, "is_read": False},
+        {"$set": {"is_read": True}},
+    )
     return {"ok": True}
 
 
@@ -154,6 +159,8 @@ async def delete_mesaj(mesaj_id: str, current_user: dict = Depends(get_current_u
     result = await db.ziyaretci_mesajlari.delete_one({"id": mesaj_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Mesaj bulunamadı")
+    # Cascade: bu mesaja ait tüm notifications kayıtlarını da sil
+    await db.notifications.delete_many({"type": "visitor_message", "meta.mesaj_id": mesaj_id})
     return {"ok": True}
 
 

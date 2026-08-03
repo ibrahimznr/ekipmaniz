@@ -1,0 +1,24 @@
+{
+  "summary": "Iteration 18 — User-reported bug fix (visitor mesajları ↔ bell notification senkronizasyon) doğrulandı. Backend: 7/7 pytest passed. Frontend: bell → navigate(/admin/mesajlar?mesaj=<id>) + teal ring highlight + OKUNDU badge sync + mesaj SİLİNMİYOR — hepsi PASS. Cascade delete, admin mark-read sync, orphan cleanup, public POST notification creation tümü çalışıyor.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_iter18_visitor_notif_sync.py",
+    "/app/test_reports/pytest/iter18_visitor_sync.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "backend/routers/notifications.py: GET /notifications ve GET /unread-count her istekte orphan cleanup query'si çalışıyor — düşük hacimde OK ama trafiği artarsa DB roundtrip'i (find + potential delete_many) her GET'te tekrarlıyor. Öneri: bir background job / TTL veya cascade delete zaten hallettiğinden GET'teki cleanup savunma amaçlı kalabilir; log/metrik eklenebilir.",
+    "backend/routers/ziyaretci_mesajlari.py _ip_hits in-memory rate-limit: multi-worker uvicorn ile farklı worker'lar farklı sayaca sahip olur — worker sayısı 1 değilse limit efektif olarak çalışmaz. Redis/token bucket öneri.",
+    "frontend/src/pages/AdminZiyaretciMesajlari.js: highlight sadece ilk yüklemede aktif; kullanıcı aynı bell notif'e tekrar tıklarsa URL değişmediği için useEffect tetiklenmez. Öneri: navigate(..., {state:{ts:Date.now()}}) veya URL'e nonce eklenebilir.",
+    "frontend/src/components/Layout.js handleViewNotification: visitor_message için setSelectedNotification(null) yapılmıyor; sonraki non-visitor tıklamada stale ihtimali düşük ama var — küçük UX."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter18_visitor_notif_sync.py (yeni)"],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "100% (bell→nav→highlight→no-delete→cleanup)"},
+  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (OK)",
+  "seed_data_creation": "Testler sırasında ~5 public visitor mesajı üretildi; tümü DELETE ile temizlendi (backend + frontend cleanup).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Bug fix (bell tıklaması mesajı siliyordu) tamamen çözülmüş. Public POST rate-limit 60sn/3 IP-başına — testte 62sn sleep ile aşıldı. iter18 test dosyası regression için saklı.",
+  "rca of the issue": "Önceki davranışta bell tıklaması mesajı siliyor gibi görünüyordu çünkü (a) bell notif'lerine cascade-delete tetikleyen bir eski akış vardı ve/veya (b) orphan notification'lar mesaj tarafından silindiği için bell'de görünüyor ama /admin/mesajlar boş çıkıyordu. Fix: (1) POST /public/mesaj notification + mesaj aynı mesaj_id ile üretiyor, (2) GET /notifications ve /unread-count orphan cleanup yapıyor, (3) PUT /notifications/{id}/read yalnızca is_read=true ve ziyaretci_mesajlari.okundu=true — SİLMİYOR, (4) DELETE mesaj cascade notification, (5) PUT mesaj okundu → notification is_read sync. Tümü doğrulandı."
+}
