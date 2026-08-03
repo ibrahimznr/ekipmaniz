@@ -268,6 +268,21 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Test: `testing_agent iteration_17.json` → **Backend 8/8 pytest PASS** (mail-config guard, 503/502/422/404/403, fake SMTP happy path — mail gönderildi, DB `yanitlandi=true` + `yanitlar[]` push doğrulandı) + **Frontend %100** (bildirim modal dinamik sender, mailto link, Mesajları Aç navigasyon, kart Yanıtla + composer + send validation, YANITLANDI badge, history toggle, Yanıtlanan filter). Test verisi ve .env temizlendi.
     - Öneri (kullanıcıya): `.env` içindeki `SMTP_HOST` ve `SMTP_PASSWORD` alanlarını kurumsal hosting SMTP bilgilerinizle doldurun; backend hot restart yeterli.
 
+29. **BUG FIX — Bildirim ↔ Ziyaretçi Mesajları Senkronizasyonu + Orphan Cleanup** (03 Ağustos 2026):
+    - Kullanıcı raporu: Bell'de mesajlar görünürken /admin/mesajlar boş; bell'e tıklayınca "kayboluyor" gibi görünüyor.
+    - Kök sebep: `db.notifications` içinde meta.mesaj_id'si `ziyaretci_mesajlari`'nda karşılığı olmayan orphan visitor_message kayıtları vardı; bell yalnızca notif is_read=true yapıyor ama görünüş "silme" gibi algılanıyordu.
+    - **Backend fixes**:
+      - `routers/notifications.py`:
+        - `GET /notifications` ve `GET /notifications/unread-count` her istekte visitor_message tipindeki orphan'ları otomatik siler (`meta.mesaj_id` yok ise cleanup).
+        - `PUT /notifications/{id}/read` visitor_message tipindeyse ilgili `ziyaretci_mesajlari.okundu=true` de yapar (SİLMEZ — sadece iki koleksiyonu senkron tutar).
+      - `routers/ziyaretci_mesajlari.py`:
+        - `DELETE /admin/mesajlar/{id}` cascade olarak o mesaja bağlı tüm notification'ları da siler (`meta.mesaj_id` match).
+        - `PUT /admin/mesajlar/{id}/okundu` mesajı işaretlerken visitor_message notifications is_read=true'ya güncellenir.
+    - **Frontend fixes**:
+      - `Layout.js` `handleViewNotification`: visitor_message tipindeyse doğrudan `/admin/mesajlar?mesaj=<id>` sayfasına yönlendirir (modal açmaz), popover kapatılır, notification okundu işaretlenir.
+      - `AdminZiyaretciMesajlari.js`: `useLocation` ile `?mesaj=` query okunur, kart `cardRefs` ile smooth scroll, 4 sn boyunca teal ring highlight. Her kartta 3 durum etiketi — **OKUNMADI** (kırmızı), **OKUNDU** (gri), **YANITLANDI** (yeşil, CheckCircle2 ikon) — testid'leri `mesaj-status-unread-{id}` / `-read-` / `-replied-`. Ad Soyad + email + tarih + yanıtla + sil butonları eksiksiz.
+    - Test: `testing_agent iteration_18.json` → **Backend 7/7 pytest PASS + Frontend %100 PASS**. Bell tıklaması mesajı SİLMİYOR, orphan cleanup çalışıyor, cascade delete + mark-read sync doğrulandı. Test dosyası regression için saklı: `/app/backend/tests/test_iter18_visitor_notif_sync.py`.
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
