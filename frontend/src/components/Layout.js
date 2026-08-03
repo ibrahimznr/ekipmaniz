@@ -1028,12 +1028,48 @@ const Layout = ({ children }) => {
                 <p className="text-gray-800 whitespace-pre-wrap">{selectedNotification.message}</p>
               </div>
               <div className="flex items-center justify-between text-sm text-gray-500">
-                <div className="flex items-center gap-2">
-                  <User className="h-4 w-4" />
-                  <span>Gönderen: {selectedNotification.sender_username || 'Sistem'}</span>
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <User className="h-4 w-4 flex-shrink-0" />
+                  {selectedNotification.type === 'visitor_message' && (selectedNotification.sender_username || selectedNotification.meta?.email) ? (
+                    <span className="truncate" data-testid="notif-sender-visitor">
+                      Gönderen: <strong>{selectedNotification.sender_username || 'Ziyaretçi'}</strong>
+                      {(selectedNotification.sender_email || selectedNotification.meta?.email) && (
+                        <>
+                          {' '}
+                          (
+                          <a
+                            href={`mailto:${selectedNotification.sender_email || selectedNotification.meta?.email}`}
+                            className="text-teal-700 hover:underline"
+                          >
+                            {selectedNotification.sender_email || selectedNotification.meta?.email}
+                          </a>
+                          )
+                        </>
+                      )}
+                    </span>
+                  ) : (
+                    <span>Gönderen: {selectedNotification.sender_username || 'Sistem'}</span>
+                  )}
                 </div>
-                <span>{formatNotificationDate(selectedNotification.created_at)}</span>
+                <span className="flex-shrink-0 ml-2">{formatNotificationDate(selectedNotification.created_at)}</span>
               </div>
+              {selectedNotification.type === 'visitor_message' && selectedNotification.link && (
+                <div>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setShowNotificationDetail(false);
+                      setNotificationsOpen(false);
+                      navigate(selectedNotification.link);
+                    }}
+                    className="bg-teal-600 hover:bg-teal-700"
+                    data-testid="notif-open-message-btn"
+                  >
+                    <Mail className="h-4 w-4 mr-2" />
+                    Mesajları Aç
+                  </Button>
+                </div>
+              )}
               <div className="flex items-center gap-2">
                 {selectedNotification.is_read ? (
                   <span className="flex items-center gap-1 text-green-600 text-sm">

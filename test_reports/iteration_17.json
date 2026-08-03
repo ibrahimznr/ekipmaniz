@@ -1,0 +1,46 @@
+{
+  "summary": "Iteration 17 — Ziyaretçi mesajları e-posta yanıt akışı (SMTP), bildirim modal 'Gönderen' dinamik render, /admin/mesajlar liste bilgileri ve mail-config guard. Backend: 8/8 pytest passed (6 unconfigured + 2 SMTP happy path via aiosmtpd fake @127.0.0.1:2525). Frontend: bildirim çanı → modal 'Gönderen: <Ad> (<mailto:email>)' doğru render; 'Mesajları Aç' butonu /admin/mesajlar'a yönlendirdi; /admin/mesajlar kartlarında ad_soyad + mailto email görünüyor; Yanıtla → inline composer → send flow tamam; YANITLANDI badge + history toggle + 'Yanıtlanan' filter tümü doğrulandı. Empty text için 'Yanıtı Gönder' disabled kaldı. Test sonrası .env orijinal (SMTP boş) haline döndürüldü ve tüm TEST veriler silindi.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter17_visitor_reply.py",
+    "/app/backend/tests/test_iter17_smtp_happy.py",
+    "/app/test_reports/pytest/iter17_unconfigured.xml",
+    "/app/test_reports/pytest/iter17_smtp_happy.xml"
+  ],
+  "action_items": [
+    "Opsiyonel: Frontend Layout.js — notification bell butonuna data-testid='notification-bell' eklenirse otomasyon daha sağlam olur (şu an title='Bildirimler' selector ile bulundu).",
+    "Opsiyonel: mail.py _cfg() — SMTP_USE_TLS=false ve port 587 kombinasyonunda plain-text login yapılıyor; loopback dışı hedeflerde uyarı log'u eklenebilir (güvenlik notu, prod'da AUTO STARTTLS).",
+    "Opsiyonel: yanitla endpoint 502/503 dönerken DB'ye kayıt yapılmıyor (doğru davranış); ancak SMTP başarılı ama DB update fail olursa mail iki kez gönderilebilir — idempotency düşük öncelikli.",
+    "Opsiyonel: services/mail.py subject prefixi hard-coded 'Ekipmanİz İletişim'; .env'e EMAIL_SUBJECT_PREFIX eklenebilir (i18n / brand esnekliği)."
+  ],
+  "critical_code_review_comments": [
+    "backend/routers/ziyaretci_mesajlari.py yanitla: mesajlar.update_one $push ile yanitlar dizisine kayıt ekliyor; ancak mail gönderim başarılıysa ama DB update başarısızsa (nadir durum) mail gitti ama 'yanitlandi=false' kalır — retry'da double-mail riski. Öneri: mail göndermeden önce transaction-like flag ya da idempotency token.",
+    "backend/services/mail.py _send_sync: SMTP timeout=30 sn; büyük ekleri olmadığı için OK. Ancak connect timeout ile read timeout aynı; TCP/DNS gecikmeleri için farklı olabilirdi (küçük risk).",
+    "frontend/src/pages/AdminZiyaretciMesajlari.js sendReply: 503 dönerse setMailConfigured(false) yapıyor; ancak env sonradan doldurulduğunda kullanıcı sayfa yenilemeden butonu tekrar aktive edemez. Öneri: 503 sonrası refetch /mail-config veya periyodik poll.",
+    "frontend/src/components/Layout.js notif-open-message-btn: navigate sonrası setNotificationsOpen(false) çağrılıyor ancak selectedNotification'ı temizlemiyor; sonraki açılışta stale görebilir (küçük UX).",
+    "backend/routers/ziyaretci_mesajlari.py: visitor_message notification'ında meta.email ve sender_email dublicate tutuluyor (backward-compat). Uzun vadede tek alana konsolide edilebilir."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter17_visitor_reply.py (yeni)",
+    "/app/backend/tests/test_iter17_smtp_happy.py (yeni)",
+    "/app/backend/.env (test sırasında geçici SMTP=127.0.0.1:2525; test sonrası ORIJINAL haline (SMTP_HOST=boş) döndürüldü)"
+  ],
+  "success_rate": {
+    "backend": "100% (8/8 pytest — mail-config, 401/403, 503, 422, 404, non-admin, configured happy path + DB persist + fake SMTP mail alındı doğrulaması)",
+    "frontend": "100% (notif modal dinamik sender+mailto+testid, 'Mesajları Aç' navigasyonu, mesajlar list adsoyad+mailto, 4 filter, Yanıtla toggle+composer+send validation, YANITLANDI badge, history toggle içeriği, 'Yanıtlanan' filter kart görünürlüğü)"
+  },
+  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (OK)",
+  "seed_data_creation": "Testler sırasında 3 adet ziyaretçi mesajı public API ile üretildi (uitester@, notifperson@, notifperson2@, happypath@); tümü test sonrası admin DELETE ile temizlendi. Fake SMTP log /tmp/smtp_received.log oluştu (test artefaktı).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Ziyaretçi mesajı reply feature stable. .env'de SMTP_HOST boş kaldığından /api/admin/mesajlar/mail-config → {configured:false}. Test için aiosmtpd (pip install aiosmtpd) kullanıldı; /tmp/fake_smtp.py çalıştırılıp .env SMTP_HOST=127.0.0.1, PORT=2525, USE_TLS=false, USER=test@test.com, PASSWORD=x olarak set edilerek backend restart edildi. Test sonrası .env geri alındı ve backend restart edildi. Fake SMTP artık kapatıldı.",
+  "rca of the issue": "N/A — bug yok, tamamı acceptance testi ve başarılı."
+}

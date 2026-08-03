@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import {
-  Mail, User, Clock, Check, Trash2, Search, MessageSquare, Loader2, Inbox, ExternalLink
+  Mail, User, Clock, Check, Trash2, Search, MessageSquare, Loader2, Inbox, ExternalLink, Send, Reply, ChevronDown, CheckCircle2
 } from 'lucide-react';
 import api from '@/utils/api';
 
@@ -26,7 +26,12 @@ export default function AdminZiyaretciMesajlari() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
   const [busyId, setBusyId] = useState(null);
-  const [filter, setFilter] = useState('all'); // all / unread / read
+  const [filter, setFilter] = useState('all'); // all / unread / read / replied
+  const [replyOpenId, setReplyOpenId] = useState(null);
+  const [replyText, setReplyText] = useState('');
+  const [sendingReply, setSendingReply] = useState(false);
+  const [mailConfigured, setMailConfigured] = useState(true);
+  const [expandedHistory, setExpandedHistory] = useState({});
 
   const load = async () => {
     setLoading(true);
@@ -40,7 +45,45 @@ export default function AdminZiyaretciMesajlari() {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    api.get('/admin/mesajlar/mail-config')
+      .then((r) => setMailConfigured(!!r.data?.configured))
+      .catch(() => setMailConfigured(false));
+  }, []);
+
+  const openReply = (m) => {
+    setReplyOpenId(m.id);
+    setReplyText('');
+  };
+
+  const closeReply = () => {
+    setReplyOpenId(null);
+    setReplyText('');
+  };
+
+  const sendReply = async (m) => {
+    const text = replyText.trim();
+    if (!text) return toast.error('Lütfen bir yanıt metni yazın.');
+    setSendingReply(true);
+    try {
+      await api.post(`/admin/mesajlar/${m.id}/yanitla`, { yanit: text });
+      toast.success(`Yanıt ${m.email} adresine gönderildi.`);
+      closeReply();
+      await load();
+    } catch (err) {
+      const status = err.response?.status;
+      const detail = err.response?.data?.detail || 'Yanıt gönderilemedi.';
+      if (status === 503) {
+        toast.error(detail);
+        setMailConfigured(false);
+      } else {
+        toast.error(detail);
+      }
+    } finally {
+      setSendingReply(false);
+    }
+  };
 
   const markRead = async (id) => {
     setBusyId(id);
@@ -70,7 +113,12 @@ export default function AdminZiyaretciMesajlari() {
   };
 
   const filtered = mesajlar
-    .filter((m) => (filter === 'unread' ? !m.okundu : filter === 'read' ? m.okundu : true))
+    .filter((m) => {
+      if (filter === 'unread') return !m.okundu;
+      if (filter === 'read') return m.okundu;
+      if (filter === 'replied') return m.yanitlandi;
+      return true;
+    })
     .filter((m) => {
       if (!q.trim()) return true;
       const s = q.toLowerCase();
@@ -82,6 +130,7 @@ export default function AdminZiyaretciMesajlari() {
     });
 
   const unreadCount = mesajlar.filter((m) => !m.okundu).length;
+  const repliedCount = mesajlar.filter((m) => m.yanitlandi).length;
 
   return (
     <Layout>
@@ -124,6 +173,7 @@ export default function AdminZiyaretciMesajlari() {
                 { key: 'all', label: 'Tümü' },
                 { key: 'unread', label: `Okunmamış${unreadCount > 0 ? ` (${unreadCount})` : ''}` },
                 { key: 'read', label: 'Okunmuş' },
+                { key: 'replied', label: `Yanıtlanan${repliedCount > 0 ? ` (${repliedCount})` : ''}` },
               ].map((opt) => (
                 <Button
                   key={opt.key}
@@ -157,7 +207,7 @@ export default function AdminZiyaretciMesajlari() {
             {filtered.map((m) => (
               <Card
                 key={m.id}
-                className={`shadow-sm border-l-4 ${m.okundu ? 'border-l-slate-300' : 'border-l-teal-500 bg-teal-50/30'}`}
+                className={`shadow-sm border-l-4 ${m.yanitlandi ? 'border-l-emerald-500 bg-emerald-50/30' : m.okundu ? 'border-l-slate-300' : 'border-l-teal-500 bg-teal-50/30'}`}
                 data-testid={`mesaj-card-${m.id}`}
               >
                 <CardContent className="p-4">
@@ -166,14 +216,20 @@ export default function AdminZiyaretciMesajlari() {
                       <div className="flex flex-wrap items-center gap-2 mb-1.5">
                         <div className="flex items-center gap-1.5 text-slate-800 font-semibold">
                           <User className="h-4 w-4 text-slate-500" />
-                          <span>{m.ad_soyad}</span>
+                          <span data-testid={`mesaj-adsoyad-${m.id}`}>{m.ad_soyad}</span>
                         </div>
                         {!m.okundu && (
                           <Badge className="bg-red-500 hover:bg-red-500 text-white text-[10px] py-0 px-1.5">YENİ</Badge>
                         )}
+                        {m.yanitlandi && (
+                          <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-[10px] py-0 px-1.5">
+                            <CheckCircle2 className="h-3 w-3 mr-0.5" /> YANITLANDI
+                          </Badge>
+                        )}
                         <a
                           href={`mailto:${m.email}`}
                           className="flex items-center gap-1 text-sm text-teal-700 hover:underline"
+                          data-testid={`mesaj-email-${m.id}`}
                         >
                           <Mail className="h-3.5 w-3.5" /> {m.email}
                           <ExternalLink className="h-3 w-3 opacity-60" />
@@ -186,8 +242,99 @@ export default function AdminZiyaretciMesajlari() {
                       <p className="text-slate-700 whitespace-pre-wrap leading-relaxed text-sm">
                         {m.mesaj}
                       </p>
+
+                      {/* Reply history */}
+                      {Array.isArray(m.yanitlar) && m.yanitlar.length > 0 && (
+                        <div className="mt-3">
+                          <button
+                            type="button"
+                            className="flex items-center gap-1 text-xs font-medium text-emerald-700 hover:text-emerald-800"
+                            onClick={() =>
+                              setExpandedHistory((prev) => ({ ...prev, [m.id]: !prev[m.id] }))
+                            }
+                            data-testid={`mesaj-history-toggle-${m.id}`}
+                          >
+                            <ChevronDown
+                              className={`h-3.5 w-3.5 transition-transform ${expandedHistory[m.id] ? 'rotate-180' : ''}`}
+                            />
+                            {m.yanitlar.length} yanıt gönderildi
+                          </button>
+                          {expandedHistory[m.id] && (
+                            <div className="mt-2 space-y-2" data-testid={`mesaj-history-${m.id}`}>
+                              {m.yanitlar.map((y, idx) => (
+                                <div
+                                  key={idx}
+                                  className="bg-emerald-50 border-l-2 border-emerald-400 rounded p-2.5 text-xs"
+                                >
+                                  <div className="flex items-center justify-between text-emerald-900 font-semibold mb-1">
+                                    <span>{y.gonderen_username || 'Admin'}</span>
+                                    <span className="font-normal text-emerald-700">{formatDT(y.sent_at)}</span>
+                                  </div>
+                                  <div className="text-slate-700 whitespace-pre-wrap">{y.yanit_metni}</div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Inline reply composer */}
+                      {replyOpenId === m.id && (
+                        <div className="mt-3 border border-teal-200 rounded-lg bg-white p-3" data-testid={`mesaj-reply-composer-${m.id}`}>
+                          <div className="text-xs text-slate-600 mb-1.5">
+                            <strong>{m.email}</strong> adresine e-posta ile yanıt gönderilecek.
+                          </div>
+                          <textarea
+                            value={replyText}
+                            onChange={(e) => setReplyText(e.target.value)}
+                            placeholder="Yanıt metninizi yazın..."
+                            rows={4}
+                            maxLength={4000}
+                            className="w-full rounded-md border border-slate-300 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-200 p-2.5 text-sm resize-y"
+                            data-testid={`mesaj-reply-textarea-${m.id}`}
+                          />
+                          <div className="flex items-center justify-between mt-2">
+                            <span className="text-[11px] text-slate-500">{replyText.length}/4000</span>
+                            <div className="flex gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={closeReply}
+                                disabled={sendingReply}
+                              >
+                                İptal
+                              </Button>
+                              <Button
+                                size="sm"
+                                onClick={() => sendReply(m)}
+                                disabled={sendingReply || !replyText.trim()}
+                                className="bg-teal-600 hover:bg-teal-700 text-white"
+                                data-testid={`mesaj-reply-send-${m.id}`}
+                              >
+                                {sendingReply ? (
+                                  <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                                ) : (
+                                  <Send className="h-4 w-4 mr-1" />
+                                )}
+                                Yanıtı Gönder
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <div className="flex sm:flex-col gap-2 sm:min-w-[130px]">
+                    <div className="flex sm:flex-col gap-2 sm:min-w-[140px]">
+                      <Button
+                        size="sm"
+                        onClick={() => (replyOpenId === m.id ? closeReply() : openReply(m))}
+                        disabled={!mailConfigured}
+                        title={mailConfigured ? 'E-posta ile yanıtla' : 'SMTP yapılandırılmamış — .env dosyasına SMTP bilgilerini girin.'}
+                        className="bg-teal-600 hover:bg-teal-700 text-white flex-1 disabled:opacity-60"
+                        data-testid={`mesaj-reply-toggle-${m.id}`}
+                      >
+                        <Reply className="h-4 w-4 mr-1" />
+                        {replyOpenId === m.id ? 'Kapat' : 'Yanıtla'}
+                      </Button>
                       {!m.okundu && (
                         <Button
                           size="sm"

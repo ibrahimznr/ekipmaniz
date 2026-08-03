@@ -100,6 +100,8 @@ async def create_public_mesaj(payload: ZiyaretciMesajCreate, request: Request):
                 "message": preview,
                 "is_read": False,
                 "link": "/admin/mesajlar",
+                "sender_username": payload.ad_soyad,
+                "sender_email": str(payload.email),
                 "meta": {"mesaj_id": mesaj.id, "email": str(payload.email)},
                 "created_at": now_iso,
             }
@@ -153,3 +155,57 @@ async def delete_mesaj(mesaj_id: str, current_user: dict = Depends(get_current_u
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Mesaj bulunamadı")
     return {"ok": True}
+
+
+class YanitPayload(BaseModel):
+    yanit: str = Field(min_length=1, max_length=4000)
+
+
+@router.get("/admin/mesajlar/mail-config")
+async def mail_config_status(current_user: dict = Depends(get_current_user)):
+    """Frontend UI'nin 'Yanıtla' butonunu aktif/deaktif etmesi için."""
+    _require_admin(current_user)
+    from services.mail import is_configured
+    return {"configured": is_configured()}
+
+
+@router.post("/admin/mesajlar/{mesaj_id}/yanitla")
+async def yanitla(
+    mesaj_id: str,
+    payload: YanitPayload,
+    current_user: dict = Depends(get_current_user),
+):
+    _require_admin(current_user)
+
+    mesaj = await db.ziyaretci_mesajlari.find_one({"id": mesaj_id}, {"_id": 0})
+    if not mesaj:
+        raise HTTPException(status_code=404, detail="Mesaj bulunamadı")
+
+    from services.mail import send_reply_email, MailNotConfiguredError
+    try:
+        await send_reply_email(
+            to_email=mesaj["email"],
+            to_name=mesaj.get("ad_soyad") or "",
+            reply_text=payload.yanit.strip(),
+            original_message=mesaj.get("mesaj") or "",
+        )
+    except MailNotConfiguredError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"E-posta gönderilemedi: {e}")
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    yanit_entry = {
+        "yanit_metni": payload.yanit.strip(),
+        "gonderen_user_id": current_user.get("id"),
+        "gonderen_username": current_user.get("username"),
+        "sent_at": now_iso,
+    }
+    await db.ziyaretci_mesajlari.update_one(
+        {"id": mesaj_id},
+        {
+            "$set": {"yanitlandi": True, "okundu": True, "last_replied_at": now_iso},
+            "$push": {"yanitlar": yanit_entry},
+        },
+    )
+    return {"ok": True, "sent_at": now_iso}
