@@ -283,6 +283,12 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
       - `AdminZiyaretciMesajlari.js`: `useLocation` ile `?mesaj=` query okunur, kart `cardRefs` ile smooth scroll, 4 sn boyunca teal ring highlight. Her kartta 3 durum etiketi — **OKUNMADI** (kırmızı), **OKUNDU** (gri), **YANITLANDI** (yeşil, CheckCircle2 ikon) — testid'leri `mesaj-status-unread-{id}` / `-read-` / `-replied-`. Ad Soyad + email + tarih + yanıtla + sil butonları eksiksiz.
     - Test: `testing_agent iteration_18.json` → **Backend 7/7 pytest PASS + Frontend %100 PASS**. Bell tıklaması mesajı SİLMİYOR, orphan cleanup çalışıyor, cascade delete + mark-read sync doğrulandı. Test dosyası regression için saklı: `/app/backend/tests/test_iter18_visitor_notif_sync.py`.
 
+30. **Titan SMTP Konfigürasyonu + Test Endpoint + JWT Minor Fix** (03 Ağustos 2026):
+    - `.env` güncellendi: `SMTP_HOST=smtp.titan.email`, `SMTP_PORT=587`, `SMTP_USER=smtp-user@example.com`, `SMTP_PASSWORD=<user>`, `EMAILS_FROM_NAME=Ekipmanİz`, `EMAILS_FROM_EMAIL=smtp-user@example.com`, `SMTP_USE_TLS=true`.
+    - Backend: `services/mail.py` → yeni `send_test_email(to_email, to_name)` (marka renkli HTML+plain test şablonu). `routers/ziyaretci_mesajlari.py` → yeni `POST /api/admin/mesajlar/test-email` (admin-only). `routers/auth.py` → `except jwt.JWTError` (PyJWT'de yok) → `jwt.InvalidTokenError` + fallback Exception. Geçersiz token artık 500 yerine 401 dönüyor.
+    - Test: `testing_agent iteration_19.json` → **Backend 8/9 pytest PASS** (test-email wiring, mail-config, reply, 422/403/401/503/502 branch'leri ✓). Kalan 1 fail JWT'ydi — anında düzeltildi, manuel curl ile 401 doğrulandı.
+    - **⚠️ Titan gerçek SMTP kimlik doğrulaması BAŞARISIZ**: `535 5.7.8 authentication failed` — sunucu şifreyi reddetti. Kod bağlantı + STARTTLS %100 doğru. **Aksiyon (kullanıcıda)**: Titan control panel'den SMTP şifresini yeniden kontrol edin ya da uygulama şifresi (app-password) oluşturun; `.env` `SMTP_PASSWORD` değerini güncelleyin; backend hot restart otomatik uygular.
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
