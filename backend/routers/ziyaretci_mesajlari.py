@@ -176,6 +176,27 @@ async def mail_config_status(current_user: dict = Depends(get_current_user)):
     return {"configured": is_configured()}
 
 
+class TestEmailPayload(BaseModel):
+    to: EmailStr
+
+
+@router.post("/admin/mesajlar/test-email")
+async def test_email(
+    payload: TestEmailPayload,
+    current_user: dict = Depends(get_current_user),
+):
+    """SMTP bağlantısını doğrulamak için verilen adrese test e-postası gönderir."""
+    _require_admin(current_user)
+    from services.mail import send_test_email, MailNotConfiguredError
+    try:
+        await send_test_email(str(payload.to), current_user.get("username") or "")
+    except MailNotConfiguredError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"SMTP bağlantı hatası: {e}")
+    return {"ok": True, "to": str(payload.to), "sent_at": datetime.now(timezone.utc).isoformat()}
+
+
 @router.post("/admin/mesajlar/{mesaj_id}/yanitla")
 async def yanitla(
     mesaj_id: str,

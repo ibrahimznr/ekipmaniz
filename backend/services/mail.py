@@ -62,6 +62,36 @@ def _send_sync(to_email: str, to_name: str, subject: str, html_body: str, text_b
             smtp.sendmail(user, [to_email], msg.as_string())
 
 
+async def send_test_email(to_email: str, to_name: str = "") -> None:
+    """SMTP bağlantısını doğrulamak için basit bir test e-postası gönderir."""
+    subject = "Ekipmanİz — SMTP Bağlantı Testi"
+    from html import escape
+    safe_name = escape(to_name or to_email)
+    html_body = f"""<!doctype html>
+<html lang="tr"><body style="margin:0;padding:24px;background:#f1f5f9;font-family:'Segoe UI',Roboto,Arial,sans-serif;color:#0f172a;">
+  <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 24px rgba(15,23,42,0.08);">
+    <div style="background:linear-gradient(135deg,#0e7490,#059669);padding:22px 26px;color:#fff;">
+      <div style="font-size:12px;letter-spacing:0.14em;text-transform:uppercase;opacity:0.85;">Ekipmanİz Sistem</div>
+      <div style="font-size:20px;font-weight:700;margin-top:4px;">SMTP Bağlantı Testi</div>
+    </div>
+    <div style="padding:22px 26px;line-height:1.6;">
+      <p>Merhaba <strong>{safe_name}</strong>,</p>
+      <p>Bu e-posta Ekipmanİz uygulamasının SMTP altyapısının doğru çalıştığını doğrulamak için gönderilmiştir. Bu iletiyi aldıysanız kurumsal Titan Email entegrasyonunuz sorunsuz çalışıyor.</p>
+      <p style="margin-top:16px;color:#64748b;font-size:13px;">Herhangi bir işlem yapmanız gerekmiyor.</p>
+    </div>
+    <div style="background:#f8fafc;padding:12px 26px;border-top:1px solid #e2e8f0;font-size:11px;color:#94a3b8;text-align:center;">
+      Bu e-posta ekipmaniz.com üzerinden gönderilmiştir.
+    </div>
+  </div>
+</body></html>"""
+    text_body = (
+        f"Merhaba {to_name or to_email},\n\n"
+        "Bu e-posta Ekipmanİz uygulamasının SMTP altyapısının çalıştığını doğrulamak için gönderilmiştir.\n"
+        "Herhangi bir işlem yapmanız gerekmiyor."
+    )
+    await asyncio.to_thread(_send_sync, to_email, to_name, subject, html_body, text_body)
+
+
 async def send_reply_email(
     to_email: str,
     to_name: str,
