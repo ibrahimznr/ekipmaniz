@@ -248,6 +248,11 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - AdminPanel (kategori/bileşen şablonları, arşiv ZIP) ve ProjeRaporlar (Excel + ZIP export) zaten utility'yi kullanıyordu — dokunulmadı.
     - Smoke: Playwright'ta `window.showSaveFilePicker` desteği doğrulandı. Kullanıcı Chrome/Edge kullanıyorsa gerçek "Farklı Kaydet" diyaloğu tüm bu akışlarda çıkacak; Firefox/Safari'de tarayıcı ayarına göre.
 
+27. **Ziyaretçi İleti Formu + Admin Mesajlar Paneli + Sidebar Badge** (03 Ağustos 2026):
+    - Backend (`routers/ziyaretci_mesajlari.py`): `POST /api/public/mesaj` (auth-free, IP başına 60sn/3 msg rate limit, EmailStr + 250 char validation). Yeni mesajda tüm admin'lere `db.notifications` içine `visitor_message` bildirimi düşer. Admin CRUD: `GET /api/admin/mesajlar`, `unread-count`, `PUT /okundu`, `DELETE`. Collection: `ziyaretci_mesajlari`.
+    - Frontend: `VisitorContactForm.js` Login sayfası footer üstüne teal/cyan gradient yatay form (Ad Soyad + Email + Mesaj + canlı 250 sayaç + Gönder). `AdminZiyaretciMesajlari.js` yeni `/admin/mesajlar` sayfası — kart listesi, filtre, Okundu/Sil butonları, `mailto:`. `Layout.js` sidebar'a "Ziyaretçi Mesajları" (Mail ikonu) + kırmızı badge (ikon üstünde + satır sonunda). `fetchNotifications` her 30sn `/admin/mesajlar/unread-count` de çeker.
+    - Test: Backend curl (201 create / 429 rate / 422 validation / admin CRUD ✓) + Playwright (form gönder → toast → admin sayfa 2 mesaj + badge "2" → mark-read filtre 1). Cleanup ✓.
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)

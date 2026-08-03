@@ -39,6 +39,7 @@ const Layout = ({ children }) => {
   // Notification states
   const [notifications, setNotifications] = React.useState([]);
   const [unreadCount, setUnreadCount] = React.useState(0);
+  const [ziyaretciUnread, setZiyaretciUnread] = React.useState(0);
   const [notificationsOpen, setNotificationsOpen] = React.useState(false);
   const [selectedNotification, setSelectedNotification] = React.useState(null);
   const [showNotificationDetail, setShowNotificationDetail] = React.useState(false);
@@ -60,7 +61,16 @@ const Layout = ({ children }) => {
     } catch (error) {
       console.error('Failed to fetch notifications:', error);
     }
-  }, []);
+    // Ziyaretçi mesajları unread count (admin only)
+    if (user?.role === 'admin') {
+      try {
+        const r = await api.get('/admin/mesajlar/unread-count');
+        setZiyaretciUnread(r.data?.count || 0);
+      } catch {
+        setZiyaretciUnread(0);
+      }
+    }
+  }, [user?.role]);
 
   // Update time every minute and fetch notifications
   React.useEffect(() => {
@@ -216,6 +226,7 @@ const Layout = ({ children }) => {
   // Admin panel only for admin
   if (user.role === 'admin') {
     navItems.push({ path: '/admin', label: t('nav.adminPanel'), shortLabel: 'Yönetim', icon: Shield });
+    navItems.push({ path: '/admin/mesajlar', label: 'Ziyaretçi Mesajları', shortLabel: 'Mesajlar', icon: Mail, badgeKey: 'ziyaretciUnread' });
   }
 
   const isActive = (path) => location.pathname === path;
@@ -271,6 +282,7 @@ const Layout = ({ children }) => {
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.path);
+            const badgeCount = item.badgeKey === 'ziyaretciUnread' ? ziyaretciUnread : 0;
             return (
               <button
                 key={item.path}
@@ -282,9 +294,24 @@ const Layout = ({ children }) => {
                 title={!sidebarOpen ? item.label : ''}
                 data-testid={`nav-${item.label.toLowerCase()}`}
               >
-                <Icon className={`h-5 w-5 flex-shrink-0 ${active ? 'text-white' : 'text-gray-500'}`} />
+                <div className="relative flex-shrink-0">
+                  <Icon className={`h-5 w-5 ${active ? 'text-white' : 'text-gray-500'}`} />
+                  {badgeCount > 0 && (
+                    <span
+                      className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center shadow"
+                      data-testid={`nav-badge-${item.path.replace(/\//g, '-')}`}
+                    >
+                      {badgeCount > 99 ? '99+' : badgeCount}
+                    </span>
+                  )}
+                </div>
                 {sidebarOpen && (
-                  <span className={`font-medium ${active ? '' : ''}`}>{item.label}</span>
+                  <span className={`font-medium flex-1 text-left ${active ? '' : ''}`}>{item.label}</span>
+                )}
+                {sidebarOpen && badgeCount > 0 && (
+                  <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-xs font-bold flex items-center justify-center">
+                    {badgeCount > 99 ? '99+' : badgeCount}
+                  </span>
                 )}
               </button>
             );
@@ -528,6 +555,7 @@ const Layout = ({ children }) => {
               {/* Nav Items */}
               {navItems.map((item) => {
                 const Icon = item.icon;
+                const badgeCount = item.badgeKey === 'ziyaretciUnread' ? ziyaretciUnread : 0;
                 return (
                   <Button
                     key={item.path}
@@ -541,7 +569,12 @@ const Layout = ({ children }) => {
                       : 'text-gray-700 hover:bg-gray-100'}`}
                   >
                     <Icon className="h-5 w-5 mr-3" />
-                    {item.label}
+                    <span className="flex-1 text-left">{item.label}</span>
+                    {badgeCount > 0 && (
+                      <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-500 text-white text-xs font-bold flex items-center justify-center">
+                        {badgeCount > 99 ? '99+' : badgeCount}
+                      </span>
+                    )}
                   </Button>
                 );
               })}

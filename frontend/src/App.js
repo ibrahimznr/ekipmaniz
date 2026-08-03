@@ -9,6 +9,7 @@ import Raporlar from '@/pages/Raporlar';
 import ProjeRaporlar from '@/pages/ProjeRaporlar';
 import IskeleBilesenleri from '@/pages/IskeleBilesenleri';
 import AdminPanel from '@/pages/AdminPanel';
+import AdminZiyaretciMesajlari from '@/pages/AdminZiyaretciMesajlari';
 import Ayarlar from '@/pages/Ayarlar';
 import Makineler from '@/pages/Makineler';
 import CepheIskeleleri from '@/pages/CepheIskeleleri';
@@ -131,6 +132,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <AdminPanel />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/mesajlar"
+              element={
+                <ProtectedRoute>
+                  <AdminZiyaretciMesajlari />
                 </ProtectedRoute>
               }
             />

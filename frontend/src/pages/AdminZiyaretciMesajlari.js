@@ -1,0 +1,225 @@
+/**
+ * AdminZiyaretciMesajlari — Landing sayfasından gelen ziyaretçi iletilerinin
+ * yönetim paneli. Liste, Okundu işaretle, Sil.
+ */
+import React, { useEffect, useState } from 'react';
+import Layout from '@/components/Layout';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { toast } from 'sonner';
+import {
+  Mail, User, Clock, Check, Trash2, Search, MessageSquare, Loader2, Inbox, ExternalLink
+} from 'lucide-react';
+import api from '@/utils/api';
+
+const formatDT = (iso) => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+       + ' ' + d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+};
+
+export default function AdminZiyaretciMesajlari() {
+  const [mesajlar, setMesajlar] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState('');
+  const [busyId, setBusyId] = useState(null);
+  const [filter, setFilter] = useState('all'); // all / unread / read
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const r = await api.get('/admin/mesajlar');
+      setMesajlar(Array.isArray(r.data) ? r.data : []);
+    } catch (e) {
+      toast.error(e.response?.data?.detail || 'Mesajlar yüklenemedi');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const markRead = async (id) => {
+    setBusyId(id);
+    try {
+      await api.put(`/admin/mesajlar/${id}/okundu`);
+      setMesajlar((prev) => prev.map((m) => (m.id === id ? { ...m, okundu: true } : m)));
+      toast.success('Okundu olarak işaretlendi');
+    } catch (e) {
+      toast.error('İşaretlenemedi');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const del = async (id) => {
+    if (!window.confirm('Bu iletiyi silmek istediğinize emin misiniz?')) return;
+    setBusyId(id);
+    try {
+      await api.delete(`/admin/mesajlar/${id}`);
+      setMesajlar((prev) => prev.filter((m) => m.id !== id));
+      toast.success('İleti silindi');
+    } catch (e) {
+      toast.error('Silinemedi');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const filtered = mesajlar
+    .filter((m) => (filter === 'unread' ? !m.okundu : filter === 'read' ? m.okundu : true))
+    .filter((m) => {
+      if (!q.trim()) return true;
+      const s = q.toLowerCase();
+      return (
+        (m.ad_soyad || '').toLowerCase().includes(s) ||
+        (m.email || '').toLowerCase().includes(s) ||
+        (m.mesaj || '').toLowerCase().includes(s)
+      );
+    });
+
+  const unreadCount = mesajlar.filter((m) => !m.okundu).length;
+
+  return (
+    <Layout>
+      <div className="px-4 py-6 max-w-6xl mx-auto">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-teal-500 to-cyan-600 flex items-center justify-center text-white shadow-md">
+              <Inbox className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-slate-800">Ziyaretçi Mesajları</h1>
+              <p className="text-sm text-slate-500">
+                Landing sayfasından gelen iletiler
+                {unreadCount > 0 && (
+                  <span className="ml-2 inline-flex items-center gap-1 text-red-600 font-medium">
+                    · {unreadCount} okunmamış
+                  </span>
+                )}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Filters */}
+        <Card className="mb-4 shadow-sm">
+          <CardContent className="p-4 flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <Input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Ad, e-posta veya mesajda ara..."
+                className="pl-9 h-10"
+                data-testid="mesaj-search-input"
+              />
+            </div>
+            <div className="flex gap-2">
+              {[
+                { key: 'all', label: 'Tümü' },
+                { key: 'unread', label: `Okunmamış${unreadCount > 0 ? ` (${unreadCount})` : ''}` },
+                { key: 'read', label: 'Okunmuş' },
+              ].map((opt) => (
+                <Button
+                  key={opt.key}
+                  size="sm"
+                  variant={filter === opt.key ? 'default' : 'outline'}
+                  onClick={() => setFilter(opt.key)}
+                  className={filter === opt.key ? 'bg-teal-600 hover:bg-teal-700' : ''}
+                  data-testid={`mesaj-filter-${opt.key}`}
+                >
+                  {opt.label}
+                </Button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* List */}
+        {loading ? (
+          <div className="flex items-center justify-center py-16 text-slate-500">
+            <Loader2 className="h-6 w-6 animate-spin mr-2" /> Yükleniyor…
+          </div>
+        ) : filtered.length === 0 ? (
+          <Card className="shadow-sm">
+            <CardContent className="py-16 flex flex-col items-center text-slate-500">
+              <MessageSquare className="h-10 w-10 mb-2 text-slate-300" />
+              <p>{mesajlar.length === 0 ? 'Henüz ileti bulunmuyor.' : 'Filtreye uygun ileti yok.'}</p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-3" data-testid="mesajlar-list">
+            {filtered.map((m) => (
+              <Card
+                key={m.id}
+                className={`shadow-sm border-l-4 ${m.okundu ? 'border-l-slate-300' : 'border-l-teal-500 bg-teal-50/30'}`}
+                data-testid={`mesaj-card-${m.id}`}
+              >
+                <CardContent className="p-4">
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                        <div className="flex items-center gap-1.5 text-slate-800 font-semibold">
+                          <User className="h-4 w-4 text-slate-500" />
+                          <span>{m.ad_soyad}</span>
+                        </div>
+                        {!m.okundu && (
+                          <Badge className="bg-red-500 hover:bg-red-500 text-white text-[10px] py-0 px-1.5">YENİ</Badge>
+                        )}
+                        <a
+                          href={`mailto:${m.email}`}
+                          className="flex items-center gap-1 text-sm text-teal-700 hover:underline"
+                        >
+                          <Mail className="h-3.5 w-3.5" /> {m.email}
+                          <ExternalLink className="h-3 w-3 opacity-60" />
+                        </a>
+                        <div className="flex items-center gap-1 text-xs text-slate-500 ml-auto">
+                          <Clock className="h-3.5 w-3.5" />
+                          {formatDT(m.created_at)}
+                        </div>
+                      </div>
+                      <p className="text-slate-700 whitespace-pre-wrap leading-relaxed text-sm">
+                        {m.mesaj}
+                      </p>
+                    </div>
+                    <div className="flex sm:flex-col gap-2 sm:min-w-[130px]">
+                      {!m.okundu && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => markRead(m.id)}
+                          disabled={busyId === m.id}
+                          className="border-emerald-500 text-emerald-700 hover:bg-emerald-50 flex-1"
+                          data-testid={`mesaj-mark-read-${m.id}`}
+                        >
+                          {busyId === m.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4 mr-1" />}
+                          Okundu
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => del(m.id)}
+                        disabled={busyId === m.id}
+                        className="border-red-500 text-red-700 hover:bg-red-50 flex-1"
+                        data-testid={`mesaj-delete-${m.id}`}
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" />
+                        Sil
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+    </Layout>
+  );
+}
