@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
 import Layout from '@/components/Layout';
+import { downloadExcel } from '@/utils/fileDownload';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -50,15 +51,9 @@ const DrawResultsPage = () => {
         responseType: 'blob'
       });
       
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `cekilis_${draw.name}_sonuclar.xlsx`);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      
-      toast.success('Excel dosyası indirildi!');
+      const blob = new Blob([response.data]);
+      const saved = await downloadExcel(blob, `cekilis_${draw.name}_sonuclar.xlsx`);
+      if (saved) toast.success('Excel dosyası indirildi!');
     } catch (error) {
       console.error('Export hatası:', error);
       toast.error('Excel dosyası oluşturulamadı');

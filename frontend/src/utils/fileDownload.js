@@ -114,4 +114,18 @@ export const downloadZip = async (blob, filename) => {
   return downloadWithSaveDialog(blob, filename, 'application/zip');
 };
 
+/**
+ * Download PDF file with Save As dialog
+ */
+export const downloadPdf = async (blob, filename) => {
+  return downloadWithSaveDialog(blob, filename, 'application/pdf');
+};
+
+/**
+ * Download any file with Save As dialog — file type inferred from filename
+ */
+export const downloadAny = async (blob, filename) => {
+  return downloadWithSaveDialog(blob, filename, blob?.type || 'application/octet-stream');
+};
+
 export default downloadWithSaveDialog;

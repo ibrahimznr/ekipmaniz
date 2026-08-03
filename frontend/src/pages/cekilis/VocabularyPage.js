@@ -9,6 +9,7 @@ import PracticeMode from '@/components/vocabulary/PracticeMode';
 import VocabularyStats from '@/components/vocabulary/VocabularyStats';
 import Layout from '@/components/Layout';
 import { toast } from 'sonner';
+import { downloadExcel } from '@/utils/fileDownload';
 
 const VocabularyPage = () => {
     const [activeTab, setActiveTab] = useState('list');
@@ -108,24 +109,18 @@ const VocabularyPage = () => {
         return await vocabularyService.practiceSentence(sentence);
     };
 
-    const triggerBlobDownload = (response, fallbackName) => {
+    const triggerBlobDownload = async (response, fallbackName) => {
         const cd = response.headers?.['content-disposition'] || '';
         const match = cd.match(/filename="?([^";]+)"?/i);
         const filename = match ? match[1] : fallbackName;
-        const url = window.URL.createObjectURL(new Blob([response.data]));
-        const link = document.createElement('a');
-        link.href = url;
-        link.setAttribute('download', filename);
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.URL.revokeObjectURL(url);
+        const blob = new Blob([response.data]);
+        await downloadExcel(blob, filename);
     };
 
     const handleDownloadTemplate = async () => {
         try {
             const res = await vocabularyService.downloadTemplate();
-            triggerBlobDownload(res, 'kelime_havuzu_sablonu.xlsx');
+            await triggerBlobDownload(res, 'kelime_havuzu_sablonu.xlsx');
             toast.success('Şablon indirildi');
         } catch (error) {
             console.error(error);
@@ -136,7 +131,7 @@ const VocabularyPage = () => {
     const handleExportExcel = async () => {
         try {
             const res = await vocabularyService.exportExcel();
-            triggerBlobDownload(res, 'kelime_havuzu.xlsx');
+            await triggerBlobDownload(res, 'kelime_havuzu.xlsx');
             toast.success('Excel dosyası indirildi');
         } catch (error) {
             console.error(error);

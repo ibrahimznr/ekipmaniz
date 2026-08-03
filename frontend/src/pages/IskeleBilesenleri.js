@@ -29,7 +29,7 @@ import IskeleBileseniOnizlemeModal from '@/components/IskeleBileseniOnizlemeModa
 import IskeleBileseniExcelImportModal from '@/components/IskeleBileseniExcelImportModal';
 import ExportProgressDialog from '@/components/ExportProgressDialog';
 import { toast } from 'sonner';
-import { downloadExcel } from '@/utils/fileDownload';
+import { downloadExcel, downloadZip } from '@/utils/fileDownload';
 import { 
   Plus, 
   Search, 
@@ -205,17 +205,14 @@ const IskeleBilesenleri = () => {
 
       // 200 — direkt blob ZIP
       const blob = new Blob([response.data], { type: 'application/zip' });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
       const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-      link.download = `iskele_bilesenleri_${ts}.zip`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
+      const saved = await downloadZip(blob, `iskele_bilesenleri_${ts}.zip`);
 
-      toast.success('ZIP indirildi (medya dahil)', { id: toastId });
+      if (saved) {
+        toast.success('ZIP indirildi (medya dahil)', { id: toastId });
+      } else {
+        toast.dismiss(toastId);
+      }
     } catch (error) {
       const msg = error.response?.data?.detail || error.message || 'ZIP dışa aktarma başarısız';
       toast.error(msg, { id: toastId });

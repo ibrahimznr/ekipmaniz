@@ -10,6 +10,7 @@ import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { FileArchive, Download, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import axios from 'axios';
+import { downloadZip } from '@/utils/fileDownload';
 import { toast } from 'sonner';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -52,16 +53,9 @@ export default function ExportProgressDialog({ open, onOpenChange, taskId, initi
         responseType: 'blob',
       });
       const blob = new Blob([res.data], { type: 'application/zip' });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
       const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-      link.download = `iskele_bilesenleri_${ts}.zip`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-      toast.success('ZIP indirildi');
+      const saved = await downloadZip(blob, `iskele_bilesenleri_${ts}.zip`);
+      if (saved) toast.success('ZIP indirildi');
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'İndirme başarısız');
     } finally {

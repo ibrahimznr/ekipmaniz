@@ -231,6 +231,23 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
       - Her rapor klasörüne ayrıca **`<rapor_no>.pdf`** dosyası yazılır (`services.rapor_pdf.render_single_pdf` ile üretilir, medya görselleri PDF'e gömülür).
     - Test (curl): 1 raporlu ZIP export → `Forklift/RAPOR_PK2026-BAY001/` altında `bilgi.txt`, `PK2026-BAY001.pdf` (1.7 MB) ve `image.png` (1.1 MB) hep birlikte doğrulandı.
 
+26. **Tüm İndirmeler için "Farklı Kaydet" Diyaloğu** (03 Ağustos 2026):
+    - Kullanıcı: Program üzerinden yapılacak tüm indirmelerde (ZIP, toplu PDF, Excel export/template, QR) tarayıcı önce "nereye kaydedeyim?" penceresini göstersin.
+    - **Utility** (`utils/fileDownload.js`): Zaten var olan `downloadWithSaveDialog` (File System Access API — `showSaveFilePicker`) genişletildi: yeni `downloadPdf` ve `downloadAny` helper'ları eklendi. Chromium tabanlı tarayıcılarda gerçek native Save As diyaloğu açılır; Firefox/Safari için klasik anchor-download fallback devrede (tarayıcı ayarı "her indirmede sor" ise yine popup çıkar).
+    - Refactored download call sites:
+      - `pages/Raporlar.js`: bulk-PDF (artık `downloadPdf`/`downloadZip` seçilir), Excel export ✓, ZIP export ✓ (zaten `downloadZip`).
+      - `pages/IskeleBilesenleri.js`: ZIP export → `downloadZip`.
+      - `components/ExportProgressDialog.js`: background ZIP → `downloadZip`.
+      - `pages/MetrajCetveli.js`: Excel export → `downloadExcel`.
+      - `pages/cekilis/VocabularyPage.js`: şablon/export → `downloadExcel`.
+      - `pages/cekilis/DrawResultsPage.js`: sonuç Excel → `downloadExcel`.
+      - `pages/Makineler.js`: Excel export → `downloadExcel`.
+      - `components/ExcelImportModal.js`, `IskeleBileseniExcelImportModal.js`, `MakineExcelImportModal.js`: şablon indirme → `downloadExcel`.
+      - `components/RaporDetailModal.js`: dosya indirme, QR/bridge-QR PNG indirme → `downloadAny`.
+      - `components/dashboard/widgets/StokDetayWidget.js`: Excel export → `downloadExcel`.
+    - AdminPanel (kategori/bileşen şablonları, arşiv ZIP) ve ProjeRaporlar (Excel + ZIP export) zaten utility'yi kullanıyordu — dokunulmadı.
+    - Smoke: Playwright'ta `window.showSaveFilePicker` desteği doğrulandı. Kullanıcı Chrome/Edge kullanıyorsa gerçek "Farklı Kaydet" diyaloğu tüm bu akışlarda çıkacak; Firefox/Safari'de tarayıcı ayarına göre.
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)

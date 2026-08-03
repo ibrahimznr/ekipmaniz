@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Button } from '@/components/ui/button';
+import { downloadExcel } from '@/utils/fileDownload';
 import {
     Dialog,
     DialogContent,
@@ -53,15 +54,9 @@ const MakineExcelImportModal = ({ open, onClose, onSuccess }) => {
                 responseType: 'blob',
             });
 
-            const url = window.URL.createObjectURL(new Blob([response.data]));
-            const link = document.createElement('a');
-            link.href = url;
-            link.setAttribute('download', 'makine_sablonu.xlsx');
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-
-            toast.success('Şablon indirildi');
+            const blob = new Blob([response.data]);
+            const saved = await downloadExcel(blob, 'makine_sablonu.xlsx');
+            if (saved) toast.success('Şablon indirildi');
         } catch (error) {
             toast.error('Şablon indirilemedi');
         }

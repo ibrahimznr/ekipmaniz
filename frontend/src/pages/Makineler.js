@@ -4,6 +4,7 @@ import axios from 'axios';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
+import { downloadExcel } from '@/utils/fileDownload';
 import Layout from '@/components/Layout';
 import { toast } from 'sonner';
 import { Plus, Search, Eye, Edit, RefreshCw, Trash2, Truck, User, Phone, FileCheck, Download, Upload } from 'lucide-react';
@@ -342,15 +343,10 @@ const Makineler = () => {
                 responseType: 'blob',
             });
 
-            const url = window.URL.createObjectURL(new Blob([response.data]));
-            const link = document.createElement('a');
-            link.href = url;
-            link.setAttribute('download', `makineler_${new Date().toISOString().split('T')[0]}.xlsx`);
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-
-            toast.success('Excel dosyası indirildi');
+            const blob = new Blob([response.data]);
+            const filename = `makineler_${new Date().toISOString().split('T')[0]}.xlsx`;
+            const saved = await downloadExcel(blob, filename);
+            if (saved) toast.success('Excel dosyası indirildi');
         } catch (error) {
             toast.error('Excel export başarısız');
         }

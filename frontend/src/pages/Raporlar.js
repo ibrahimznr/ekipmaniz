@@ -38,7 +38,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { downloadExcel, downloadZip } from '@/utils/fileDownload';
+import { downloadExcel, downloadZip, downloadPdf, downloadAny } from '@/utils/fileDownload';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -355,17 +355,14 @@ const Raporlar = () => {
       const filename = match ? match[1] : fallback;
 
       const blob = new Blob([response.data], { type: ct || 'application/octet-stream' });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', filename);
-      document.body.appendChild(link);
-      link.click();
-      link.parentNode.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      const saved = ct.includes('zip')
+        ? await downloadZip(blob, filename)
+        : await downloadPdf(blob, filename);
 
       toast.dismiss();
-      showNotification('success', `${selectedRaporlar.length} rapor başarıyla indirildi (${filename})`);
+      if (saved) {
+        showNotification('success', `${selectedRaporlar.length} rapor başarıyla indirildi (${filename})`);
+      }
     } catch (error) {
       toast.dismiss();
       if (error.code === 'ECONNABORTED') {

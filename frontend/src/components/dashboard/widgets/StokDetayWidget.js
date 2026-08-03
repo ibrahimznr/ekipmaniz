@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Boxes, Search, Loader2, FileSpreadsheet } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/utils/api';
+import { downloadExcel } from '@/utils/fileDownload';
 
 export default function StokDetayWidget() {
   const [rows, setRows] = useState([]);
@@ -54,15 +55,10 @@ export default function StokDetayWidget() {
         params: search.trim() ? { search: search.trim() } : {},
         responseType: 'blob',
       });
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `bilesen_stok_detay_${new Date().toISOString().slice(0, 10)}.xlsx`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-      toast.success('Excel dosyası indirildi');
+      const blob = new Blob([response.data]);
+      const filename = `bilesen_stok_detay_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      const saved = await downloadExcel(blob, filename);
+      if (saved) toast.success('Excel dosyası indirildi');
     } catch (e) {
       toast.error('Excel dışa aktarma başarısız');
     } finally {

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { downloadAny } from '@/utils/fileDownload';
 import {
   Dialog,
   DialogContent,
@@ -109,14 +110,15 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete }) => {
     }
   };
 
-  const downloadQrCode = () => {
-    if (shareInfo?.qr_code_url) {
-      const link = document.createElement('a');
-      link.href = shareInfo.qr_code_url;
-      link.download = `rapor_${rapor.rapor_no}_qr.png`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+  const downloadQrCode = async () => {
+    if (!shareInfo?.qr_code_url) return;
+    try {
+      // qr_code_url data:image/png;base64,... veya normal URL olabilir
+      const res = await fetch(shareInfo.qr_code_url);
+      const blob = await res.blob();
+      await downloadAny(blob, `rapor_${rapor.rapor_no}_qr.png`);
+    } catch (e) {
+      toast.error('QR indirilemedi');
     }
   };
 
@@ -149,14 +151,7 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete }) => {
         `${API}/qr/${bridgeInfo.qr_id}/image`,
         { responseType: 'blob' }
       );
-      const url = window.URL.createObjectURL(response.data);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `bridge_qr_${bridgeInfo.qr_id}.png`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
+      await downloadAny(response.data, `bridge_qr_${bridgeInfo.qr_id}.png`);
     } catch (error) {
       toast.error('QR indirilemedi');
     }
@@ -337,15 +332,8 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete }) => {
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const blob = await res.blob();
-        const objectUrl = window.URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = objectUrl;
-        link.setAttribute('download', dosya.dosya_adi || 'dosya');
-        document.body.appendChild(link);
-        link.click();
-        link.parentNode.removeChild(link);
-        window.URL.revokeObjectURL(objectUrl);
-        toast.success('Dosya indirildi');
+        const saved = await downloadAny(blob, dosya.dosya_adi || 'dosya');
+        if (saved) toast.success('Dosya indirildi');
       } catch (err) {
         console.error('Download error:', err);
         toast.error('Dosya indirilemedi');

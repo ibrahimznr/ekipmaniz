@@ -51,6 +51,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/utils/api';
+import { downloadExcel } from '@/utils/fileDownload';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -283,15 +284,9 @@ const MetrajCetveli = () => {
       if (!response.ok) throw new Error('Export failed');
 
       const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `metraj_${selectedCetvel.baslik.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-      toast.success('Excel dosyası indirildi');
+      const filename = `metraj_${selectedCetvel.baslik.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      const saved = await downloadExcel(blob, filename);
+      if (saved) toast.success('Excel dosyası indirildi');
     } catch (error) {
       toast.error('Excel export başarısız');
       console.error(error);
