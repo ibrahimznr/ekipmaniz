@@ -253,6 +253,21 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Frontend: `VisitorContactForm.js` Login sayfası footer üstüne teal/cyan gradient yatay form (Ad Soyad + Email + Mesaj + canlı 250 sayaç + Gönder). `AdminZiyaretciMesajlari.js` yeni `/admin/mesajlar` sayfası — kart listesi, filtre, Okundu/Sil butonları, `mailto:`. `Layout.js` sidebar'a "Ziyaretçi Mesajları" (Mail ikonu) + kırmızı badge (ikon üstünde + satır sonunda). `fetchNotifications` her 30sn `/admin/mesajlar/unread-count` de çeker.
     - Test: Backend curl (201 create / 429 rate / 422 validation / admin CRUD ✓) + Playwright (form gönder → toast → admin sayfa 2 mesaj + badge "2" → mark-read filtre 1). Cleanup ✓.
 
+28. **Bildirim Modal Dinamik Gönderen + SMTP E-Posta Yanıtlama** (03 Ağustos 2026):
+    - Kullanıcı: (a) Bildirim pop-up'ta "Gönderen: Sistem" yerine ziyaretçi Ad Soyad + e-posta görünsün. (b) Kurumsal SMTP altyapısı .env ile kurulsun. (c) Admin panelinde "E-Posta ile Yanıtla" akışı; yanıtlanan mesaj DB'de işaretlensin ve yanıt geçmişi tutulsun.
+    - **Backend**:
+      - `services/mail.py` — stdlib smtplib tabanlı SMTP servisi. `send_reply_email(to_email, to_name, reply_text, original_message)` — SSL (465) veya STARTTLS (587) otomatik seçim, HTML+plain multipart, marka renkli şablon. `is_configured()`.
+      - `.env` — `SMTP_HOST`, `SMTP_PORT=587`, `SMTP_USER=smtp-user@example.com`, `SMTP_PASSWORD`, `SMTP_USE_TLS=true`, `EMAILS_FROM_NAME='Ekipmanİz Destek / İbrahim Öznur'` (HOST/PASSWORD boş bırakıldı; canlıda doldurulacak).
+      - `routers/ziyaretci_mesajlari.py`:
+        - Notification: `sender_username`, `sender_email` alanları eklendi (bildirim modalının dinamik göstermesi için).
+        - `GET /api/admin/mesajlar/mail-config` → `{configured: bool}`.
+        - `POST /api/admin/mesajlar/{id}/yanitla` — SMTP üzerinden mail gönderir; başarıda `yanitlandi=True`, `okundu=True`, `last_replied_at` set + `yanitlar[]` diziye `{yanit_metni, gonderen_username, sent_at}` push. SMTP yoksa 503; gönderim hatası 502; boş yanıt 422; olmayan id 404; non-admin 403.
+    - **Frontend**:
+      - `Layout.js` notification modal — visitor_message tipinde `Gönderen: <Ad Soyad> (<mailto:email>)`; "Mesajları Aç" butonu `/admin/mesajlar`'a yönlendirir.
+      - `AdminZiyaretciMesajlari.js` — Her karta `Yanıtla` butonu (mail-config false ise disabled), inline composer (textarea + 4000 sayaç + Yanıtı Gönder), `YANITLANDI` yeşil badge, yanıt geçmişi toggle, yeni `Yanıtlanan` filtresi.
+    - Test: `testing_agent iteration_17.json` → **Backend 8/8 pytest PASS** (mail-config guard, 503/502/422/404/403, fake SMTP happy path — mail gönderildi, DB `yanitlandi=true` + `yanitlar[]` push doğrulandı) + **Frontend %100** (bildirim modal dinamik sender, mailto link, Mesajları Aç navigasyon, kart Yanıtla + composer + send validation, YANITLANDI badge, history toggle, Yanıtlanan filter). Test verisi ve .env temizlendi.
+    - Öneri (kullanıcıya): `.env` içindeki `SMTP_HOST` ve `SMTP_PASSWORD` alanlarını kurumsal hosting SMTP bilgilerinizle doldurun; backend hot restart yeterli.
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
