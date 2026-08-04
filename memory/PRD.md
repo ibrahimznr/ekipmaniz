@@ -294,6 +294,17 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
     - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
 
+32. **Rapor Detay Modalında Prev/Next Navigasyon (← → ok tuşları + on-screen butonlar)** (04 Ağustos 2026):
+    - Kullanıcı: Görüntüle modalı açıkken raporlar arası sırayla gezinmek istiyor.
+    - Fix (`components/RaporDetailModal.js` + `pages/Raporlar.js`):
+      - Modal artık `raporList` (sıralı liste) ve `onNavigate(rapor)` prop'larını alıyor.
+      - `currentIndex` `raporList.findIndex(id)` ile hesaplanıyor; `hasPrev` / `hasNext` bayrakları var.
+      - On-screen butonlar: viewport'un sol ve sağ kenarında (`fixed left/right, top-1/2`) yuvarlak beyaz gölgeli navigasyon butonları (ChevronLeft / ChevronRight, mobil 40px / desktop 48px). Testid'ler `detail-nav-prev` / `detail-nav-next`.
+      - Üst-orta konumda `1 / N` sayacı (`detail-nav-counter`).
+      - **Klavye desteği**: window keydown listener ← / → tuşları için (input/textarea/select/contentEditable odaklıysa devre dışı — yorum yazarken kaymaz). E.preventDefault() ile default sayfa scroll'u engellenir.
+      - Sonuncu/ilk raporda ilgili buton disabled (opacity-30, cursor not-allowed).
+    - Smoke: 4 rapor seed + modalı aç → sayaç 1/4, ← → tuşuyla ve butonla 2/4 → 3/4 doğrulandı. Cleanup ✓.
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)

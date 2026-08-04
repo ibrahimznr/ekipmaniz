@@ -1108,6 +1108,8 @@ const Raporlar = () => {
             setSelectedRapor(null);
           }}
           rapor={selectedRapor}
+          raporList={sortedRaporlar}
+          onNavigate={(nextRapor) => setSelectedRapor(nextRapor)}
           onEdit={(rapor) => {
             setShowDetailModal(false);
             handleEditRapor(rapor);

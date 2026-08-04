@@ -12,13 +12,13 @@ import {
 } from '@/components/ui/dialog';
 import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
-import { Upload, FileText, Download, Trash2, Calendar, Building, MapPin, Package, Eye, Image as ImageIcon, Edit, Clipboard, QrCode, Link, Copy, ExternalLink, Loader2, RefreshCw, Zap } from 'lucide-react';
+import { Upload, FileText, Download, Trash2, Calendar, Building, MapPin, Package, Eye, Image as ImageIcon, Edit, Clipboard, QrCode, Link, Copy, ExternalLink, Loader2, RefreshCw, Zap, ChevronLeft, ChevronRight } from 'lucide-react';
 import { QRScanInput } from './QRScanInput';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete }) => {
+const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete, raporList = [], onNavigate }) => {
   const [dosyalar, setDosyalar] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [user, setUser] = useState(null);
@@ -69,6 +69,41 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete }) => {
     }
     return () => document.removeEventListener('paste', handlePaste);
   }, [open, rapor, user]);
+
+  // Navigation: prev/next rapor
+  const currentIndex = React.useMemo(() => {
+    if (!rapor || !Array.isArray(raporList) || raporList.length === 0) return -1;
+    return raporList.findIndex((r) => r.id === rapor.id);
+  }, [rapor, raporList]);
+  const hasPrev = currentIndex > 0;
+  const hasNext = currentIndex >= 0 && currentIndex < raporList.length - 1;
+
+  const goPrev = React.useCallback(() => {
+    if (hasPrev && onNavigate) onNavigate(raporList[currentIndex - 1]);
+  }, [hasPrev, onNavigate, raporList, currentIndex]);
+
+  const goNext = React.useCallback(() => {
+    if (hasNext && onNavigate) onNavigate(raporList[currentIndex + 1]);
+  }, [hasNext, onNavigate, raporList, currentIndex]);
+
+  // Keyboard: ← / → arrows navigate. Input/textarea odaklıysa devre dışı.
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      const isEditable = /^(INPUT|TEXTAREA|SELECT)$/.test(tag) || e.target?.isContentEditable;
+      if (isEditable) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goPrev();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        goNext();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [open, goPrev, goNext]);
 
   const getToken = () => localStorage.getItem('token');
 
@@ -378,6 +413,39 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete }) => {
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="rapor-detail-modal">
+        {/* Prev/Next navigation floating buttons */}
+        {raporList.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={goPrev}
+              disabled={!hasPrev}
+              aria-label="Önceki rapor (← tuşu)"
+              title="Önceki rapor (← tuşu)"
+              className="fixed left-2 sm:left-4 top-1/2 -translate-y-1/2 z-50 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/95 hover:bg-white shadow-lg border border-slate-200 flex items-center justify-center text-slate-700 hover:text-blue-700 disabled:opacity-30 disabled:cursor-not-allowed transition-all hover:scale-110 active:scale-95"
+              data-testid="detail-nav-prev"
+            >
+              <ChevronLeft className="h-5 w-5 sm:h-6 sm:w-6" />
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              disabled={!hasNext}
+              aria-label="Sonraki rapor (→ tuşu)"
+              title="Sonraki rapor (→ tuşu)"
+              className="fixed right-2 sm:right-4 top-1/2 -translate-y-1/2 z-50 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/95 hover:bg-white shadow-lg border border-slate-200 flex items-center justify-center text-slate-700 hover:text-blue-700 disabled:opacity-30 disabled:cursor-not-allowed transition-all hover:scale-110 active:scale-95"
+              data-testid="detail-nav-next"
+            >
+              <ChevronRight className="h-5 w-5 sm:h-6 sm:w-6" />
+            </button>
+            <div
+              className="absolute top-3 left-1/2 -translate-x-1/2 text-[11px] font-medium text-slate-500 bg-slate-100/80 backdrop-blur-sm rounded-full px-2.5 py-0.5 pointer-events-none"
+              data-testid="detail-nav-counter"
+            >
+              {currentIndex + 1} / {raporList.length}
+            </div>
+          </>
+        )}
         <DialogHeader>
           <div className="flex items-center justify-between">
             <div>
