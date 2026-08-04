@@ -777,11 +777,11 @@ const Raporlar = () => {
                       {/* Mobile-first header */}
                       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-3">
                         <div className="min-w-0 flex-1">
-                          <h3 className="text-base sm:text-lg md:text-xl font-bold text-gray-800 truncate">{rapor.ekipman_adi}</h3>
+                          <h3 className="text-base sm:text-lg md:text-xl font-bold text-gray-800 break-words leading-tight">{rapor.ekipman_adi}</h3>
                           <div className="flex items-center gap-2 flex-wrap mt-1">
                             <p className="text-xs sm:text-sm text-gray-500 font-medium">{rapor.rapor_no}</p>
                             {rapor.created_by_username && (
-                              <span className="text-xs text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded truncate max-w-[100px] sm:max-w-none">
+                              <span className="text-xs text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded break-words">
                                 {rapor.created_by_username}
                               </span>
                             )}
@@ -818,40 +818,40 @@ const Raporlar = () => {
                       
                       {/* Info Grid - 2 cols on mobile, 3 on larger */}
                       <div className="grid grid-cols-2 md:grid-cols-3 gap-x-3 gap-y-1.5 text-xs sm:text-sm mb-3">
-                        <div className="truncate">
+                        <div className="break-words">
                           <span className="text-gray-500">Kategori: </span>
                           <span className="font-medium text-gray-800">{rapor.kategori}</span>
                         </div>
-                        <div className="truncate">
+                        <div className="break-words">
                           <span className="text-gray-500">Firma: </span>
                           <span className="font-medium text-gray-800">{rapor.firma}</span>
                         </div>
                         {rapor.lokasyon && (
-                          <div className="truncate">
+                          <div className="break-words">
                             <span className="text-gray-500">Lokasyon: </span>
                             <span className="font-medium text-gray-800">{rapor.lokasyon}</span>
                           </div>
                         )}
                         {rapor.periyot && (
-                          <div className="truncate">
+                          <div className="break-words">
                             <span className="text-gray-500">Periyot: </span>
                             <span className="font-medium text-gray-800">{rapor.periyot}</span>
                           </div>
                         )}
                         {rapor.gecerlilik_tarihi && (
-                          <div className="truncate">
+                          <div className="break-words">
                             <span className="text-gray-500">Geçerlilik: </span>
                             <span className="font-medium text-gray-800">{rapor.gecerlilik_tarihi}</span>
                           </div>
                         )}
                         {rapor.marka_model && (
-                          <div className="truncate">
+                          <div className="break-words">
                             <span className="text-gray-500">Marka: </span>
                             <span className="font-medium text-gray-800">{rapor.marka_model}</span>
                           </div>
                         )}
                         {rapor.seri_no && (
-                          <div className="truncate" data-testid={`card-seri-no-${rapor.id}`}>
+                          <div className="break-words" data-testid={`card-seri-no-${rapor.id}`}>
                             <span className="text-gray-500">Seri No: </span>
                             <span className="font-medium text-gray-800">{rapor.seri_no}</span>
                           </div>

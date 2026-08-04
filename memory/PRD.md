@@ -289,6 +289,11 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Test: `testing_agent iteration_19.json` → **Backend 8/9 pytest PASS** (test-email wiring, mail-config, reply, 422/403/401/503/502 branch'leri ✓). Kalan 1 fail JWT'ydi — anında düzeltildi, manuel curl ile 401 doğrulandı.
     - **⚠️ Titan gerçek SMTP kimlik doğrulaması BAŞARISIZ**: `535 5.7.8 authentication failed` — sunucu şifreyi reddetti. Kod bağlantı + STARTTLS %100 doğru. **Aksiyon (kullanıcıda)**: Titan control panel'den SMTP şifresini yeniden kontrol edin ya da uygulama şifresi (app-password) oluşturun; `.env` `SMTP_PASSWORD` değerini güncelleyin; backend hot restart otomatik uygular.
 
+31. **Rapor Kartlarında Uzun Metin Kesilmesi Düzeltildi** (04 Ağustos 2026):
+    - Kullanıcı raporu: Mobilde rapor kartında uzun ekipman adları / lokasyon / firma bilgileri "..." ile kesiliyor, alt satıra geçmiyor.
+    - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
+    - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
+
 ## Backlog / Sonraki Adımlar
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
