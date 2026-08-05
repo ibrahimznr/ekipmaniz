@@ -294,6 +294,18 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
     - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
 
+35. **Safe Area Margin — Mobil Bottom Bar iOS Home Indicator Uyumu** (05 Ağustos 2026):
+    - Kullanıcı isteği: Mobil cihazların alt çubuğuyla (iPhone home indicator, Android gesture bar) çakışmasın diye `env(safe-area-inset-bottom)` padding eklensin.
+    - Fix (`public/index.html` + `src/index.css`):
+      - `<meta name="viewport" ... viewport-fit=cover />` eklendi. Bu olmadan iOS webview safe-area env değerlerini 0 döndürüyordu.
+      - `.safe-bottom` (`padding-bottom: max(env(safe-area-inset-bottom), 16px)`) — max() ile hem baseline (desktop/Android) hem gerçek safe area (iPhone home bar ~34px) garantiye alındı.
+      - `.main-mobile-bottom-safe` içerik padding'i `calc(max(env(safe-area-inset-bottom), 16px) + 80px)` olarak güncellendi ki nav'ın yeni yüksekliğini de kapsasın.
+    - Doğrulama (preview 390×844):
+      - Nav yüksekliği 65px → 81px (h-16 + 16px baseline safe area padding).
+      - Main content padding-bottom 80px → 96px.
+      - Nav ve içerik `bg-white border-t` görsel olarak home bar zonundan yukarı çekildi.
+    - Frontend restart edildi (index.html değişikliği için gerekli).
+
 34. **Mobil Bottom Bar Yeniden Düzenleme — 5 Slotlu Yerleşim + Dropdown Menüler** (05 Ağustos 2026):
     - Kullanıcı isteği: Soldan sağa `Ana Sayfa | Raporlar | + | Ekipmanlar | Profil`. `+` altındaki "Rapor" yazısı kaldırılsın. `Ekipmanlar` bir açılır menü (İskele Bileşenleri, Makineler, Cephe İskelesi). `Profil` bir açılır menü (Profil, Ayarlar, Çıkış).
     - Fix (`components/Layout.js`, `<nav className="md:hidden ...">`): Eski `navItems.slice(0,2)` + FAB + `navItems.slice(2,4)` + tek başına Çıkış butonu yapısı, sabit 5 slotluk yeni yerleşimle değiştirildi.

@@ -149,9 +149,11 @@ code {
         @apply text-xs px-2 py-1 whitespace-nowrap;
     }
 
-    /* Safe area for bottom navigation on mobile */
+    /* Safe area for bottom navigation on mobile.
+       max() ensures a baseline padding on devices without a home indicator,
+       and expands to the actual safe-area-inset-bottom on iPhones (home bar). */
     .safe-bottom {
-        padding-bottom: env(safe-area-inset-bottom, 16px);
+        padding-bottom: max(env(safe-area-inset-bottom), 16px);
     }
 
     /* Floating action button */
@@ -172,7 +174,7 @@ code {
     /* Alt sabit navigasyon menüsünün içeriği kapatmaması için
        ana içerik alanına menü yüksekliği + güvenli alan kadar boşluk */
     .main-mobile-bottom-safe {
-        padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 80px) !important;
+        padding-bottom: calc(max(env(safe-area-inset-bottom), 16px) + 80px) !important;
     }
 }
 
