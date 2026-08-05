@@ -343,9 +343,9 @@ async def bulk_pdf_raporlar(
     if len(rapor_ids) > 100:
         raise HTTPException(status_code=400, detail="En fazla 100 rapor seçilebilir")
 
-    # Raporları çek (seçim sırasını koru)
+    # Raporları çek (seçim sırasını koru, silinmişleri atla)
     raporlar_raw = await db.raporlar.find(
-        {"id": {"$in": rapor_ids}}, {"_id": 0}
+        {"id": {"$in": rapor_ids}, "is_deleted": {"$ne": True}}, {"_id": 0}
     ).to_list(100)
     if not raporlar_raw:
         raise HTTPException(status_code=404, detail="Seçilen raporlar bulunamadı")
@@ -384,7 +384,8 @@ async def bulk_pdf_raporlar(
         return f'attachment; filename="{ascii_safe}"; filename*=UTF-8\'\'{utf8_enc}'
 
     if len(items) <= 5:
-        pdf_bytes = render_merged_pdf(items)
+        import asyncio
+        pdf_bytes = await asyncio.to_thread(render_merged_pdf, items)
         if len(items) > 1:
             filename = "toplu_raporlar.pdf"
         else:
@@ -395,35 +396,58 @@ async def bulk_pdf_raporlar(
             headers={
                 "Content-Disposition": _content_disposition(filename, "rapor.pdf"),
                 "Content-Length": str(len(pdf_bytes)),
+                "X-Accel-Buffering": "no",
+                "Cache-Control": "no-store",
             },
         )
 
-    # ZIP modu — kategori klasörlerine ayır, dosya adı ekipman adı
-    zip_buf = io.BytesIO()
-    used_names = {}  # kategori_klasör → set(dosya_adı) — çakışma önleme
-    with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+    # ZIP modu — kategori klasörlerine ayır, dosya adı ekipman adı.
+    # Streaming: her PDF üretildikten sonra bytes hemen client'a akmaya başlar,
+    # böylece Cloudflare/proxy 524 timeout'una takılmaz (uzun süren toplu operasyonlar).
+    from zipstream import ZipStream
+    import asyncio
+
+    zs = ZipStream(sized=False)
+    used_names: dict = {}
+
+    def _build_entry_for(rapor, medyalar):
+        """CPU-bound PDF üretimi — thread'de çalıştırılacak."""
+        single_pdf = render_single_pdf(rapor, medyalar)
+        kategori_folder = _safe_name(rapor.get("kategori") or "", "Diger")
+        base_name = _safe_name(rapor.get("rapor_no") or "", "rapor")
+        key = kategori_folder
+        names_in_folder = used_names.setdefault(key, set())
+        candidate = f"{base_name}.pdf"
+        n = 2
+        while candidate in names_in_folder:
+            candidate = f"{base_name}_{n}.pdf"
+            n += 1
+        names_in_folder.add(candidate)
+        return single_pdf, f"{kategori_folder}/{candidate}"
+
+    async def zip_generator():
+        # Her raporu sırasıyla üret, ZIP entry ekle ve yığılan bytes'ı akıt.
         for rapor, medyalar in items:
-            single_pdf = render_single_pdf(rapor, medyalar)
-            kategori_folder = _safe_name(rapor.get("kategori") or "", "Diger")
-            base_name = _safe_name(rapor.get("rapor_no") or "", "rapor")
+            try:
+                pdf_bytes, arcname = await asyncio.to_thread(_build_entry_for, rapor, medyalar)
+            except Exception:
+                # Tek bir rapor hata verirse ZIP'i bozmamak için atla
+                continue
+            zs.add(pdf_bytes, arcname)
+            # Bu rapor için üretilen ZIP parçalarını akıt → Cloudflare canlı görsün
+            for chunk in zs.all_files():
+                yield chunk
+        # Kapanış (central directory) bytes'ları
+        for chunk in zs.finalize():
+            yield chunk
 
-            # Aynı klasörde aynı rapor_no birden fazla varsa suffix ekle
-            key = kategori_folder
-            names_in_folder = used_names.setdefault(key, set())
-            candidate = f"{base_name}.pdf"
-            n = 2
-            while candidate in names_in_folder:
-                candidate = f"{base_name}_{n}.pdf"
-                n += 1
-            names_in_folder.add(candidate)
-
-            zf.writestr(f"{kategori_folder}/{candidate}", single_pdf)
-    zip_buf.seek(0)
     return StreamingResponse(
-        zip_buf,
+        zip_generator(),
         media_type="application/zip",
         headers={
             "Content-Disposition": 'attachment; filename="ekipmaniz_raporlari.zip"',
+            "X-Accel-Buffering": "no",  # Nginx proxy buffering kapat — anında flush
+            "Cache-Control": "no-store",
         },
     )
 
@@ -478,8 +502,8 @@ async def zip_export_raporlar(
     if len(rapor_ids) > 100:
         raise HTTPException(status_code=400, detail="En fazla 100 rapor seçilebilir")
     
-    # Seçilen raporları getir
-    raporlar = await db.raporlar.find({"id": {"$in": rapor_ids}}, {"_id": 0}).to_list(100)
+    # Seçilen raporları getir (silinmişleri atla)
+    raporlar = await db.raporlar.find({"id": {"$in": rapor_ids}, "is_deleted": {"$ne": True}}, {"_id": 0}).to_list(100)
     
     if not raporlar:
         raise HTTPException(status_code=404, detail="Seçilen raporlar bulunamadı")

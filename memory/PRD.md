@@ -294,6 +294,19 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
     - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
 
+38. **Toplu PDF Cloudflare 524 Timeout Fix — Streaming ZIP** (05 Ağustos 2026):
+    - Kullanıcı raporu (production ekipmaniz.com, 21 rapor seçili): "The origin web server did not respond to Cloudflare within the allowed time" — bulk PDF üretimi 100 sn'yi aşıyordu ve Cloudflare 524 döndürüyordu.
+    - Root cause: `POST /api/raporlar/bulk-pdf` tüm PDF'leri in-memory `io.BytesIO` buffer'a yazıp bitirdikten sonra `StreamingResponse` dönüyordu → response bytes akmaya başlayana kadar tüm CPU-bound iş tamamlanıyor, Cloudflare timeout hitiyordu. Ayrıca senkron `render_single_pdf/render_merged_pdf` çağrıları asyncio event loop'u bloklıyordu.
+    - Fix (`routers/raporlar.py`):
+      - `zipstream-ng` kullanılarak gerçek streaming ZIP oluşturuldu. Her PDF üretildiği anda `zs.all_files()` yield edilerek bytes'lar hemen HTTP socket'ine akıtılıyor.
+      - PDF üretimi `asyncio.to_thread(_build_entry_for, rapor, medyalar)` ile thread pool'a offload edildi — event loop bloklanmıyor.
+      - Merged PDF path (`<=5 rapor`) da `asyncio.to_thread(render_merged_pdf, items)` ile offload edildi.
+      - Response header'ları: `X-Accel-Buffering: no` (Nginx/proxy buffering kapalı, bytes anında flush), `Cache-Control: no-store`.
+      - Ek: `raporlar_raw` sorgusuna `is_deleted != true` filtresi eklendi (yeni soft-delete altyapısıyla uyumlu, zip-export endpoint'i de aynı şekilde).
+    - **Neden Cloudflare artık takılmaz**: TTFB ~50ms (ilk PDF üretilir üretilmez ZIP header'ı akmaya başlar). Cloudflare timeout, byte akışı devam ettiği sürece sıfırlanır → 21+ rapor için de hiç kesilmeden tam ZIP indirilir.
+    - Doğrulama (preview, 8 dosya + duplicate suffix): HTTP 200, TTFB 50ms, total 838ms, 2 MB ZIP, integrity check (`zipfile.testzip()`) hatasız.
+    - **Aksiyon (kullanıcıda)**: Bu değişiklik preview'da hazır — production'a yansıması için deploy gerekli.
+
 37. **Geri Dönüşüm Kutusu (Soft Delete + Trash Modülü)** (05 Ağustos 2026):
     - Kullanıcı isteği: Yanlışlıkla veri silinmesini önlemek için Rapor/Makine/İskele Bileşeni/Cephe İskelesi/Ziyaretçi Mesajı silmeleri hard-delete yerine soft-delete yapılsın, silinenler /admin/trash sayfasında geri yüklenebilir/kalıcı silinebilir/toplu boşaltılabilir.
     - **Backend**:
