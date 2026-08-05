@@ -294,6 +294,11 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
     - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
 
+36. **Rapor Kartlarında Sil Butonu — Mobilde Kompakt Icon-Only** (05 Ağustos 2026):
+    - Kullanıcı: Mobil rapor listesinde Sil butonu `flex-1` yüzünden geniş satır kaplıyor, yanlışlıkla basılıp veri silme riski yaratıyordu.
+    - Fix (`pages/Raporlar.js`): Sil butonu className'i `flex-1 sm:flex-none h-9` → `w-9 h-9 p-0 sm:w-auto sm:h-9 sm:px-3 sm:flex-none shrink-0`. Mobilde 36×36 kırmızı çerçeveli kare (sadece Trash2 ikonu, aria-label="Raporu sil"), desktop (sm+) breakpointinde eski Trash + "Sil" metni yapısı korundu.
+    - Doğrulama (preview 390×844): 2 rapor kartında Sil butonu 36×36 px; Göster/Düzen/Kopya `flex-1` ile üst satırda paylaşılmaya devam ediyor. Görsel hiyerarşi düzeldi, tehlikeli aksiyon net şekilde ayrıştı.
+
 35. **Safe Area Margin — Mobil Bottom Bar iOS Home Indicator Uyumu** (05 Ağustos 2026):
     - Kullanıcı isteği: Mobil cihazların alt çubuğuyla (iPhone home indicator, Android gesture bar) çakışmasın diye `env(safe-area-inset-bottom)` padding eklensin.
     - Fix (`public/index.html` + `src/index.css`):

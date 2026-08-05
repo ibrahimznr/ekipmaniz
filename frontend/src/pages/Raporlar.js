@@ -905,11 +905,13 @@ const Raporlar = () => {
                               onClick={() => handleDeleteClick(rapor.id)}
                               variant="outline"
                               size="sm"
-                              className="flex-1 sm:flex-none h-9 border-red-600 text-red-700 hover:bg-red-50"
+                              className="w-9 h-9 p-0 sm:w-auto sm:h-9 sm:px-3 sm:flex-none border-red-600 text-red-700 hover:bg-red-50 shrink-0"
                               data-testid={`delete-report-${rapor.id}`}
+                              title="Raporu sil"
+                              aria-label="Raporu sil"
                             >
-                              <Trash2 className="h-4 w-4 mr-1 sm:mr-2" />
-                              Sil
+                              <Trash2 className="h-4 w-4 sm:mr-2" />
+                              <span className="hidden sm:inline">Sil</span>
                             </Button>
                           </>
                         )}
