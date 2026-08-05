@@ -294,6 +294,13 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
     - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
 
+33. **RaporDetailModal Kapatma "X" Butonu — Mobilde Paylaş ile Çakışma + Kırmızı/Beyaz Tasarım** (05 Ağustos 2026):
+    - Kullanıcı: Mobilde X kapatma butonu Paylaş butonuyla üst üste biniyor; ayrıca kırmızı-beyaz belirgin bir stil istendi. Önceki agent müdahalesinde `[&>button.absolute]:hidden` selector'ı hem Radix varsayılan X'i hem de yeni özel butonu gizlediğinden kullanıcı "X butonunu kaldırmışsın" bildirdi.
+    - Fix (`components/RaporDetailModal.js`):
+      - DialogContent className'de selector `[&>button.absolute]:hidden` → `[&>button.absolute:not([data-testid='rapor-detail-close-btn'])]:hidden` olarak daraltıldı. Böylece yalnızca Radix'in varsayılan close'u gizlenir, özel buton görünür kalır.
+      - Özel close: sol üst köşe (`absolute left-3 top-3 sm:left-4 sm:top-4`), `z-[60]`, `w-9 h-9 rounded-full bg-red-600 hover:bg-red-700 text-white border-2 border-white shadow-lg` + hover/active transform. Paylaş butonu header'ın sağında olduğu için çakışma tamamen giderildi.
+    - Test: `bug_testing_agent iteration_20.json` → Desktop 1920×800 + Mobile 375×667'de tek görünür X (kırmızı/beyaz), Paylaş ile çakışma yok, tıklayınca modal kapanıyor. **Frontend %100 PASS**.
+
 32. **Rapor Detay Modalında Prev/Next Navigasyon (← → ok tuşları + on-screen butonlar)** (04 Ağustos 2026):
     - Kullanıcı: Görüntüle modalı açıkken raporlar arası sırayla gezinmek istiyor.
     - Fix (`components/RaporDetailModal.js` + `pages/Raporlar.js`):
