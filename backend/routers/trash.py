@@ -38,8 +38,8 @@ ITEM_TYPES: dict[str, dict] = {
     "iskele": {
         "collection": "iskele_bilesenleri",
         "label": "İskele Bileşeni",
-        "name_fields": ["bilesen_adi"],
-        "code_field": "seri_no",
+        "name_fields": ["bileşen_adi", "bilesen_adi"],
+        "code_field": "malzeme_kodu",
     },
     "cephe": {
         "collection": "cephe_iskeleleri",

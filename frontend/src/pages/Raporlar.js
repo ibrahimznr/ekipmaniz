@@ -1170,7 +1170,7 @@ const Raporlar = () => {
               Raporu Sil
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Bu raporu silmek istediğinizden emin misiniz? Bu işlem geri alınamaz ve rapora ait tüm dosyalar da silinecektir.
+              Bu rapor <strong>Geri Dönüşüm Kutusuna</strong> taşınacak. 30 gün içinde geri yükleyebilir veya kalıcı olarak silebilirsiniz.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
