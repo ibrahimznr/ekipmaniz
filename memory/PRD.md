@@ -294,6 +294,15 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
     - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
 
+34. **Mobil Bottom Bar Yeniden Düzenleme — 5 Slotlu Yerleşim + Dropdown Menüler** (05 Ağustos 2026):
+    - Kullanıcı isteği: Soldan sağa `Ana Sayfa | Raporlar | + | Ekipmanlar | Profil`. `+` altındaki "Rapor" yazısı kaldırılsın. `Ekipmanlar` bir açılır menü (İskele Bileşenleri, Makineler, Cephe İskelesi). `Profil` bir açılır menü (Profil, Ayarlar, Çıkış).
+    - Fix (`components/Layout.js`, `<nav className="md:hidden ...">`): Eski `navItems.slice(0,2)` + FAB + `navItems.slice(2,4)` + tek başına Çıkış butonu yapısı, sabit 5 slotluk yeni yerleşimle değiştirildi.
+      - 1. `Ana Sayfa` (LayoutDashboard, `/`), 2. `Raporlar` (FileText, `/raporlar`), 3. FAB `+` (yalnız admin/inspector, label yok, aria-label="Yeni Rapor"), 4. `Ekipmanlar` DropdownMenu, 5. `Profil` DropdownMenu.
+      - DropdownMenu'ler `side="top" sideOffset={8}` ile bottom bar'ın üzerine açılıyor.
+      - Aktif rota mavi ring altı çubuğu ile gösteriliyor; Ekipmanlar açılır menüsü, alt sayfalardan biri aktifken parent buton da aktif renk alıyor.
+      - Data-testid'ler eklendi: `mobile-nav-home`, `-raporlar`, `-new-rapor`, `-ekipmanlar`, `-iskele`, `-makineler`, `-cephe`, `-profil`, `-profil-item`, `-ayarlar-item`, `-cikis-item`.
+    - Test: Preview 390×844 iPhone viewport'ta smoke test — 5 slotlu bar doğru sırayla göründü, FAB üstünde metin yok, Ekipmanlar ve Profil dropdown'ları yukarı açıldı ve tüm menü item'ları görüntülendi.
+
 33. **RaporDetailModal Kapatma "X" Butonu — Mobilde Paylaş ile Çakışma + Kırmızı/Beyaz Tasarım** (05 Ağustos 2026):
     - Kullanıcı: Mobilde X kapatma butonu Paylaş butonuyla üst üste biniyor; ayrıca kırmızı-beyaz belirgin bir stil istendi. Önceki agent müdahalesinde `[&>button.absolute]:hidden` selector'ı hem Radix varsayılan X'i hem de yeni özel butonu gizlediğinden kullanıcı "X butonunu kaldırmışsın" bildirdi.
     - Fix (`components/RaporDetailModal.js`):

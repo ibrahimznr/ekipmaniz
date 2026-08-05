@@ -891,32 +891,30 @@ const Layout = ({ children }) => {
       {/* Mobile Bottom Navigation */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-lg z-50 safe-bottom">
         <div className="flex justify-around items-center h-16 px-1 relative">
-          {/* Sol taraftaki nav items (ilk 2) */}
-          {navItems.slice(0, 2).map((item) => {
-            const Icon = item.icon;
-            const active = isActive(item.path);
-            return (
-              <button
-                key={item.path}
-                onClick={() => navigate(item.path)}
-                className={`flex flex-col items-center justify-center flex-1 h-full py-2 transition-colors relative ${active
-                  ? 'text-blue-600'
-                  : 'text-gray-500 hover:text-gray-700'
-                  }`}
-              >
-                <Icon className={`h-5 w-5 ${active ? 'text-blue-600' : ''}`} />
-                <span className={`text-xs mt-1 ${active ? 'font-medium' : ''}`}>
-                  {item.shortLabel}
-                </span>
-                {active && (
-                  <div className="absolute bottom-0 w-8 h-1 bg-blue-600 rounded-t-full" />
-                )}
-              </button>
-            );
-          })}
+          {/* 1. Ana Sayfa */}
+          <button
+            onClick={() => navigate('/')}
+            className={`flex flex-col items-center justify-center flex-1 h-full py-2 transition-colors relative ${isActive('/') ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
+            data-testid="mobile-nav-home"
+          >
+            <LayoutDashboard className={`h-5 w-5 ${isActive('/') ? 'text-blue-600' : ''}`} />
+            <span className={`text-xs mt-1 ${isActive('/') ? 'font-medium' : ''}`}>Ana Sayfa</span>
+            {isActive('/') && <div className="absolute bottom-0 w-8 h-1 bg-blue-600 rounded-t-full" />}
+          </button>
 
-          {/* Ortadaki FAB - Yeni Rapor Butonu */}
-          {(user.role === 'admin' || user.role === 'inspector') && (
+          {/* 2. Raporlar */}
+          <button
+            onClick={() => navigate('/raporlar')}
+            className={`flex flex-col items-center justify-center flex-1 h-full py-2 transition-colors relative ${isActive('/raporlar') ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
+            data-testid="mobile-nav-raporlar"
+          >
+            <FileText className={`h-5 w-5 ${isActive('/raporlar') ? 'text-blue-600' : ''}`} />
+            <span className={`text-xs mt-1 ${isActive('/raporlar') ? 'font-medium' : ''}`}>Raporlar</span>
+            {isActive('/raporlar') && <div className="absolute bottom-0 w-8 h-1 bg-blue-600 rounded-t-full" />}
+          </button>
+
+          {/* 3. Ortadaki FAB - Yeni Rapor Butonu (label yok) */}
+          {(user.role === 'admin' || user.role === 'inspector') ? (
             <div className="flex-1 flex items-center justify-center relative">
               <button
                 onClick={() => {
@@ -924,45 +922,89 @@ const Layout = ({ children }) => {
                 }}
                 className="absolute -top-6 w-14 h-14 bg-gradient-to-br from-blue-600 to-blue-700 rounded-full shadow-lg flex items-center justify-center text-white hover:from-blue-700 hover:to-blue-800 active:scale-95 transition-all border-4 border-white"
                 style={{ boxShadow: '0 4px 15px rgba(37, 99, 235, 0.4)' }}
+                data-testid="mobile-nav-new-rapor"
+                aria-label="Yeni Rapor"
               >
                 <Plus className="h-7 w-7" />
               </button>
-              <span className="text-xs text-gray-400 mt-6">Rapor</span>
             </div>
+          ) : (
+            <div className="flex-1" />
           )}
 
-          {/* Sağ taraftaki nav items (sonraki 2) */}
-          {navItems.slice(2, 4).map((item) => {
-            const Icon = item.icon;
-            const active = isActive(item.path);
-            return (
-              <button
-                key={item.path}
-                onClick={() => navigate(item.path)}
-                className={`flex flex-col items-center justify-center flex-1 h-full py-2 transition-colors relative ${active
-                  ? 'text-blue-600'
-                  : 'text-gray-500 hover:text-gray-700'
-                  }`}
-              >
-                <Icon className={`h-5 w-5 ${active ? 'text-blue-600' : ''}`} />
-                <span className={`text-xs mt-1 ${active ? 'font-medium' : ''}`}>
-                  {item.shortLabel}
-                </span>
-                {active && (
-                  <div className="absolute bottom-0 w-8 h-1 bg-blue-600 rounded-t-full" />
-                )}
-              </button>
-            );
-          })}
+          {/* 4. Ekipmanlar - Açılır Menü */}
+          {(user.role === 'admin' || user.role === 'inspector') ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  className={`flex flex-col items-center justify-center flex-1 h-full py-2 transition-colors relative ${(isActive('/iskele-bilesenleri') || isActive('/makineler') || isActive('/cephe-iskeleleri')) ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
+                  data-testid="mobile-nav-ekipmanlar"
+                >
+                  <Building2 className={`h-5 w-5 ${(isActive('/iskele-bilesenleri') || isActive('/makineler') || isActive('/cephe-iskeleleri')) ? 'text-blue-600' : ''}`} />
+                  <span className={`text-xs mt-1 ${(isActive('/iskele-bilesenleri') || isActive('/makineler') || isActive('/cephe-iskeleleri')) ? 'font-medium' : ''}`}>Ekipmanlar</span>
+                  {(isActive('/iskele-bilesenleri') || isActive('/makineler') || isActive('/cephe-iskeleleri')) && (
+                    <div className="absolute bottom-0 w-8 h-1 bg-blue-600 rounded-t-full" />
+                  )}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="center" sideOffset={8} className="w-52 mb-2">
+                <DropdownMenuItem className="cursor-pointer" onClick={() => navigate('/iskele-bilesenleri')} data-testid="mobile-nav-iskele">
+                  <Building2 className="h-4 w-4 mr-2 text-blue-600" />
+                  İskele Bileşenleri
+                </DropdownMenuItem>
+                <DropdownMenuItem className="cursor-pointer" onClick={() => navigate('/makineler')} data-testid="mobile-nav-makineler">
+                  <Truck className="h-4 w-4 mr-2 text-blue-600" />
+                  Makineler
+                </DropdownMenuItem>
+                <DropdownMenuItem className="cursor-pointer" onClick={() => navigate('/cephe-iskeleleri')} data-testid="mobile-nav-cephe">
+                  <Building2 className="h-4 w-4 mr-2 text-blue-600" />
+                  Cephe İskelesi
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <div className="flex-1" />
+          )}
 
-          {/* Çıkış butonu */}
-          <button
-            onClick={handleLogout}
-            className="flex flex-col items-center justify-center flex-1 h-full py-2 text-red-500 hover:text-red-600 transition-colors"
-          >
-            <LogOut className="h-5 w-5" />
-            <span className="text-xs mt-1">Çıkış</span>
-          </button>
+          {/* 5. Profil - Açılır Menü */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                className={`flex flex-col items-center justify-center flex-1 h-full py-2 transition-colors relative ${isActive('/ayarlar') ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
+                data-testid="mobile-nav-profil"
+              >
+                <UserCircle className={`h-5 w-5 ${isActive('/ayarlar') ? 'text-blue-600' : ''}`} />
+                <span className={`text-xs mt-1 ${isActive('/ayarlar') ? 'font-medium' : ''}`}>Profil</span>
+                {isActive('/ayarlar') && <div className="absolute bottom-0 w-8 h-1 bg-blue-600 rounded-t-full" />}
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="top" align="end" sideOffset={8} className="w-56 mb-2">
+              <div className="px-3 py-2 border-b border-gray-100">
+                <p className="text-sm font-medium text-gray-800">{user.username || user.email?.split('@')[0]}</p>
+                <p className="text-xs text-gray-500">{user.email}</p>
+                <p className="text-xs text-blue-600 font-medium mt-1">
+                  {user.role === 'admin' ? 'Yönetici' : user.role === 'inspector' ? 'Müfettiş' : 'Görüntüleyici'}
+                </p>
+              </div>
+              <DropdownMenuItem className="cursor-pointer" onClick={() => navigate('/ayarlar')} data-testid="mobile-nav-profil-item">
+                <UserCircle className="h-4 w-4 mr-2" />
+                Profil
+              </DropdownMenuItem>
+              <DropdownMenuItem className="cursor-pointer" onClick={() => navigate('/ayarlar')} data-testid="mobile-nav-ayarlar-item">
+                <Settings className="h-4 w-4 mr-2" />
+                Ayarlar
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="cursor-pointer text-red-600 focus:text-red-600 focus:bg-red-50"
+                onClick={handleLogout}
+                data-testid="mobile-nav-cikis-item"
+              >
+                <LogOut className="h-4 w-4 mr-2" />
+                Çıkış
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </nav>
 
