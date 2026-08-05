@@ -413,7 +413,7 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete, raporList = 
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent
-        className="max-w-4xl max-h-[90vh] overflow-y-auto [&>button.absolute]:hidden"
+        className="max-w-4xl max-h-[90vh] overflow-y-auto [&>button.absolute:not([data-testid='rapor-detail-close-btn'])]:hidden"
         data-testid="rapor-detail-modal"
       >
         {/* Custom Close Button - Red/White, positioned top-left to avoid header actions */}
