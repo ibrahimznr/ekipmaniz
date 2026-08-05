@@ -294,6 +294,21 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
     - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
 
+37. **Geri Dönüşüm Kutusu (Soft Delete + Trash Modülü)** (05 Ağustos 2026):
+    - Kullanıcı isteği: Yanlışlıkla veri silinmesini önlemek için Rapor/Makine/İskele Bileşeni/Cephe İskelesi/Ziyaretçi Mesajı silmeleri hard-delete yerine soft-delete yapılsın, silinenler /admin/trash sayfasında geri yüklenebilir/kalıcı silinebilir/toplu boşaltılabilir.
+    - **Backend**:
+      - Yeni router `/app/backend/routers/trash.py` — ITEM_TYPES mapping (rapor→raporlar/ekipman_adi/rapor_no, makine→makineler/makine_turu+aciklama/plaka_seri_no, iskele→iskele_bilesenleri/bileşen_adi/malzeme_kodu, cephe→cephe_iskeleleri/proje_adi+blok_yapi_adi/lokasyon, mesaj→ziyaretci_mesajlari/ad_soyad/email). AUTO_PURGE_DAYS=30.
+      - Endpoint'ler: `GET /api/admin/trash?item_type=...`, `GET /api/admin/trash/count`, `POST /api/admin/trash/restore/{item_type}/{item_id}`, `DELETE /api/admin/trash/permanent/{item_type}/{item_id}` (yalnız zaten soft-delete olanlar), `DELETE /api/admin/trash/empty?item_type=...`, `POST /api/admin/trash/auto-purge` (30gün+ olanları kalıcı siler; scheduler'a manuel bağlanabilir).
+      - Kalıcı silme rapor için medya dosyalarını (disk + medya_dosyalari koleksiyonu), mesaj için notifications cascade temizler.
+      - Delete endpoint'leri artık `is_deleted=True, deleted_at=ISO, deleted_by=user.id, deleted_by_username=user.username` set eder (raporlar, makineler, iskele_bilesenleri, cephe_iskeleleri, ziyaretci_mesajlari + bulk-delete varyantları).
+      - Aktif liste sorgularına `{"is_deleted": {"$ne": True}}` filtresi eklendi (raporlar list/get_one, makineler list/get_one/excel-export/unique-check, iskele_bilesenleri list/get_one/excel-export, cephe_iskeleleri list/get_one, ziyaretci_mesajlari list/unread-count/mark-read, dashboard.stats base_query+iskele_query+rapor_count).
+    - **Frontend**:
+      - Yeni sayfa `/app/frontend/src/pages/TrashPage.js`. AdminRoute korumalı `/admin/trash`. Info banner (30 gün otomatik silme), arama, 4 sekme (Tümü/Raporlar/Ekipman/Mesajlar) canlı sayaçlı, desktop tablo (Öge, Kod, Türü, Silinme, Silen, Kalan gün badge'i, Aksiyon) + mobil kart görünümü, ikon Trash2 aşağıdaki color-code'lu badge'ler.
+      - Aksiyonlar: **Geri Yükle** (RotateCcw, yeşil, toast onay) + **Kalıcı Sil** (Trash2 kırmızı, AlertDialog + "SİL" yazma zorunlu) + üst sağ **Çöp Kutusunu Boşalt** (AlertDialog + "BOŞALT" yazma zorunlu).
+      - Sol menüye admin için "Geri Dönüşüm Kutusu" (Trash2 ikonu) `Layout.js` navItems'e eklendi.
+      - Raporlar delete confirmation dialog metni "Geri Dönüşüm Kutusuna taşınacak..." olarak güncellendi.
+    - **Test**: `bug_testing_agent iteration_22.json` → **Backend %100 + Frontend %100 PASS**. Login → soft delete → trash list → restore → permanent delete + double confirm → empty trash + double confirm; İskele Bileşeni metadata (bileşen_adi/malzeme_kodu) doğru serialize; admin-only auth (viewer/inspector 403).
+
 36. **Rapor Kartlarında Sil Butonu — Mobilde Kompakt Icon-Only** (05 Ağustos 2026):
     - Kullanıcı: Mobil rapor listesinde Sil butonu `flex-1` yüzünden geniş satır kaplıyor, yanlışlıkla basılıp veri silme riski yaratıyordu.
     - Fix (`pages/Raporlar.js`): Sil butonu className'i `flex-1 sm:flex-none h-9` → `w-9 h-9 p-0 sm:w-auto sm:h-9 sm:px-3 sm:flex-none shrink-0`. Mobilde 36×36 kırmızı çerçeveli kare (sadece Trash2 ikonu, aria-label="Raporu sil"), desktop (sm+) breakpointinde eski Trash + "Sil" metni yapısı korundu.
