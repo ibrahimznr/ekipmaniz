@@ -72,3 +72,4 @@ urllib3==2.5.0
 uvicorn==0.25.0
 watchfiles==1.1.1
 ezdxf==1.4.3
+zipstream-ng==1.9.2
