@@ -412,7 +412,24 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete, raporList = 
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="rapor-detail-modal">
+      <DialogContent
+        className="max-w-4xl max-h-[90vh] overflow-y-auto [&>button.absolute]:hidden"
+        data-testid="rapor-detail-modal"
+      >
+        {/* Custom Close Button - Red/White, positioned top-left to avoid header actions */}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Kapat"
+          title="Kapat"
+          className="absolute left-3 top-3 sm:left-4 sm:top-4 z-[60] w-9 h-9 rounded-full bg-red-600 hover:bg-red-700 active:bg-red-800 text-white shadow-lg border-2 border-white flex items-center justify-center transition-all hover:scale-110 active:scale-95 focus:outline-none focus:ring-2 focus:ring-red-400 focus:ring-offset-2"
+          data-testid="rapor-detail-close-btn"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
         {/* Prev/Next navigation floating buttons */}
         {raporList.length > 1 && (
           <>
