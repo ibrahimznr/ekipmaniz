@@ -126,14 +126,16 @@ def _require_admin(current_user: dict):
 @router.get("/admin/mesajlar")
 async def list_mesajlar(current_user: dict = Depends(get_current_user)):
     _require_admin(current_user)
-    docs = await db.ziyaretci_mesajlari.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    docs = await db.ziyaretci_mesajlari.find(
+        {"is_deleted": {"$ne": True}}, {"_id": 0}
+    ).sort("created_at", -1).to_list(500)
     return docs
 
 
 @router.get("/admin/mesajlar/unread-count")
 async def unread_count(current_user: dict = Depends(get_current_user)):
     _require_admin(current_user)
-    count = await db.ziyaretci_mesajlari.count_documents({"okundu": False})
+    count = await db.ziyaretci_mesajlari.count_documents({"okundu": False, "is_deleted": {"$ne": True}})
     return {"count": count}
 
 
@@ -141,7 +143,7 @@ async def unread_count(current_user: dict = Depends(get_current_user)):
 async def mark_read(mesaj_id: str, current_user: dict = Depends(get_current_user)):
     _require_admin(current_user)
     result = await db.ziyaretci_mesajlari.update_one(
-        {"id": mesaj_id}, {"$set": {"okundu": True}}
+        {"id": mesaj_id, "is_deleted": {"$ne": True}}, {"$set": {"okundu": True}}
     )
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Mesaj bulunamadı")
@@ -156,12 +158,22 @@ async def mark_read(mesaj_id: str, current_user: dict = Depends(get_current_user
 @router.delete("/admin/mesajlar/{mesaj_id}")
 async def delete_mesaj(mesaj_id: str, current_user: dict = Depends(get_current_user)):
     _require_admin(current_user)
-    result = await db.ziyaretci_mesajlari.delete_one({"id": mesaj_id})
-    if result.deleted_count == 0:
+    # Soft delete — mesaj geri dönüşüm kutusuna taşınır
+    now_iso = datetime.now(timezone.utc).isoformat()
+    result = await db.ziyaretci_mesajlari.update_one(
+        {"id": mesaj_id, "is_deleted": {"$ne": True}},
+        {"$set": {
+            "is_deleted": True,
+            "deleted_at": now_iso,
+            "deleted_by": current_user.get("id"),
+            "deleted_by_username": current_user.get("username") or "Bilinmiyor",
+        }},
+    )
+    if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Mesaj bulunamadı")
-    # Cascade: bu mesaja ait tüm notifications kayıtlarını da sil
+    # Cascade: bu mesaja ait tüm notifications kayıtlarını da sil (görünmesin)
     await db.notifications.delete_many({"type": "visitor_message", "meta.mesaj_id": mesaj_id})
-    return {"ok": True}
+    return {"ok": True, "soft_deleted": True}
 
 
 class YanitPayload(BaseModel):

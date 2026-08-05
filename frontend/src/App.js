@@ -13,6 +13,7 @@ import AdminZiyaretciMesajlari from '@/pages/AdminZiyaretciMesajlari';
 import Ayarlar from '@/pages/Ayarlar';
 import Makineler from '@/pages/Makineler';
 import CepheIskeleleri from '@/pages/CepheIskeleleri';
+import TrashPage from '@/pages/TrashPage';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { Toaster } from '@/components/ui/sonner';
 
@@ -141,6 +142,14 @@ function App() {
                 <ProtectedRoute>
                   <AdminZiyaretciMesajlari />
                 </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/trash"
+              element={
+                <AdminRoute>
+                  <TrashPage />
+                </AdminRoute>
               }
             />
             <Route

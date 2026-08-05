@@ -11,7 +11,7 @@ router = APIRouter(prefix="/cephe-iskeleleri", tags=["Cephe İskeleleri"])
 @router.get("", response_model=List[CepheIskelesi])
 async def get_cephe_iskeleleri(current_user: dict = Depends(get_current_user)):
     """Tüm cephe iskelelerini listele"""
-    iskeleleri = await db.cephe_iskeleleri.find({}, {"_id": 0}).to_list(1000)
+    iskeleleri = await db.cephe_iskeleleri.find({"is_deleted": {"$ne": True}}, {"_id": 0}).to_list(1000)
     for iskele in iskeleleri:
         if isinstance(iskele.get('created_at'), str):
             iskele['created_at'] = datetime.fromisoformat(iskele['created_at'])
@@ -22,7 +22,7 @@ async def get_cephe_iskeleleri(current_user: dict = Depends(get_current_user)):
 @router.get("/{iskele_id}", response_model=CepheIskelesi)
 async def get_cephe_iskelesi(iskele_id: str, current_user: dict = Depends(get_current_user)):
     """Tek bir cephe iskelesini ID ile getir"""
-    iskele = await db.cephe_iskeleleri.find_one({"id": iskele_id}, {"_id": 0})
+    iskele = await db.cephe_iskeleleri.find_one({"id": iskele_id, "is_deleted": {"$ne": True}}, {"_id": 0})
     if not iskele:
         raise HTTPException(status_code=404, detail="Cephe iskelesi bulunamadı")
     if isinstance(iskele.get('created_at'), str):
@@ -69,20 +69,42 @@ async def update_cephe_iskelesi(iskele_id: str, iskele_update: CepheIskelesiUpda
 
 @router.delete("/{iskele_id}")
 async def delete_cephe_iskelesi(iskele_id: str, current_user: dict = Depends(get_current_user)):
-    """Cephe iskelesi sil"""
+    """Cephe iskelesi sil (soft delete)"""
     if current_user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
-    
-    result = await db.cephe_iskeleleri.delete_one({"id": iskele_id})
-    if result.deleted_count == 0:
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    result = await db.cephe_iskeleleri.update_one(
+        {"id": iskele_id, "is_deleted": {"$ne": True}},
+        {"$set": {
+            "is_deleted": True,
+            "deleted_at": now_iso,
+            "deleted_by": current_user.get("id"),
+            "deleted_by_username": current_user.get("username") or "Bilinmiyor",
+        }},
+    )
+    if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Cephe iskelesi bulunamadı")
-    return {"message": "Cephe iskelesi silindi"}
+    return {"message": "Cephe iskelesi geri dönüşüm kutusuna taşındı", "soft_deleted": True}
 
 @router.post("/bulk-delete")
 async def bulk_delete_cephe_iskeleleri(iskele_ids: List[str], current_user: dict = Depends(get_current_user)):
-    """Toplu cephe iskelesi sil"""
+    """Toplu cephe iskelesi sil (soft delete)"""
     if current_user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
-    
-    result = await db.cephe_iskeleleri.delete_many({"id": {"$in": iskele_ids}})
-    return {"message": f"{result.deleted_count} cephe iskelesi silindi", "deleted_count": result.deleted_count}
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    result = await db.cephe_iskeleleri.update_many(
+        {"id": {"$in": iskele_ids}, "is_deleted": {"$ne": True}},
+        {"$set": {
+            "is_deleted": True,
+            "deleted_at": now_iso,
+            "deleted_by": current_user.get("id"),
+            "deleted_by_username": current_user.get("username") or "Bilinmiyor",
+        }},
+    )
+    return {
+        "message": f"{result.modified_count} cephe iskelesi geri dönüşüm kutusuna taşındı",
+        "deleted_count": result.modified_count,
+        "soft_deleted": True,
+    }

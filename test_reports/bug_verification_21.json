@@ -1,0 +1,66 @@
+{
+  "verdict": "not_fixed",
+  "user_reported_bug": "Sistem genelinde yanlışlıkla veri silinmesini önlemek için Geri Dönüşüm Kutusu (Trash / Soft Delete) modülü eklenmesi istendi. Silmelerde hard delete yerine soft delete yapılmalı, ayrı bir Trash sayfası üzerinden Geri Yükle / Kalıcı Sil / Boşalt aksiyonları çalışmalı.",
+  "summary": "No relevant testing skill found. Focused API + UI verification passed for login, admin sidebar link, report soft-delete/list/restore, permanent-delete double confirmation, empty-trash double confirmation, mobile card layout, dashboard exclusion, and admin-only auth checks. However, İskele Bileşeni trash metadata is wrong: API/UI receives name='(başlıksız)' and code='' instead of the component name/material code, so the Trash list contract is only partially met.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "GET /api/admin/trash",
+        "issue": "Soft-deleted İskele Bileşeni items serialize with missing display metadata. Repro created bileşen_adi='QA İskele Metadata 1785923130' and malzeme_kodu='QA-ISK-META-1785923130', but trash returned name='(başlıksız)' and code=''. Root cause appears to be backend/routers/trash.py ITEM_TYPES using name_fields ['bilesen_adi'] and code_field 'seri_no' while actual iskele documents use 'bileşen_adi' and 'malzeme_kodu'.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Trash list for İskele Bileşeni",
+        "issue": "Trash page displays the backend-provided '(başlıksız)' and blank code for scaffold component records, so users cannot identify which component was deleted.",
+        "affected_selectors": ["[data-testid^='trash-row-iskele-']", "[data-testid^='trash-card-iskele-']"]
+      }
+    ],
+    "design_issues": [
+      {
+        "screen": "Raporlar delete confirmation dialog",
+        "issues": ["Dialog still says the delete is irreversible and files will be deleted, although the implemented flow soft-deletes to Trash and allows restore. This is misleading, but the backend behavior did soft-delete correctly."]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/test_reports/soft_delete_api_verification.py",
+    "/app/test_reports/soft_delete_api_verification_result.json",
+    "/app/test_reports/iskele_trash_metadata_check.py",
+    "/app/test_reports/iskele_trash_metadata_check_result.json",
+    "/app/test_reports/soft_delete_ui_v3_result.txt"
+  ],
+  "action_items": [
+    "Fix İskele Bileşeni serialization in /app/backend/routers/trash.py: use the real field names 'bileşen_adi' for display name and 'malzeme_kodu' for code, or support both legacy and current aliases.",
+    "Retest GET /api/admin/trash and /admin/trash UI for iskele items after the fix.",
+    "Update the Raporlar delete confirmation copy to mention moving to Trash instead of irreversible deletion."
+  ],
+  "critical_code_review_comments": [
+    "backend/routers/trash.py ITEM_TYPES['iskele'] is inconsistent with backend/models/iskele_bileseni.py and routers/iskele.py: model fields are 'bileşen_adi' and 'malzeme_kodu', not 'bilesen_adi' and 'seri_no'."
+  ],
+  "updated_files": [
+    "/app/test_reports/soft_delete_api_verification.py",
+    "/app/test_reports/soft_delete_api_verification_result.json",
+    "/app/test_reports/soft_delete_ui_seed.json",
+    "/app/test_reports/soft_delete_ui_playwright_script.py",
+    "/app/test_reports/soft_delete_ui_v3_result.txt",
+    "/app/test_reports/iskele_trash_metadata_check.py",
+    "/app/test_reports/iskele_trash_metadata_check_result.json",
+    "/app/test_reports/bug_verification_21.json",
+    "/app/test_reports/iteration_21.json"
+  ],
+  "success_rate": {
+    "backend": "90%",
+    "frontend": "95%"
+  },
+  "seed_data_creation": "Created isolated reports, machine, iskele component, cephe scaffold, and visitor messages via API/UI. The UI empty-trash test purged prior soft-deleted test items. Current evidence left: one mobile report in trash and one iskele metadata-check item in trash for repro evidence.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use admin@ekos.com / ***KALDIRILDI***. Re-run /app/test_reports/iskele_trash_metadata_check.py after fixing trash.py to confirm İskele Bileşeni name/code are no longer '(başlıksız)'/blank. Core report Trash UI flows passed in browser automation.",
+  "rca_of_the_issue": "The Trash module's serializer maps item types to display name/code fields. For iskele, the mapping uses non-existent ASCII/legacy keys ('bilesen_adi', 'seri_no'), while create/list endpoints store Unicode/current keys ('bileşen_adi', 'malzeme_kodu'). Therefore soft-delete works, but the Trash page cannot identify scaffold component items."
+}

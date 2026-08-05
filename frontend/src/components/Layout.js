@@ -237,6 +237,7 @@ const Layout = ({ children }) => {
   if (user.role === 'admin') {
     navItems.push({ path: '/admin', label: t('nav.adminPanel'), shortLabel: 'Yönetim', icon: Shield });
     navItems.push({ path: '/admin/mesajlar', label: 'Ziyaretçi Mesajları', shortLabel: 'Mesajlar', icon: Mail, badgeKey: 'ziyaretciUnread' });
+    navItems.push({ path: '/admin/trash', label: 'Geri Dönüşüm Kutusu', shortLabel: 'Çöp Kutusu', icon: Trash2 });
   }
 
   const isActive = (path) => location.pathname === path;

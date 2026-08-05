@@ -17,7 +17,7 @@ router = APIRouter(prefix="/makineler", tags=["Makineler"])
 @router.get("", response_model=List[Makine])
 async def get_makineler(current_user: dict = Depends(get_current_user)):
     """Tüm makineleri listele"""
-    makineler = await db.makineler.find({}, {"_id": 0}).to_list(1000)
+    makineler = await db.makineler.find({"is_deleted": {"$ne": True}}, {"_id": 0}).to_list(1000)
     for makine in makineler:
         if isinstance(makine.get('created_at'), str):
             makine['created_at'] = datetime.fromisoformat(makine['created_at'])
@@ -28,7 +28,7 @@ async def get_makineler(current_user: dict = Depends(get_current_user)):
 @router.get("/{makine_id}", response_model=Makine)
 async def get_makine(makine_id: str, current_user: dict = Depends(get_current_user)):
     """Tek bir makineyi ID ile getir"""
-    makine = await db.makineler.find_one({"id": makine_id}, {"_id": 0})
+    makine = await db.makineler.find_one({"id": makine_id, "is_deleted": {"$ne": True}}, {"_id": 0})
     if not makine:
         raise HTTPException(status_code=404, detail="Makine bulunamadı")
     if isinstance(makine.get('created_at'), str):
@@ -43,8 +43,8 @@ async def create_makine(makine_create: MakineCreate, current_user: dict = Depend
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
     
-    # Aynı plaka/seri numarası var mı kontrol et
-    existing = await db.makineler.find_one({"plaka_seri_no": makine_create.plaka_seri_no})
+    # Aynı plaka/seri numarası var mı kontrol et (soft-delete edilenler hariç)
+    existing = await db.makineler.find_one({"plaka_seri_no": makine_create.plaka_seri_no, "is_deleted": {"$ne": True}})
     if existing:
         raise HTTPException(status_code=400, detail="Bu plaka/seri numarası zaten kayıtlı")
     
@@ -86,29 +86,51 @@ async def update_makine(makine_id: str, makine_update: MakineUpdate, current_use
 
 @router.delete("/{makine_id}")
 async def delete_makine(makine_id: str, current_user: dict = Depends(get_current_user)):
-    """Makine sil"""
+    """Makine sil (soft delete — geri dönüşüm kutusuna taşır)"""
     if current_user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
-    
-    result = await db.makineler.delete_one({"id": makine_id})
-    if result.deleted_count == 0:
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    result = await db.makineler.update_one(
+        {"id": makine_id, "is_deleted": {"$ne": True}},
+        {"$set": {
+            "is_deleted": True,
+            "deleted_at": now_iso,
+            "deleted_by": current_user.get("id"),
+            "deleted_by_username": current_user.get("username") or "Bilinmiyor",
+        }},
+    )
+    if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Makine bulunamadı")
-    return {"message": "Makine silindi"}
+    return {"message": "Makine geri dönüşüm kutusuna taşındı", "soft_deleted": True}
 
 @router.post("/bulk-delete")
 async def bulk_delete_makineler(makine_ids: List[str], current_user: dict = Depends(get_current_user)):
-    """Toplu makine sil"""
+    """Toplu makine sil (soft delete)"""
     if current_user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
-    
-    result = await db.makineler.delete_many({"id": {"$in": makine_ids}})
-    return {"message": f"{result.deleted_count} makine silindi", "deleted_count": result.deleted_count}
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    result = await db.makineler.update_many(
+        {"id": {"$in": makine_ids}, "is_deleted": {"$ne": True}},
+        {"$set": {
+            "is_deleted": True,
+            "deleted_at": now_iso,
+            "deleted_by": current_user.get("id"),
+            "deleted_by_username": current_user.get("username") or "Bilinmiyor",
+        }},
+    )
+    return {
+        "message": f"{result.modified_count} makine geri dönüşüm kutusuna taşındı",
+        "deleted_count": result.modified_count,
+        "soft_deleted": True,
+    }
 
 # Excel Endpoints
 @router.get("/excel/export")
 async def export_makineler_excel(current_user: dict = Depends(get_current_user)):
     """Tüm makineleri Excel'e aktar"""
-    makineler = await db.makineler.find({}, {"_id": 0}).to_list(10000)
+    makineler = await db.makineler.find({"is_deleted": {"$ne": True}}, {"_id": 0}).to_list(10000)
     
     wb = Workbook()
     ws = wb.active

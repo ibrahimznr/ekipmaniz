@@ -326,7 +326,7 @@ async def get_iskele_bilesenleri(
     current_user: dict = Depends(get_current_user),
     limit: int = 500
 ):
-    query = {}
+    query = {"is_deleted": {"$ne": True}}
     if current_user.get("role") == "viewer" and current_user.get("firma_adi"):
         query["firma_adi"] = current_user.get("firma_adi")
     
@@ -367,7 +367,7 @@ async def get_iskele_bileseni(
     bilesen_id: str,
     current_user: dict = Depends(get_current_user)
 ):
-    bilesen = await db.iskele_bilesenleri.find_one({"id": bilesen_id}, {"_id": 0})
+    bilesen = await db.iskele_bilesenleri.find_one({"id": bilesen_id, "is_deleted": {"$ne": True}}, {"_id": 0})
     if not bilesen:
         raise HTTPException(status_code=404, detail="İskele bileşeni bulunamadı")
     return bilesen
@@ -381,7 +381,7 @@ async def update_iskele_bileseni(
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="İskele bileşeni güncelleme yetkiniz yok")
     
-    existing = await db.iskele_bilesenleri.find_one({"id": bilesen_id}, {"_id": 0})
+    existing = await db.iskele_bilesenleri.find_one({"id": bilesen_id, "is_deleted": {"$ne": True}}, {"_id": 0})
     if not existing:
         raise HTTPException(status_code=404, detail="İskele bileşeni bulunamadı")
     
@@ -404,12 +404,21 @@ async def delete_iskele_bileseni(
 ):
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="İskele bileşeni silme yetkiniz yok")
-    
-    result = await db.iskele_bilesenleri.delete_one({"id": bilesen_id})
-    if result.deleted_count == 0:
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    result = await db.iskele_bilesenleri.update_one(
+        {"id": bilesen_id, "is_deleted": {"$ne": True}},
+        {"$set": {
+            "is_deleted": True,
+            "deleted_at": now_iso,
+            "deleted_by": current_user.get("id"),
+            "deleted_by_username": current_user.get("username") or "Bilinmiyor",
+        }},
+    )
+    if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="İskele bileşeni bulunamadı")
-    
-    return {"message": "İskele bileşeni silindi"}
+
+    return {"message": "İskele bileşeni geri dönüşüm kutusuna taşındı", "soft_deleted": True}
 
 @router.post("/iskele-bilesenleri/bulk-delete")
 async def bulk_delete_iskele_bilesenleri_route(
@@ -418,18 +427,31 @@ async def bulk_delete_iskele_bilesenleri_route(
 ):
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="İskele bileşeni silme yetkiniz yok")
-    
+
     if not bilesen_ids:
         raise HTTPException(status_code=400, detail="Silinecek bileşen ID'leri belirtilmedi")
-    
-    result = await db.iskele_bilesenleri.delete_many({"id": {"$in": bilesen_ids}})
-    return {"message": f"{result.deleted_count} iskele bileşeni silindi", "deleted_count": result.deleted_count}
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    result = await db.iskele_bilesenleri.update_many(
+        {"id": {"$in": bilesen_ids}, "is_deleted": {"$ne": True}},
+        {"$set": {
+            "is_deleted": True,
+            "deleted_at": now_iso,
+            "deleted_by": current_user.get("id"),
+            "deleted_by_username": current_user.get("username") or "Bilinmiyor",
+        }},
+    )
+    return {
+        "message": f"{result.modified_count} iskele bileşeni geri dönüşüm kutusuna taşındı",
+        "deleted_count": result.modified_count,
+        "soft_deleted": True,
+    }
 
 # ==================== İSKELE EXCEL ====================
 
 @router.get("/iskele-bilesenleri/excel/export")
 async def export_iskele_excel(current_user: dict = Depends(get_current_user)):
-    query = {}
+    query = {"is_deleted": {"$ne": True}}
     if current_user.get("role") == "viewer" and current_user.get("firma_adi"):
         query["firma_adi"] = current_user.get("firma_adi")
     

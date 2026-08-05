@@ -29,7 +29,7 @@ async def get_dashboard_stats(
     if current_user.get("role") not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Dashboard'a erişim yetkiniz yok")
 
-    base_query = {}
+    base_query = {"is_deleted": {"$ne": True}}
     user_firma = current_user.get("firma_adi")
     if user_firma and current_user.get("role") == "viewer":
         base_query["firma"] = user_firma
@@ -117,7 +117,7 @@ async def get_dashboard_stats(
     )[:20]
 
     # İskele stats
-    iskele_query = {}
+    iskele_query = {"is_deleted": {"$ne": True}}
     if current_user.get("role") == "viewer" and current_user.get("firma_adi"):
         iskele_query["firma_adi"] = current_user.get("firma_adi")
     if project_id and project_id not in ("all", ""):
@@ -220,8 +220,8 @@ async def get_storage_usage(current_user: dict = Depends(get_current_user)):
         db_bytes = 0
         db_storage_bytes = 0
 
-    # Rapor sayısı
-    rapor_count = await db.raporlar.count_documents({})
+    # Rapor sayısı (silinmişler hariç)
+    rapor_count = await db.raporlar.count_documents({"is_deleted": {"$ne": True}})
 
     # Kota
     try:

@@ -63,7 +63,7 @@ async def get_raporlar(
     skip: int = 0,
     current_user: dict = Depends(get_current_user)
 ):
-    query = {}
+    query = {"is_deleted": {"$ne": True}}
     
     # Proje filtresi - en öncelikli
     if proje_id:
@@ -123,7 +123,7 @@ async def get_raporlar(
 
 @router.get("/{rapor_id}", response_model=Rapor)
 async def get_rapor(rapor_id: str, current_user: dict = Depends(get_current_user)):
-    rapor = await db.raporlar.find_one({"id": rapor_id}, {"_id": 0})
+    rapor = await db.raporlar.find_one({"id": rapor_id, "is_deleted": {"$ne": True}}, {"_id": 0})
     if not rapor:
         raise HTTPException(status_code=404, detail="Rapor bulunamadı")
     
@@ -289,20 +289,22 @@ async def update_rapor(
 async def delete_rapor(rapor_id: str, current_user: dict = Depends(get_current_user)):
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Rapor silme yetkiniz yok")
-    
-    dosyalar = await db.medya_dosyalari.find({"rapor_id": rapor_id}, {"_id": 0}).to_list(100)
-    for dosya in dosyalar:
-        dosya_path = Path(dosya["dosya_yolu"])
-        if dosya_path.exists():
-            dosya_path.unlink()
-    
-    await db.medya_dosyalari.delete_many({"rapor_id": rapor_id})
-    
-    result = await db.raporlar.delete_one({"id": rapor_id})
-    if result.deleted_count == 0:
+
+    # Soft delete — kayıt geri dönüşüm kutusuna taşınır
+    now_iso = datetime.now(timezone.utc).isoformat()
+    result = await db.raporlar.update_one(
+        {"id": rapor_id, "is_deleted": {"$ne": True}},
+        {"$set": {
+            "is_deleted": True,
+            "deleted_at": now_iso,
+            "deleted_by": current_user.get("id"),
+            "deleted_by_username": current_user.get("username") or "Bilinmiyor",
+        }},
+    )
+    if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Rapor bulunamadı")
-    
-    return {"message": "Rapor silindi"}
+
+    return {"message": "Rapor geri dönüşüm kutusuna taşındı", "soft_deleted": True}
 
 @router.patch("/{rapor_id}/durum")
 async def toggle_rapor_durum(rapor_id: str, current_user: dict = Depends(get_current_user)):
@@ -430,17 +432,23 @@ async def bulk_pdf_raporlar(
 async def bulk_delete_raporlar(rapor_ids: List[str], current_user: dict = Depends(get_current_user)):
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Rapor silme yetkiniz yok")
-    
-    for rapor_id in rapor_ids:
-        dosyalar = await db.medya_dosyalari.find({"rapor_id": rapor_id}, {"_id": 0}).to_list(100)
-        for dosya in dosyalar:
-            dosya_path = Path(dosya["dosya_yolu"])
-            if dosya_path.exists():
-                dosya_path.unlink()
-        await db.medya_dosyalari.delete_many({"rapor_id": rapor_id})
-    
-    result = await db.raporlar.delete_many({"id": {"$in": rapor_ids}})
-    return {"message": f"{result.deleted_count} rapor silindi", "deleted_count": result.deleted_count}
+
+    # Soft delete — kayıtları geri dönüşüm kutusuna taşı
+    now_iso = datetime.now(timezone.utc).isoformat()
+    result = await db.raporlar.update_many(
+        {"id": {"$in": rapor_ids}, "is_deleted": {"$ne": True}},
+        {"$set": {
+            "is_deleted": True,
+            "deleted_at": now_iso,
+            "deleted_by": current_user.get("id"),
+            "deleted_by_username": current_user.get("username") or "Bilinmiyor",
+        }},
+    )
+    return {
+        "message": f"{result.modified_count} rapor geri dönüşüm kutusuna taşındı",
+        "deleted_count": result.modified_count,
+        "soft_deleted": True,
+    }
 
 # ZIP Export Route - Seçili raporları ZIP olarak indir
 @router.post("/zip-export")

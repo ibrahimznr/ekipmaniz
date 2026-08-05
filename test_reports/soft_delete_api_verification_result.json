@@ -1,0 +1,306 @@
+{
+  "base": "https://bio-nexus-2.preview.emergentagent.com/api",
+  "checks": [
+    {
+      "name": "admin login succeeds",
+      "ok": true,
+      "detail": {
+        "id": "72bf4e01-6156-4f6f-8700-de3ca73d50ce",
+        "username": "admin",
+        "email": "admin@ekos.com",
+        "role": "admin",
+        "firma_adi": null,
+        "email_verified": true,
+        "ad": null,
+        "soyad": null,
+        "sehir": null,
+        "dogum_tarihi": null,
+        "profil_resmi": null,
+        "telefon": null,
+        "created_at": "2026-05-09T17:46:55.116116Z"
+      }
+    },
+    {
+      "name": "viewer cannot access trash list/count",
+      "ok": true,
+      "detail": "list=403, count=403"
+    },
+    {
+      "name": "inspector cannot access trash list/count",
+      "ok": true,
+      "detail": "list=403, count=403"
+    },
+    {
+      "name": "GET /admin/trash shape has count/items/auto_purge_days",
+      "ok": true,
+      "detail": "dict_keys(['items', 'count', 'auto_purge_days'])"
+    },
+    {
+      "name": "GET /admin/trash/count returns total/by_type",
+      "ok": true,
+      "detail": {
+        "total": 3,
+        "by_type": {
+          "rapor": 0,
+          "makine": 0,
+          "iskele": 1,
+          "cephe": 1,
+          "mesaj": 1
+        }
+      }
+    },
+    {
+      "name": "dashboard count increments for active report",
+      "ok": true,
+      "detail": {
+        "before": 4,
+        "after_create": 5
+      }
+    },
+    {
+      "name": "DELETE rapor returns soft_deleted",
+      "ok": true,
+      "detail": {
+        "message": "Rapor geri dönüşüm kutusuna taşındı",
+        "soft_deleted": true
+      }
+    },
+    {
+      "name": "rapor no longer appears in active list",
+      "ok": true,
+      "detail": "3e5d71c2-6a15-4224-b645-a8fd7780c878"
+    },
+    {
+      "name": "DELETE makine returns soft_deleted",
+      "ok": true,
+      "detail": {
+        "message": "Makine geri dönüşüm kutusuna taşındı",
+        "soft_deleted": true
+      }
+    },
+    {
+      "name": "makine no longer appears in active list",
+      "ok": true,
+      "detail": "2839564a-e5f5-47f8-b262-ce76d3d2d3d4"
+    },
+    {
+      "name": "DELETE iskele returns soft_deleted",
+      "ok": true,
+      "detail": {
+        "message": "İskele bileşeni geri dönüşüm kutusuna taşındı",
+        "soft_deleted": true
+      }
+    },
+    {
+      "name": "iskele no longer appears in active list",
+      "ok": true,
+      "detail": "30fbc0cb-d387-4d02-9c48-134d43740b6d"
+    },
+    {
+      "name": "DELETE cephe returns soft_deleted",
+      "ok": true,
+      "detail": {
+        "message": "Cephe iskelesi geri dönüşüm kutusuna taşındı",
+        "soft_deleted": true
+      }
+    },
+    {
+      "name": "cephe no longer appears in active list",
+      "ok": true,
+      "detail": "b680b8b6-d272-4c31-9156-e88fee0c04f6"
+    },
+    {
+      "name": "DELETE mesaj returns soft_deleted",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "soft_deleted": true
+      }
+    },
+    {
+      "name": "mesaj no longer appears in active list",
+      "ok": true,
+      "detail": "18cd63b8-9e93-41cc-871b-3a4dd27165d6"
+    },
+    {
+      "name": "dashboard count drops back after report soft-delete",
+      "ok": true,
+      "detail": {
+        "before": 4,
+        "after_delete": 4
+      }
+    },
+    {
+      "name": "GET /admin/trash shape has count/items/auto_purge_days",
+      "ok": true,
+      "detail": "dict_keys(['items', 'count', 'auto_purge_days'])"
+    },
+    {
+      "name": "trash contains deleted rapor",
+      "ok": true,
+      "detail": "3e5d71c2-6a15-4224-b645-a8fd7780c878"
+    },
+    {
+      "name": "trash rapor has visible metadata",
+      "ok": true,
+      "detail": {
+        "id": "3e5d71c2-6a15-4224-b645-a8fd7780c878",
+        "item_type": "rapor",
+        "type_label": "Rapor",
+        "name": "API Ekipman 1785922891",
+        "code": "PK2026-IST003",
+        "deleted_at": "2026-08-05T09:41:35.000690+00:00",
+        "deleted_by": "72bf4e01-6156-4f6f-8700-de3ca73d50ce",
+        "deleted_by_username": "admin",
+        "created_at": "2026-08-05T09:41:34.262417+00:00"
+      }
+    },
+    {
+      "name": "trash contains deleted makine",
+      "ok": true,
+      "detail": "2839564a-e5f5-47f8-b262-ce76d3d2d3d4"
+    },
+    {
+      "name": "trash makine has visible metadata",
+      "ok": true,
+      "detail": {
+        "id": "2839564a-e5f5-47f8-b262-ce76d3d2d3d4",
+        "item_type": "makine",
+        "type_label": "Makine",
+        "name": "QA Makine 1785922891 - Soft delete verification machine",
+        "code": "QA-PLAKA-1785922891",
+        "deleted_at": "2026-08-05T09:41:35.233827+00:00",
+        "deleted_by": "72bf4e01-6156-4f6f-8700-de3ca73d50ce",
+        "deleted_by_username": "admin",
+        "created_at": "2026-08-05T09:41:34.460379+00:00"
+      }
+    },
+    {
+      "name": "trash contains deleted iskele",
+      "ok": true,
+      "detail": "30fbc0cb-d387-4d02-9c48-134d43740b6d"
+    },
+    {
+      "name": "trash iskele has visible metadata",
+      "ok": true,
+      "detail": {
+        "id": "30fbc0cb-d387-4d02-9c48-134d43740b6d",
+        "item_type": "iskele",
+        "type_label": "İskele Bileşeni",
+        "name": "(başlıksız)",
+        "code": "",
+        "deleted_at": "2026-08-05T09:41:35.455130+00:00",
+        "deleted_by": "72bf4e01-6156-4f6f-8700-de3ca73d50ce",
+        "deleted_by_username": "admin",
+        "created_at": "2026-08-05T09:41:34.571881+00:00"
+      }
+    },
+    {
+      "name": "trash contains deleted cephe",
+      "ok": true,
+      "detail": "b680b8b6-d272-4c31-9156-e88fee0c04f6"
+    },
+    {
+      "name": "trash cephe has visible metadata",
+      "ok": true,
+      "detail": {
+        "id": "b680b8b6-d272-4c31-9156-e88fee0c04f6",
+        "item_type": "cephe",
+        "type_label": "Cephe İskelesi",
+        "name": "Çukurova Deprem Konutları Projesi - QA Blok 1785922891",
+        "code": "QA Cephe Lokasyon 1785922891",
+        "deleted_at": "2026-08-05T09:41:35.685068+00:00",
+        "deleted_by": "72bf4e01-6156-4f6f-8700-de3ca73d50ce",
+        "deleted_by_username": "admin",
+        "created_at": "2026-08-05T09:41:34.668825+00:00"
+      }
+    },
+    {
+      "name": "trash contains deleted mesaj",
+      "ok": true,
+      "detail": "18cd63b8-9e93-41cc-871b-3a4dd27165d6"
+    },
+    {
+      "name": "trash mesaj has visible metadata",
+      "ok": true,
+      "detail": {
+        "id": "18cd63b8-9e93-41cc-871b-3a4dd27165d6",
+        "item_type": "mesaj",
+        "type_label": "Ziyaretçi Mesajı",
+        "name": "QA Mesaj 1785922891",
+        "code": "trash-message-1785922891@example.com",
+        "deleted_at": "2026-08-05T09:41:35.894048+00:00",
+        "deleted_by": "72bf4e01-6156-4f6f-8700-de3ca73d50ce",
+        "deleted_by_username": "admin",
+        "created_at": "2026-08-05T09:41:34.784330+00:00"
+      }
+    },
+    {
+      "name": "restore report returns success message",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "message": "Rapor geri yüklendi"
+      }
+    },
+    {
+      "name": "restored report appears again in /raporlar",
+      "ok": true,
+      "detail": "3e5d71c2-6a15-4224-b645-a8fd7780c878"
+    },
+    {
+      "name": "GET /admin/trash shape has count/items/auto_purge_days",
+      "ok": true,
+      "detail": "dict_keys(['items', 'count', 'auto_purge_days'])"
+    },
+    {
+      "name": "restored report is removed from trash",
+      "ok": true,
+      "detail": "3e5d71c2-6a15-4224-b645-a8fd7780c878"
+    },
+    {
+      "name": "permanent delete soft-deleted machine succeeds",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "message": "Makine kalıcı olarak silindi"
+      }
+    },
+    {
+      "name": "GET /admin/trash shape has count/items/auto_purge_days",
+      "ok": true,
+      "detail": "dict_keys(['items', 'count', 'auto_purge_days'])"
+    },
+    {
+      "name": "permanently deleted machine removed from trash",
+      "ok": true,
+      "detail": "2839564a-e5f5-47f8-b262-ce76d3d2d3d4"
+    },
+    {
+      "name": "permanently deleted machine GET returns 404",
+      "ok": true,
+      "detail": "2839564a-e5f5-47f8-b262-ce76d3d2d3d4"
+    }
+  ],
+  "created": {
+    "viewer_user": "e5677cdd-0dec-45d7-ba5d-97a5836c18ad",
+    "inspector_user": "847b6a08-175e-4681-8d0a-65f1f7f308b4",
+    "api_report": "3e5d71c2-6a15-4224-b645-a8fd7780c878",
+    "rapor": "3e5d71c2-6a15-4224-b645-a8fd7780c878",
+    "makine": "2839564a-e5f5-47f8-b262-ce76d3d2d3d4",
+    "iskele": "30fbc0cb-d387-4d02-9c48-134d43740b6d",
+    "cephe": "b680b8b6-d272-4c31-9156-e88fee0c04f6",
+    "mesaj": "18cd63b8-9e93-41cc-871b-3a4dd27165d6"
+  },
+  "left_for_ui": {
+    "active_report_id": "e9d0ee90-cb62-4935-bef1-af53646ec6a3",
+    "active_report_no": "PK2026-IST004",
+    "active_report_name": "UI Ekipman 1785922891",
+    "existing_trash_ids": [
+      "30fbc0cb-d387-4d02-9c48-134d43740b6d",
+      "b680b8b6-d272-4c31-9156-e88fee0c04f6",
+      "18cd63b8-9e93-41cc-871b-3a4dd27165d6"
+    ],
+    "run": 1785922891
+  }
+}
