@@ -35,6 +35,8 @@ def _doc_to_obj(doc):
 
 @router.get("", response_model=List[dict])
 async def list_gdrafts(rapor_id: Optional[str] = None, current_user: dict = Depends(get_current_user)):
+    from services.permissions import require_permission
+    require_permission(current_user, "gdraft_view")
     query = {}
     if rapor_id:
         query["rapor_id"] = rapor_id
@@ -55,6 +57,8 @@ async def get_gdraft(gdraft_id: str, current_user: dict = Depends(get_current_us
 
 @router.post("")
 async def create_gdraft(payload: GDraftCreate, current_user: dict = Depends(get_current_user)):
+    from services.permissions import require_permission
+    require_permission(current_user, "gdraft_create")
     obj = GDraft(
         **payload.model_dump(),
         created_by=current_user.get("id"),

@@ -28,14 +28,17 @@ async def get_latest_duyuru():
 @router.get("")
 async def get_duyurular(current_user: dict = Depends(get_current_user)):
     """Tüm duyuruları getir (en yeni en üstte)"""
+    from services.permissions import require_permission
+    require_permission(current_user, "duyuru_view")
     duyurular = await db.duyurular.find({}, {"_id": 0}).sort("created_at", -1).to_list(200)
     return duyurular
 
 
 @router.post("")
 async def create_duyuru(data: DuyuruCreate, current_user: dict = Depends(get_current_user)):
-    """Yeni duyuru ekle (sadece admin)"""
-    _require_admin(current_user)
+    """Yeni duyuru ekle (admin veya duyuru_create yetkisi olanlar)"""
+    from services.permissions import require_permission
+    require_permission(current_user, "duyuru_create")
 
     if not data.baslik.strip():
         raise HTTPException(status_code=400, detail="Başlık boş olamaz")

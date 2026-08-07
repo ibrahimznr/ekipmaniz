@@ -63,6 +63,8 @@ async def get_raporlar(
     skip: int = 0,
     current_user: dict = Depends(get_current_user)
 ):
+    from services.permissions import require_permission
+    require_permission(current_user, "rapor_view")
     query = {"is_deleted": {"$ne": True}}
     
     # Proje filtresi - en öncelikli
@@ -143,8 +145,10 @@ async def get_rapor(rapor_id: str, current_user: dict = Depends(get_current_user
 
 @router.post("", response_model=Rapor)
 async def create_rapor(rapor_create: RaporCreate, current_user: dict = Depends(get_current_user)):
+    from services.permissions import require_permission
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Rapor oluşturma yetkiniz yok")
+    require_permission(current_user, "rapor_create")
     
     proje = await db.projeler.find_one({"id": rapor_create.proje_id}, {"_id": 0})
     if not proje:

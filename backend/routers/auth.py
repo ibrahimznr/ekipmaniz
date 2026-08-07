@@ -216,6 +216,9 @@ async def login(user_login: UserLogin):
         "session": session_token
     })
     
+    from services.permissions import default_permissions
+    merged_perms = {**default_permissions(), **(user.get("permissions") or {})}
+    
     return Token(
         access_token=access_token,
         token_type="bearer",
@@ -232,12 +235,15 @@ async def login(user_login: UserLogin):
             dogum_tarihi=user.get("dogum_tarihi"),
             profil_resmi=user.get("profil_resmi"),
             telefon=user.get("telefon"),
+            permissions=merged_perms,
             created_at=datetime.fromisoformat(user["created_at"]) if isinstance(user["created_at"], str) else user["created_at"]
         )
     )
 
 @router.get("/me", response_model=UserResponse)
 async def get_me(current_user: dict = Depends(get_current_user)):
+    from services.permissions import default_permissions
+    merged_perms = {**default_permissions(), **(current_user.get("permissions") or {})}
     return UserResponse(
         id=current_user["id"],
         username=current_user["username"],
@@ -251,6 +257,7 @@ async def get_me(current_user: dict = Depends(get_current_user)):
         dogum_tarihi=current_user.get("dogum_tarihi"),
         profil_resmi=current_user.get("profil_resmi"),
         telefon=current_user.get("telefon"),
+        permissions=merged_perms,
         created_at=datetime.fromisoformat(current_user["created_at"]) if isinstance(current_user["created_at"], str) else current_user["created_at"]
     )
 
@@ -354,6 +361,51 @@ async def reject_user(user_id: str, current_user: dict = Depends(get_current_use
         "reject_count": reject_count,
         "auto_blocked": reject_count >= 3,
     }
+
+
+# ─────────────────────────── Kullanıcı Yetki Yönetimi (Admin) ───────────────────────────
+
+from pydantic import BaseModel as _PMBase
+
+@router.get("/admin/users")
+async def list_users(current_user: dict = Depends(get_current_user)):
+    """Onaylı kullanıcıları listele (yetki paneli için)"""
+    _require_admin(current_user)
+    users = await db.users.find(
+        {"approval_status": {"$ne": "pending"}},
+        {"_id": 0, "password": 0, "active_session_token": 0, "verification_code": 0},
+    ).sort("created_at", -1).to_list(1000)
+    from services.permissions import default_permissions
+    for u in users:
+        merged = {**default_permissions(), **(u.get("permissions") or {})}
+        u["permissions"] = merged
+    return {"count": len(users), "users": users}
+
+
+class PermissionsUpdate(_PMBase):
+    permissions: dict
+
+
+@router.put("/admin/users/{user_id}/permissions")
+async def update_user_permissions(
+    user_id: str,
+    payload: PermissionsUpdate,
+    current_user: dict = Depends(get_current_user),
+):
+    """Bir kullanıcının yetkilerini toplu günceller. Yalnız verilen anahtarlar boolean olarak set edilir."""
+    _require_admin(current_user)
+    from services.permissions import PERMISSION_KEYS
+    clean = {k: bool(v) for k, v in payload.permissions.items() if k in PERMISSION_KEYS}
+    if not clean:
+        raise HTTPException(status_code=400, detail="Geçerli yetki alanı gönderilmedi")
+
+    result = await db.users.update_one(
+        {"id": user_id},
+        {"$set": {f"permissions.{k}": v for k, v in clean.items()}},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+    return {"ok": True, "permissions": clean}
 
 
 from pydantic import BaseModel

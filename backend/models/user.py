@@ -17,9 +17,10 @@ class User(BaseModel):
     ad: Optional[str] = None
     soyad: Optional[str] = None
     sehir: Optional[str] = None
-    dogum_tarihi: Optional[str] = None  # ISO date string YYYY-MM-DD
-    profil_resmi: Optional[str] = None  # URL or path to profile image
+    dogum_tarihi: Optional[str] = None
+    profil_resmi: Optional[str] = None
     telefon: Optional[str] = None  # Phone number
+    permissions: Optional[dict] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class UserCreate(BaseModel):
@@ -55,6 +56,7 @@ class UserResponse(BaseModel):
     dogum_tarihi: Optional[str] = None
     profil_resmi: Optional[str] = None
     telefon: Optional[str] = None
+    permissions: Optional[dict] = None
     created_at: datetime
 
 class VerifyEmail(BaseModel):

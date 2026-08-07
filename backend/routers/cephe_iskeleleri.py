@@ -25,6 +25,8 @@ async def _user_scope_project_ids(current_user: dict):
 @router.get("", response_model=List[CepheIskelesi])
 async def get_cephe_iskeleleri(current_user: dict = Depends(get_current_user)):
     """Tüm cephe iskelelerini listele (admin dışı: kullanıcının firmasına ait projelerin iskeleleri)"""
+    from services.permissions import require_permission
+    require_permission(current_user, "cephe_view")
     query = {"is_deleted": {"$ne": True}}
     scope_ids = await _user_scope_project_ids(current_user)
     if scope_ids is not None:
@@ -58,6 +60,8 @@ async def create_cephe_iskelesi(iskele_create: CepheIskelesiCreate, current_user
     """Yeni cephe iskelesi raporu ekle"""
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
+    from services.permissions import require_permission
+    require_permission(current_user, "cephe_create")
     
     iskele = CepheIskelesi(**iskele_create.model_dump())
     doc = iskele.model_dump()

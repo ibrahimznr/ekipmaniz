@@ -326,6 +326,8 @@ async def get_iskele_bilesenleri(
     current_user: dict = Depends(get_current_user),
     limit: int = 500
 ):
+    from services.permissions import require_permission
+    require_permission(current_user, "iskele_view")
     query = {"is_deleted": {"$ne": True}}
     if current_user.get("role") != "admin" and current_user.get("firma_adi"):
         query["firma_adi"] = current_user.get("firma_adi")
@@ -340,6 +342,8 @@ async def create_iskele_bileseni(
 ):
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="İskele bileşeni ekleme yetkiniz yok")
+    from services.permissions import require_permission
+    require_permission(current_user, "iskele_create")
     
     proje = await db.projeler.find_one({"id": bilesen.proje_id}, {"_id": 0})
     if not proje:

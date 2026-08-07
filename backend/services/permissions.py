@@ -1,0 +1,63 @@
+"""
+Kullanıcı bazlı yetki (permission) sistemi.
+Admin tüm yetkilere sahiptir. Diğer roller kullanıcı düzeyinde açılıp kapatılabilir.
+"""
+from fastapi import HTTPException
+
+# Yetki anahtarları — frontend UI ile birebir eşleşmeli
+PERMISSION_KEYS = [
+    "rapor_view",      "rapor_create",
+    "iskele_view",     "iskele_create",
+    "cephe_view",      "cephe_create",
+    "metraj_view",     "metraj_create",
+    "gdraft_view",     "gdraft_create",
+    "duyuru_view",     "duyuru_create",
+]
+
+PERMISSION_LABELS = {
+    "rapor_view":     "Rapor Görüntüleme",
+    "rapor_create":   "Rapor Oluşturma",
+    "iskele_view":    "İskele Bileşeni Görüntüleme",
+    "iskele_create":  "İskele Bileşeni Ekleme",
+    "cephe_view":     "Cephe İskelesi Görüntüleme",
+    "cephe_create":   "Cephe İskelesi Ekleme",
+    "metraj_view":    "Metraj Cetveli Görüntüleme",
+    "metraj_create":  "Metraj Cetveli Ekleme",
+    "gdraft_view":    "G-Draft Röleve Görüntüleme",
+    "gdraft_create":  "G-Draft Röleve Ekleme",
+    "duyuru_view":    "Duyurular Görüntüleme",
+    "duyuru_create":  "Duyurular Ekleme",
+}
+
+# Yeni kullanıcı için güvenli varsayılanlar
+def default_permissions() -> dict:
+    return {
+        # Görüntüleme varsayılan True
+        "rapor_view": True, "iskele_view": True, "cephe_view": True,
+        "metraj_view": True, "gdraft_view": True, "duyuru_view": True,
+        # Oluşturma varsayılan False (admin açar)
+        "rapor_create": False, "iskele_create": False, "cephe_create": False,
+        "metraj_create": False, "gdraft_create": False, "duyuru_create": False,
+    }
+
+
+def has_permission(user: dict, key: str) -> bool:
+    """Admin her zaman True. Diğer roller için user.permissions[key], yoksa default."""
+    if not user:
+        return False
+    if user.get("role") == "admin":
+        return True
+    perms = user.get("permissions") or {}
+    if key in perms:
+        return bool(perms[key])
+    return default_permissions().get(key, False)
+
+
+def require_permission(user: dict, key: str):
+    """Yetki yoksa 403 fırlatır. Admin bypass."""
+    if not has_permission(user, key):
+        label = PERMISSION_LABELS.get(key, key)
+        raise HTTPException(
+            status_code=403,
+            detail=f"Bu işlem için yetkiniz yok ({label}). Yönetici ile iletişime geçin."
+        )

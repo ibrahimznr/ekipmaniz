@@ -294,6 +294,25 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
     - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
 
+43. **Kullanıcıya Özel Yetki Sistemi (Aç-Kapa)** (07 Ağustos 2026):
+    - Kullanıcı isteği: Rapor, İskele Bileşeni, Cephe İskelesi, Metraj Cetveli, G-Draft Röleve, Duyurular için görüntüleme + oluşturma yetkilerinin kullanıcı bazlı aç-kapa yönetilmesi. Admin unrestricted.
+    - **Backend**:
+      - Yeni `services/permissions.py` — `PERMISSION_KEYS` (12 anahtar), `PERMISSION_LABELS`, `default_permissions()` (view=True, create=False), `has_permission(user, key)`, `require_permission(user, key)` helper'ları. Admin bypass.
+      - `models/user.py`: `permissions: Optional[dict]` alanı `User` ve `UserResponse`'a eklendi. Login + `/me` yanıtları merged permissions içeriyor.
+      - `routers/auth.py`: `GET /api/auth/admin/users` (admin dışı 3rd tarafları listeler, permissions dahil), `PUT /api/auth/admin/users/{id}/permissions` (yalnız valid key'ler bool olarak set edilir).
+      - Enforcement: Aşağıdaki endpoint'lere `require_permission` çağrısı eklendi:
+        - `raporlar.py` list (rapor_view), create (rapor_create).
+        - `iskele.py` list (iskele_view), create (iskele_create).
+        - `cephe_iskeleleri.py` list (cephe_view), create (cephe_create).
+        - `metraj.py` list (metraj_view), create (metraj_create).
+        - `gdraft.py` list (gdraft_view), create (gdraft_create).
+        - `duyurular.py` GET (duyuru_view), POST — eski `_require_admin` yerine `require_permission("duyuru_create")` (admin bypass ile aynı davranış).
+      - Yetki yoksa 403 + kullanıcı dostu Türkçe mesaj: "Bu işlem için yetkiniz yok (Rapor Görüntüleme). Yönetici ile iletişime geçin."
+    - **Frontend**:
+      - Yeni sayfa `pages/UserPermissionsPage.js` (`/admin/user-permissions`, AdminRoute). Sol: kullanıcı listesi (avatar, ad, email, firma; admin gizli; arama). Sağ: seçili kullanıcının 6 modülü için Görüntüleme + Oluşturma switch'leri. "Kaydet" ve "Değişiklikleri Geri Al" butonları.
+      - Sidebar admin bölümüne "Kullanıcı Yetkileri" (ShieldCheck) navItem eklendi.
+    - **Test (curl)**: `rapor_view=false` → `GET /api/raporlar` HTTP 403 + doğru mesaj; `rapor_view=true` sonrası aynı endpoint HTTP 200. UI: 12 kullanıcı listelendi, seçili kullanıcının 12 switch'i tüm izinleri gösteriyor.
+
 42. **Kullanıcı Onay Akışı — Admin Approval + 3-Ret Otomatik Engelleme** (07 Ağustos 2026):
     - Kullanıcı: Yeni kayıtlar direkt aktifleşmesin; kayıt sonrası "Kullanıcı kaydınız alınmıştır, yönetici onayından sonra hesabınız aktif hale gelecektir" gibi profesyonel mesaj; admin onaylarsa aktif, reddederse silinsin; aynı email 3 kez üst üste reddedilirse otomatik engellensin.
     - **Backend** (`routers/auth.py`):

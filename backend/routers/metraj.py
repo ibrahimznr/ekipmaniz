@@ -116,6 +116,8 @@ async def create_metraj_cetveli(
     current_user: dict = Depends(get_current_user)
 ):
     """Create a new metraj cetveli"""
+    from services.permissions import require_permission
+    require_permission(current_user, "metraj_create")
     
     cetvel_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
@@ -146,6 +148,8 @@ async def list_metraj_cetvelleri(
     current_user: dict = Depends(get_current_user)
 ):
     """List all metraj cetvelleri"""
+    from services.permissions import require_permission
+    require_permission(current_user, "metraj_view")
     
     query = {}
     if proje_id:
