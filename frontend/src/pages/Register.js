@@ -39,6 +39,7 @@ const Register = () => {
   });
   const [loading, setLoading] = useState(false);
   const [showVerificationDialog, setShowVerificationDialog] = useState(false);
+  const [showPendingApprovalDialog, setShowPendingApprovalDialog] = useState(false);
   const [showAgreementDialog, setShowAgreementDialog] = useState(false);
   const [agreementAccepted, setAgreementAccepted] = useState(false);
   const [agreementContent, setAgreementContent] = useState('');
@@ -121,8 +122,7 @@ const Register = () => {
       });
 
       setRegisteredEmail(formData.email);
-      toast.success('Kayıt başarılı! Lütfen email adresinizi doğrulayın.');
-      setShowVerificationDialog(true);
+      setShowPendingApprovalDialog(true);
     } catch (error) {
       const detail = error.response?.data?.detail || '';
       toast.error(detail || 'Kayıt başarısız');
@@ -513,6 +513,48 @@ const Register = () => {
                   Doğrula
                 </>
               )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Kayıt Onay Bekliyor Dialog */}
+      <Dialog open={showPendingApprovalDialog} onOpenChange={() => {}}>
+        <DialogContent className="sm:max-w-md text-center" data-testid="pending-approval-dialog">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl text-blue-700">
+              Kaydınız Alındı
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            <div className="mx-auto mb-4 w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center">
+              <ShieldCheck className="w-9 h-9 text-amber-600" />
+            </div>
+            <p className="text-slate-800 text-base font-medium mb-3">
+              Kullanıcı kaydınız alınmıştır.
+            </p>
+            <p className="text-slate-600 text-sm leading-relaxed">
+              Hesabınız <strong className="text-blue-700">yönetici onayından</strong> sonra
+              aktif hale gelecektir. Onaylandığında bilgi vermek üzere sizinle iletişime
+              geçilecektir. Bu süreç genellikle birkaç saat içinde tamamlanır.
+            </p>
+            <div className="mt-4 rounded-lg border border-blue-100 bg-blue-50 p-3 text-left">
+              <p className="text-xs text-blue-900">
+                <strong>Email:</strong> {registeredEmail}
+              </p>
+              <p className="text-xs text-blue-900 mt-1">
+                <strong>Kullanıcı Adı:</strong> {formData.username}
+              </p>
+            </div>
+          </div>
+          <DialogFooter className="flex justify-center">
+            <Button
+              onClick={() => navigate('/login')}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-8"
+              data-testid="pending-approval-back-btn"
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Giriş Sayfasına Dön
             </Button>
           </DialogFooter>
         </DialogContent>

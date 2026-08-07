@@ -294,6 +294,28 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
     - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
 
+42. **Kullanıcı Onay Akışı — Admin Approval + 3-Ret Otomatik Engelleme** (07 Ağustos 2026):
+    - Kullanıcı: Yeni kayıtlar direkt aktifleşmesin; kayıt sonrası "Kullanıcı kaydınız alınmıştır, yönetici onayından sonra hesabınız aktif hale gelecektir" gibi profesyonel mesaj; admin onaylarsa aktif, reddederse silinsin; aynı email 3 kez üst üste reddedilirse otomatik engellensin.
+    - **Backend** (`routers/auth.py`):
+      - `register`: kayıt reddi kara listesi kontrolü (`db.rejected_registrations`, count>=3 → 403). Yeni user `approval_status="pending"`, `approval_requested_at` set. `email_verified=True` (admin onayı gate olduğu için email verification adımı atlandı). Yanıt: `{approval_pending: true, message, email, username}`.
+      - `login`: `approval_status == "pending"` → 403 "Hesabınız yönetici onayı bekliyor…"; `rejected` → 403 "Kayıt talebiniz reddedilmiştir".
+      - Yeni endpoint'ler:
+        - `GET /api/auth/admin/pending-users` — onay bekleyenler listesi
+        - `GET /api/auth/admin/pending-users/count` — badge için sayaç
+        - `POST /api/auth/admin/pending-users/{id}/approve` — approved yapar; kullanıcının email'inin rejected sayacını sıfırlar
+        - `DELETE /api/auth/admin/pending-users/{id}/reject` — kullanıcıyı siler + `rejected_registrations.count` +1 upsert; response `{reject_count, auto_blocked}` döner
+      - `notify_admins_new_user`: bildirim başlığı "Yeni Kullanıcı Onay Talebi" olarak güncellendi.
+      - Mevcut kullanıcılar için migration: `approval_status` alanı olmayan tüm kayıtlara `approved` set edildi (12 kullanıcı).
+    - **Frontend**:
+      - `Register.js`: Verification dialog yerine yeni `PendingApprovalDialog` — mavi başlık "Kaydınız Alındı" + kalkan ikonu + profesyonel bekleme mesajı + email/username özet + "Giriş Sayfasına Dön" butonu.
+      - Yeni sayfa `pages/PendingUsersPage.js` (`/admin/pending-users`, AdminRoute). Bekleyen kullanıcıları kart görünümünde listeliyor (avatar, ad soyad, email, firma, telefon, şehir, talep tarihi) + **Onayla** (yeşil UserCheck) + **Reddet** (AlertDialog + "REDDET" onay yazımı zorunlu). Reddet response'una göre toast: "3 kez reddedildi — otomatik engellenecek" veya "ret sayısı: N/3".
+      - `Layout.js`: Admin sidebar'ına "Kullanıcı Onayları" (UserCheck ikonu) navItem eklendi, `pendingUsers` badge'ı 30 sn'de bir `pending-users/count` API'sinden güncellenir.
+    - **Test (curl)**:
+      - Register → `{approval_pending: true, message: "Kullanıcı kaydınız alınmıştır…"}`. Login → 403 "Hesabınız yönetici onayı bekliyor…"
+      - Admin approve → Login HTTP 200 ✓
+      - 3 kez reddet: reject_count 1→2→3 (auto_blocked=true). 4. deneme → 403 otomatik engelleme mesajı ✓
+      - UI screenshot: "Kaydınız Alındı" dialog + admin sidebar "Kullanıcı Onayları" badge `1` + sayfada 1 kullanıcı kartı Onayla/Reddet butonlarıyla.
+
 41. **Register CAPTCHA — Firma Doğrulaması Kaldırıldı, Matematik Robot Doğrulaması Eklendi** (07 Ağustos 2026):
     - Kullanıcı: Sistemdeki projelerle firma-adı eşleştirme kaldırılsın, yerine her seferinde rastgele 4-işlem sorusu üreten robot doğrulama gelsin.
     - **Backend** (`routers/auth.py` register): `projeler` koleksiyonuna karşı yapılan case-insensitive firma-name lookup + "Ekipmanİz'de böyle bir firma yok" 404 error kaldırıldı. Şimdi yalnızca `firma_adi` boş olmama kontrolü var.

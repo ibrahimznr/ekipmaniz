@@ -66,7 +66,7 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
     
     return user
 
-@router.post("/register", response_model=UserResponse)
+@router.post("/register")
 async def register(user_create: UserCreate):
     
     if user_create.password != user_create.password_confirm:
@@ -79,6 +79,16 @@ async def register(user_create: UserCreate):
     firma_input = (user_create.firma_adi or "").strip()
     if not firma_input:
         raise HTTPException(status_code=400, detail="Firma adı zorunludur")
+
+    email_lc = user_create.email.lower().strip()
+
+    # Kayıt reddi kara listesi — aynı email 3 kez reddedildiyse otomatik ret
+    blocked = await db.rejected_registrations.find_one({"email": email_lc})
+    if blocked and blocked.get("count", 0) >= 3:
+        raise HTTPException(
+            status_code=403,
+            detail="Bu email adresi için yapılan kayıt istekleri tekrar tekrar reddedildiği için sistem tarafından otomatik engellendi. Lütfen yönetici ile iletişime geçin."
+        )
     
     existing_email = await db.users.find_one({"email": user_create.email})
     if existing_email:
@@ -88,16 +98,14 @@ async def register(user_create: UserCreate):
     if existing_username:
         raise HTTPException(status_code=400, detail="Bu kullanıcı adı zaten alınmış")
     
-    verification_code = ''.join([str(random.randint(0, 9)) for _ in range(6)])
-    
     user = User(
         username=user_create.username,
         email=user_create.email,
         password=get_password_hash(user_create.password),
         role="viewer",
         firma_adi=user_create.firma_adi,
-        email_verified=False,
-        verification_code=verification_code,
+        email_verified=True,  # Admin onayı gate olduğundan email doğrulama adımı atlandı
+        verification_code=None,
         # New profile fields
         ad=user_create.ad,
         soyad=user_create.soyad,
@@ -109,29 +117,22 @@ async def register(user_create: UserCreate):
     
     doc = user.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
+    doc['approval_status'] = 'pending'  # 'pending' | 'approved' | 'rejected'
+    doc['approval_requested_at'] = doc['created_at']
     await db.users.insert_one(doc)
     
-    # Adminlere yeni kullanıcı bildirimi gönder (lazy import to avoid circular)
+    # Adminlere yeni kullanıcı onay bildirimi gönder
     from routers.notifications import notify_admins_new_user
     await notify_admins_new_user(user.username, user.email)
     
-    logger.info(f"Verification code for {user.email}: {verification_code}")
+    logger.info(f"New user registered (pending approval): {user.email}")
     
-    return UserResponse(
-        id=user.id,
-        username=user.username,
-        email=user.email,
-        role=user.role,
-        firma_adi=user.firma_adi,
-        email_verified=user.email_verified,
-        ad=user.ad,
-        soyad=user.soyad,
-        sehir=user.sehir,
-        dogum_tarihi=user.dogum_tarihi,
-        profil_resmi=user.profil_resmi,
-        telefon=user.telefon,
-        created_at=user.created_at
-    )
+    return {
+        "approval_pending": True,
+        "message": "Kullanıcı kaydınız alınmıştır. Yönetici onayından sonra hesabınız aktif hale gelecektir.",
+        "email": user.email,
+        "username": user.username,
+    }
 
 @router.post("/verify-email")
 async def verify_email(verify_data: VerifyEmail):
@@ -183,6 +184,19 @@ async def login(user_login: UserLogin):
     
     if not verify_password(user_login.password, user["password"]):
         raise HTTPException(status_code=401, detail="Email veya şifre hatalı")
+
+    # Admin onayı kontrolü — mevcut kullanıcılar (alan yoksa) approved varsayılır
+    approval_status = user.get("approval_status", "approved")
+    if approval_status == "pending":
+        raise HTTPException(
+            status_code=403,
+            detail="Hesabınız yönetici onayı bekliyor. Onaylandığında giriş yapabileceksiniz."
+        )
+    if approval_status == "rejected":
+        raise HTTPException(
+            status_code=403,
+            detail="Hesap kayıt isteğiniz yönetici tarafından reddedilmiştir."
+        )
     
     # Generate unique session token for single-device enforcement
     session_token = str(uuid.uuid4())
@@ -248,6 +262,99 @@ async def logout(current_user: dict = Depends(get_current_user)):
         {"$set": {"active_session_token": None}}
     )
     return {"message": "Başarıyla çıkış yapıldı"}
+
+
+# ─────────────────────────── Kullanıcı Onay Akışı (Admin) ───────────────────────────
+
+def _require_admin(current_user: dict):
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Sadece admin bu işlemi yapabilir")
+
+
+@router.get("/admin/pending-users")
+async def list_pending_users(current_user: dict = Depends(get_current_user)):
+    """Onay bekleyen kullanıcıları listele"""
+    _require_admin(current_user)
+    users = await db.users.find(
+        {"approval_status": "pending"},
+        {"_id": 0, "password": 0, "active_session_token": 0, "verification_code": 0}
+    ).sort("approval_requested_at", -1).to_list(500)
+    return {"count": len(users), "users": users}
+
+
+@router.get("/admin/pending-users/count")
+async def pending_users_count(current_user: dict = Depends(get_current_user)):
+    """Bekleyen kullanıcı sayısı (badge için)"""
+    _require_admin(current_user)
+    n = await db.users.count_documents({"approval_status": "pending"})
+    return {"count": n}
+
+
+@router.post("/admin/pending-users/{user_id}/approve")
+async def approve_user(user_id: str, current_user: dict = Depends(get_current_user)):
+    """Bekleyen kullanıcıyı onayla → hesap aktif olur"""
+    _require_admin(current_user)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    result = await db.users.update_one(
+        {"id": user_id, "approval_status": "pending"},
+        {"$set": {
+            "approval_status": "approved",
+            "approval_decided_at": now_iso,
+            "approval_decided_by": current_user.get("username"),
+        }},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Bekleyen kullanıcı bulunamadı")
+
+    # Kullanıcının email'i geçmişte reddedilmiş olsa bile onaylandığından sayacı sıfırla
+    approved_user = await db.users.find_one({"id": user_id}, {"_id": 0, "email": 1})
+    if approved_user:
+        await db.rejected_registrations.delete_one({"email": approved_user["email"].lower().strip()})
+
+    return {"ok": True, "message": "Kullanıcı onaylandı"}
+
+
+@router.delete("/admin/pending-users/{user_id}/reject")
+async def reject_user(user_id: str, current_user: dict = Depends(get_current_user)):
+    """
+    Kullanıcı kayıt talebini reddet: kullanıcıyı sistemden sil ve
+    email adresinin ret sayacını artır. 3 kez üst üste reddedilen email
+    ilerideki register denemelerinde otomatik engellenir.
+    """
+    _require_admin(current_user)
+    user = await db.users.find_one({"id": user_id, "approval_status": "pending"}, {"_id": 0, "email": 1})
+    if not user:
+        raise HTTPException(status_code=404, detail="Bekleyen kullanıcı bulunamadı")
+
+    email_lc = user["email"].lower().strip()
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    # Ret sayacını artır
+    await db.rejected_registrations.update_one(
+        {"email": email_lc},
+        {
+            "$inc": {"count": 1},
+            "$setOnInsert": {"email": email_lc, "first_rejected_at": now_iso},
+            "$set": {"last_rejected_at": now_iso, "last_rejected_by": current_user.get("username")},
+        },
+        upsert=True,
+    )
+
+    # Kullanıcı kaydını sil
+    await db.users.delete_one({"id": user_id})
+
+    # Güncel ret sayısını dön
+    blocked = await db.rejected_registrations.find_one({"email": email_lc})
+    reject_count = blocked.get("count", 1) if blocked else 1
+
+    return {
+        "ok": True,
+        "message": "Kullanıcı kayıt talebi reddedildi ve hesap silindi.",
+        "email": email_lc,
+        "reject_count": reject_count,
+        "auto_blocked": reject_count >= 3,
+    }
+
 
 from pydantic import BaseModel
 from typing import Optional

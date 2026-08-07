@@ -19,7 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LayoutDashboard, FileText, Shield, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil, Megaphone } from 'lucide-react';
+import { LayoutDashboard, FileText, Shield, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, UserCheck, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil, Megaphone } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/utils/api';
 import LanguageSelector from '@/components/LanguageSelector';
@@ -40,6 +40,7 @@ const Layout = ({ children }) => {
   const [notifications, setNotifications] = React.useState([]);
   const [unreadCount, setUnreadCount] = React.useState(0);
   const [ziyaretciUnread, setZiyaretciUnread] = React.useState(0);
+  const [pendingUsersCount, setPendingUsersCount] = React.useState(0);
   const [notificationsOpen, setNotificationsOpen] = React.useState(false);
   const [selectedNotification, setSelectedNotification] = React.useState(null);
   const [showNotificationDetail, setShowNotificationDetail] = React.useState(false);
@@ -68,6 +69,12 @@ const Layout = ({ children }) => {
         setZiyaretciUnread(r.data?.count || 0);
       } catch {
         setZiyaretciUnread(0);
+      }
+      try {
+        const r = await api.get('/auth/admin/pending-users/count');
+        setPendingUsersCount(r.data?.count || 0);
+      } catch {
+        setPendingUsersCount(0);
       }
     }
   }, [user?.role]);
@@ -236,6 +243,7 @@ const Layout = ({ children }) => {
   // Admin panel only for admin
   if (user.role === 'admin') {
     navItems.push({ path: '/admin', label: t('nav.adminPanel'), shortLabel: 'Yönetim', icon: Shield });
+    navItems.push({ path: '/admin/pending-users', label: 'Kullanıcı Onayları', shortLabel: 'Onaylar', icon: UserCheck, badgeKey: 'pendingUsers' });
     navItems.push({ path: '/admin/mesajlar', label: 'Ziyaretçi Mesajları', shortLabel: 'Mesajlar', icon: Mail, badgeKey: 'ziyaretciUnread' });
     navItems.push({ path: '/admin/trash', label: 'Geri Dönüşüm Kutusu', shortLabel: 'Çöp Kutusu', icon: Trash2 });
   }
@@ -293,7 +301,7 @@ const Layout = ({ children }) => {
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.path);
-            const badgeCount = item.badgeKey === 'ziyaretciUnread' ? ziyaretciUnread : 0;
+            const badgeCount = item.badgeKey === 'ziyaretciUnread' ? ziyaretciUnread : item.badgeKey === 'pendingUsers' ? pendingUsersCount : 0;
             return (
               <button
                 key={item.path}
@@ -566,7 +574,7 @@ const Layout = ({ children }) => {
               {/* Nav Items */}
               {navItems.map((item) => {
                 const Icon = item.icon;
-                const badgeCount = item.badgeKey === 'ziyaretciUnread' ? ziyaretciUnread : 0;
+                const badgeCount = item.badgeKey === 'ziyaretciUnread' ? ziyaretciUnread : item.badgeKey === 'pendingUsers' ? pendingUsersCount : 0;
                 return (
                   <Button
                     key={item.path}

@@ -14,6 +14,7 @@ import Ayarlar from '@/pages/Ayarlar';
 import Makineler from '@/pages/Makineler';
 import CepheIskeleleri from '@/pages/CepheIskeleleri';
 import TrashPage from '@/pages/TrashPage';
+import PendingUsersPage from '@/pages/PendingUsersPage';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { Toaster } from '@/components/ui/sonner';
 
@@ -149,6 +150,14 @@ function App() {
               element={
                 <AdminRoute>
                   <TrashPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/pending-users"
+              element={
+                <AdminRoute>
+                  <PendingUsersPage />
                 </AdminRoute>
               }
             />

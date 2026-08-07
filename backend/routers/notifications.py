@@ -217,8 +217,8 @@ async def notify_admins_new_user(new_user_username: str, new_user_email: str):
     for admin in admins:
         notification = Notification(
             type=NotificationType.NEW_USER,
-            title="Yeni Kullanıcı Kaydı",
-            message=f"'{new_user_username}' ({new_user_email}) sisteme kayıt oldu.",
+            title="Yeni Kullanıcı Onay Talebi",
+            message=f"'{new_user_username}' ({new_user_email}) sisteme kayıt oldu ve onayınızı bekliyor.",
             sender_id=None,
             sender_username="Sistem",
             recipient_id=admin["id"]
