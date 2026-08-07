@@ -223,11 +223,18 @@ async def get_storage_usage(current_user: dict = Depends(get_current_user)):
     # Rapor sayısı (silinmişler hariç)
     rapor_count = await db.raporlar.count_documents({"is_deleted": {"$ne": True}})
 
-    # Kota
-    try:
-        quota_mb = int(os.environ.get("STORAGE_QUOTA_MB") or 0)
-    except ValueError:
-        quota_mb = 0
+    # Kota — önce DB'deki admin ayarı, yoksa env fallback
+    quota_setting = await db.ayarlar.find_one({"key": "storage_quota_mb"})
+    if quota_setting and quota_setting.get("value"):
+        try:
+            quota_mb = int(quota_setting["value"])
+        except (ValueError, TypeError):
+            quota_mb = 0
+    else:
+        try:
+            quota_mb = int(os.environ.get("STORAGE_QUOTA_MB") or 0)
+        except ValueError:
+            quota_mb = 0
     quota_bytes = quota_mb * 1024 * 1024
 
     total_used = media_bytes + db_bytes
@@ -246,3 +253,29 @@ async def get_storage_usage(current_user: dict = Depends(get_current_user)):
         "free_bytes": free,
         "usage_percent": round(usage_percent, 2) if usage_percent is not None else None,
     }
+
+
+class QuotaUpdate(__import__('pydantic').BaseModel):
+    quota_mb: int
+
+
+@router.put("/storage-quota")
+async def update_storage_quota(payload: QuotaUpdate, current_user: dict = Depends(get_current_user)):
+    """Depolama kotasını admin panelinden günceller (MB olarak). Yalnız admin."""
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Sadece admin depolama kotasını güncelleyebilir")
+    if payload.quota_mb < 100 or payload.quota_mb > 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Kota 100 MB ile 1 TB arasında olmalıdır")
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    await db.ayarlar.update_one(
+        {"key": "storage_quota_mb"},
+        {"$set": {
+            "key": "storage_quota_mb",
+            "value": int(payload.quota_mb),
+            "updated_at": now_iso,
+            "updated_by": current_user.get("username"),
+        }},
+        upsert=True,
+    )
+    return {"ok": True, "quota_mb": int(payload.quota_mb)}

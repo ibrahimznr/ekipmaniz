@@ -2,9 +2,10 @@
  * StorageUsageIndicator - Dashboard header'da kompakt depolama göstergesi.
  * Dosya (medya) + Veritabanı boyutlarını ayrı gösterir, toplam ve kalanı barla verir.
  */
-import React, { useEffect, useState } from 'react';
-import { HardDrive, Database, ImageIcon, Loader2, AlertTriangle } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { HardDrive, Database, ImageIcon, Loader2, AlertTriangle, Pencil, Check, X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { toast } from 'sonner';
 import api from '@/utils/api';
 
 const formatBytes = (bytes) => {
@@ -30,22 +31,48 @@ const textColor = (percent) => {
 };
 
 export default function StorageUsageIndicator() {
+  const user = useMemo(() => {
+    try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; }
+  }, []);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [quotaGb, setQuotaGb] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const r = await api.get('/dashboard/storage-usage');
-        setData(r.data);
-      } catch (e) {
-        setErr(true);
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
+  const load = async () => {
+    try {
+      const r = await api.get('/dashboard/storage-usage');
+      setData(r.data);
+    } catch (e) {
+      setErr(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const handleSaveQuota = async () => {
+    const gb = parseFloat(quotaGb);
+    if (isNaN(gb) || gb < 0.1 || gb > 1024) {
+      toast.error('Geçerli bir kota girin (0.1 GB - 1024 GB)');
+      return;
+    }
+    try {
+      setSaving(true);
+      const mb = Math.round(gb * 1024);
+      await api.put('/dashboard/storage-quota', { quota_mb: mb });
+      toast.success(`Depolama kotası ${gb} GB olarak güncellendi`);
+      setEditing(false);
+      await load();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Kota güncellenemedi');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -102,13 +129,68 @@ export default function StorageUsageIndicator() {
       </PopoverTrigger>
 
       <PopoverContent align="end" className="w-80 p-4" data-testid="storage-usage-popover">
-        <div className="flex items-center gap-2 mb-3">
-          <HardDrive className={`h-5 w-5 ${textColor(percent)}`} />
-          <div>
-            <h4 className="font-semibold text-gray-800 text-sm">Depolama Kullanımı</h4>
-            <p className="text-xs text-gray-500">Bulut belleği durumu</p>
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2">
+            <HardDrive className={`h-5 w-5 ${textColor(percent)}`} />
+            <div>
+              <h4 className="font-semibold text-gray-800 text-sm">Depolama Kullanımı</h4>
+              <p className="text-xs text-gray-500">Bulut belleği durumu</p>
+            </div>
           </div>
+          {user?.role === 'admin' && !editing && (
+            <button
+              type="button"
+              onClick={() => { setQuotaGb(((quota_bytes || 0) / (1024 ** 3)).toFixed(1)); setEditing(true); }}
+              className="p-1.5 rounded-md hover:bg-gray-100 text-gray-500 hover:text-gray-700"
+              title="Kotayı düzenle"
+              data-testid="storage-quota-edit-btn"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
+
+        {editing && user?.role === 'admin' && (
+          <div className="mb-3 p-3 border border-blue-200 bg-blue-50 rounded-lg" data-testid="storage-quota-edit-panel">
+            <label className="block text-xs font-medium text-blue-900 mb-1.5">
+              Yeni Kota (GB) — Emergent bulut planınızla eşleştirin
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                step="0.1"
+                min="0.1"
+                max="1024"
+                value={quotaGb}
+                onChange={(e) => setQuotaGb(e.target.value)}
+                className="flex-1 h-8 px-2 text-sm border border-blue-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-400"
+                data-testid="storage-quota-input"
+                autoFocus
+              />
+              <button
+                onClick={handleSaveQuota}
+                disabled={saving}
+                className="h-8 w-8 flex items-center justify-center rounded bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+                title="Kaydet"
+                data-testid="storage-quota-save-btn"
+              >
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              </button>
+              <button
+                onClick={() => setEditing(false)}
+                disabled={saving}
+                className="h-8 w-8 flex items-center justify-center rounded bg-gray-200 text-gray-700 hover:bg-gray-300"
+                title="İptal"
+                data-testid="storage-quota-cancel-btn"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-[11px] text-blue-800 mt-1.5">
+              Emergent panelinden bulutu genişlettiğinizde bu değeri de güncelleyin.
+            </p>
+          </div>
+        )}
 
         {hasQuota ? (
           <div className="mb-4">

@@ -37,7 +37,7 @@ async def export_excel_selected(request: ExcelExportRequest, current_user: dict 
     if not request.rapor_ids:
         raise HTTPException(status_code=400, detail="En az bir rapor seçilmelidir")
     
-    raporlar = await db.raporlar.find({"id": {"$in": request.rapor_ids}}, {"_id": 0}).to_list(10000)
+    raporlar = await db.raporlar.find({"id": {"$in": request.rapor_ids}, "is_deleted": {"$ne": True}}, {"_id": 0}).to_list(10000)
     
     if not raporlar:
         raise HTTPException(status_code=404, detail="Seçilen raporlar bulunamadı")
@@ -465,8 +465,8 @@ async def export_excel_filtered(request: FilteredExcelExportRequest, current_use
 
 @router.get("/export-all")
 async def export_excel(current_user: dict = Depends(get_current_user)):
-    """Tüm raporları Excel'e aktar"""
-    raporlar = await db.raporlar.find({}, {"_id": 0}).to_list(10000)
+    """Tüm raporları Excel'e aktar (silinmişler hariç)"""
+    raporlar = await db.raporlar.find({"is_deleted": {"$ne": True}}, {"_id": 0}).to_list(10000)
     
     wb = Workbook()
     ws = wb.active

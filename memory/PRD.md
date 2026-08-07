@@ -294,6 +294,18 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
     - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
 
+39. **Depolama Kotası Dinamik + Excel Seçili Export Onaylı** (07 Ağustos 2026):
+    - **Kota**: Kullanıcı Emergent panelinden bulut belleğini 2GB → 4GB'a çıkardı ama dashboard hâlâ 2GB gösteriyordu.
+      - `backend/.env` `STORAGE_QUOTA_MB=4096` yapıldı.
+      - `dashboard.py` artık önce `db.ayarlar.find_one({key: 'storage_quota_mb'})` DB ayarını okuyor, yoksa env'e fallback yapıyor.
+      - Yeni endpoint `PUT /api/dashboard/storage-quota` (admin, 100 MB – 1 TB arası). Ayar DB'ye upsert edilir.
+      - `StorageUsageIndicator` popover'ına admin için `Pencil` ikonlu inline edit paneli eklendi (GB girişi, Kaydet/İptal). Bulut planı büyüdüğünde kullanıcı env dokunmadan UI'dan güncelleyebilir.
+    - **Excel Export**: Rapor seçmeden "Excel İndir" tıklanınca hepsi iniyordu, seçili raporları ignore ediyordu.
+      - `handleExportExcel`: `selectedRaporlar.length > 0` iken `POST /api/excel/export` (`rapor_ids`) çağırıyor; seçim yoksa profesyonel `AlertDialog` açıyor. Onay verilince `GET /api/excel/export-all` çalışıyor.
+      - Dialog: yeşil FileDown ikon + "Excel Aktarımı" başlığı + "Henüz aktarılacak bir **rapor seçmediniz**." + kalan rapor sayısıyla "**{N}** raporun tamamını aktararak indirmemi ister misiniz?" + kullanıcıya ipucu kutusu + "Vazgeç" / "Evet, Tümünü Aktar" butonları (loading state ile).
+      - Backend `POST /excel/export` ve `GET /excel/export-all` sorgularına `is_deleted != true` filtresi eklendi.
+    - **Doğrulama (preview)**: Dashboard indicator "1.4 MB / 4.00 GB" gösteriyor; PUT /storage-quota 200 döndü; POST /excel/export {rapor_ids: 2 id} → 3 satırlı xlsx (başlık+2 rapor); UI dialog 3 screenshot'ta doğru render edildi (varsayılan popover, edit paneli, excel dialog).
+
 38. **Toplu PDF Cloudflare 524 Timeout Fix — Streaming ZIP** (05 Ağustos 2026):
     - Kullanıcı raporu (production ekipmaniz.com, 21 rapor seçili): "The origin web server did not respond to Cloudflare within the allowed time" — bulk PDF üretimi 100 sn'yi aşıyordu ve Cloudflare 524 döndürüyordu.
     - Root cause: `POST /api/raporlar/bulk-pdf` tüm PDF'leri in-memory `io.BytesIO` buffer'a yazıp bitirdikten sonra `StreamingResponse` dönüyordu → response bytes akmaya başlayana kadar tüm CPU-bound iş tamamlanıyor, Cloudflare timeout hitiyordu. Ayrıca senkron `render_single_pdf/render_merged_pdf` çağrıları asyncio event loop'u bloklıyordu.

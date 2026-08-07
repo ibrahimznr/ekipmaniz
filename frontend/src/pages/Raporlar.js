@@ -71,6 +71,7 @@ const Raporlar = () => {
   const [selectedRapor, setSelectedRapor] = useState(null);
   const [deleteRaporId, setDeleteRaporId] = useState(null);
   const [selectedRaporlar, setSelectedRaporlar] = useState([]);
+  const [excelExportDialog, setExcelExportDialog] = useState({ open: false, exporting: false });
   const [user, setUser] = useState(null);
   const [zipLoading, setZipLoading] = useState(false);
   const [bulkPdfLoading, setBulkPdfLoading] = useState(false);
@@ -450,21 +451,42 @@ const Raporlar = () => {
   };
 
   const handleExportExcel = async () => {
+    // Rapor seçilmediyse profesyonel onay dialogu göster
+    if (selectedRaporlar.length === 0) {
+      setExcelExportDialog({ open: true, exporting: false });
+      return;
+    }
+    // Seçili raporları export et
+    await performExcelExport(selectedRaporlar);
+  };
+
+  const performExcelExport = async (raporIds) => {
     try {
       const token = localStorage.getItem('token');
-      const response = await axios.get(`${API}/excel/export-all`, {
+      const isAll = !raporIds || raporIds.length === 0;
+      const url = isAll ? `${API}/excel/export-all` : `${API}/excel/export`;
+      const config = {
         headers: { Authorization: `Bearer ${token}` },
         responseType: 'blob',
-      });
-      
-      const filename = `raporlar_${new Date().toISOString().split('T')[0]}.xlsx`;
+      };
+      const response = isAll
+        ? await axios.get(url, config)
+        : await axios.post(url, { rapor_ids: raporIds }, config);
+
+      const label = isAll ? 'tum_raporlar' : `secili_${raporIds.length}_rapor`;
+      const filename = `${label}_${new Date().toISOString().split('T')[0]}.xlsx`;
       const saved = await downloadExcel(new Blob([response.data]), filename);
-      
+
       if (saved) {
-        showNotification('success', 'Excel dosyası indirildi');
+        showNotification(
+          'success',
+          isAll
+            ? 'Tüm raporlar Excel dosyasına aktarıldı'
+            : `${raporIds.length} seçili rapor Excel dosyasına aktarıldı`
+        );
       }
     } catch (error) {
-      showNotification('error', 'Excel export başarısız');
+      showNotification('error', error?.response?.data?.detail || 'Excel export başarısız');
     }
   };
 
@@ -1181,6 +1203,61 @@ const Raporlar = () => {
               data-testid="confirm-delete-button"
             >
               Sil
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Excel Export Confirmation Dialog (when nothing selected) */}
+      <AlertDialog
+        open={excelExportDialog.open}
+        onOpenChange={(o) => !excelExportDialog.exporting && setExcelExportDialog({ open: o, exporting: false })}
+      >
+        <AlertDialogContent data-testid="excel-export-confirm-dialog">
+          <AlertDialogHeader>
+            <div className="mx-auto sm:mx-0 mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-100">
+              <FileDown className="h-6 w-6 text-emerald-700" />
+            </div>
+            <AlertDialogTitle className="text-center sm:text-left">Excel Aktarımı</AlertDialogTitle>
+            <AlertDialogDescription className="text-center sm:text-left">
+              <span className="block text-slate-700">
+                Henüz aktarılacak bir <strong>rapor seçmediniz</strong>.
+              </span>
+              <span className="mt-2 block text-slate-600 text-sm">
+                Şu anda listelenmekte olan <strong>{raporlar.length}</strong> raporun tamamını
+                Excel dosyasına aktararak indirmemi ister misiniz?
+              </span>
+              <span className="mt-3 block rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-600">
+                <strong>İpucu:</strong> Yalnızca belirli raporları dışa aktarmak için önce sol taraftaki
+                onay kutularından raporları seçin, ardından "Excel'e Aktar"a tekrar tıklayın.
+              </span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={excelExportDialog.exporting} data-testid="excel-export-cancel-btn">
+              Vazgeç
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={excelExportDialog.exporting}
+              onClick={async () => {
+                setExcelExportDialog({ open: true, exporting: true });
+                await performExcelExport(null);
+                setExcelExportDialog({ open: false, exporting: false });
+              }}
+              className="bg-emerald-600 hover:bg-emerald-700"
+              data-testid="excel-export-confirm-btn"
+            >
+              {excelExportDialog.exporting ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Hazırlanıyor…
+                </>
+              ) : (
+                <>
+                  <FileDown className="h-4 w-4 mr-2" />
+                  Evet, Tümünü Aktar
+                </>
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
