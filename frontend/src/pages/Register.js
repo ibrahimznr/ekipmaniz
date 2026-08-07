@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { toast } from 'sonner';
-import { UserPlus, ArrowLeft, Mail, CheckCircle, XCircle, FileText, ScrollText } from 'lucide-react';
+import { UserPlus, ArrowLeft, Mail, CheckCircle, XCircle, FileText, ScrollText, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -39,13 +39,45 @@ const Register = () => {
   });
   const [loading, setLoading] = useState(false);
   const [showVerificationDialog, setShowVerificationDialog] = useState(false);
-  const [showFirmaNotFoundDialog, setShowFirmaNotFoundDialog] = useState(false);
   const [showAgreementDialog, setShowAgreementDialog] = useState(false);
   const [agreementAccepted, setAgreementAccepted] = useState(false);
   const [agreementContent, setAgreementContent] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [verifyingCode, setVerifyingCode] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
+
+  // ─── Matematik CAPTCHA (robot doğrulama) ───────────────────────────────
+  // 4 işlemden birini rastgele seç (+, -, ×, ÷) ve her seferinde farklı sayılar üret.
+  const generateCaptcha = () => {
+    const ops = ['+', '-', '×', '÷'];
+    const op = ops[Math.floor(Math.random() * ops.length)];
+    let a, b, answer;
+    if (op === '+') {
+      a = Math.floor(Math.random() * 40) + 5;
+      b = Math.floor(Math.random() * 40) + 5;
+      answer = a + b;
+    } else if (op === '-') {
+      a = Math.floor(Math.random() * 40) + 20;
+      b = Math.floor(Math.random() * (a - 5)) + 1;
+      answer = a - b;
+    } else if (op === '×') {
+      a = Math.floor(Math.random() * 9) + 2;
+      b = Math.floor(Math.random() * 9) + 2;
+      answer = a * b;
+    } else {
+      // ÷ — sonuç tam sayı olsun
+      answer = Math.floor(Math.random() * 9) + 2;
+      b = Math.floor(Math.random() * 9) + 2;
+      a = answer * b;
+    }
+    return { a, b, op, answer };
+  };
+  const [captcha, setCaptcha] = useState(() => generateCaptcha());
+  const [captchaInput, setCaptchaInput] = useState('');
+  const refreshCaptcha = () => {
+    setCaptcha(generateCaptcha());
+    setCaptchaInput('');
+  };
 
   // Fetch user agreement on mount
   useEffect(() => {
@@ -72,6 +104,14 @@ const Register = () => {
       return;
     }
 
+    // Robot doğrulama (matematik CAPTCHA)
+    const userAnswer = parseInt(captchaInput, 10);
+    if (isNaN(userAnswer) || userAnswer !== captcha.answer) {
+      toast.error('Robot doğrulama başarısız. Lütfen işlem sonucunu doğru girin.');
+      refreshCaptcha();
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -85,15 +125,8 @@ const Register = () => {
       setShowVerificationDialog(true);
     } catch (error) {
       const detail = error.response?.data?.detail || '';
-      if (
-        detail === 'FIRMA_NOT_FOUND' ||
-        detail === "Ekipmanİz'de böyle bir firma yok" ||
-        detail.toLowerCase().includes('firma yok')
-      ) {
-        setShowFirmaNotFoundDialog(true);
-      } else {
-        toast.error(detail || 'Kayıt başarısız');
-      }
+      toast.error(detail || 'Kayıt başarısız');
+      refreshCaptcha();
     } finally {
       setLoading(false);
     }
@@ -292,9 +325,6 @@ const Register = () => {
                     className="h-11 border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
                     data-testid="firma-input"
                   />
-                  <p className="text-xs text-gray-500 mt-1">
-                    * Firma adı Ekipmanİz sisteminde kayıtlı olmalıdır
-                  </p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password" className="font-medium" style={{ color: '#1e40af' }}>Şifre</Label>
@@ -323,6 +353,48 @@ const Register = () => {
                     className="h-11 border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
                     data-testid="password-confirm-input"
                   />
+                </div>
+
+                {/* Matematik CAPTCHA — robot doğrulama */}
+                <div className="space-y-2 pt-1" data-testid="math-captcha-block">
+                  <Label htmlFor="captcha_input" className="font-medium flex items-center gap-1.5" style={{ color: '#1e40af' }}>
+                    <ShieldCheck className="h-4 w-4" />
+                    Robot Doğrulama *
+                  </Label>
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 h-11 px-3 rounded-md border border-blue-200 bg-blue-50 select-none">
+                      <span
+                        className="font-mono text-lg font-bold text-blue-900 tracking-wide"
+                        data-testid="math-captcha-question"
+                      >
+                        {captcha.a} {captcha.op} {captcha.b} = ?
+                      </span>
+                      <button
+                        type="button"
+                        onClick={refreshCaptcha}
+                        className="p-1 rounded hover:bg-blue-100 text-blue-700"
+                        title="Yeni işlem üret"
+                        data-testid="math-captcha-refresh"
+                      >
+                        <RefreshCw className="h-4 w-4" />
+                      </button>
+                    </div>
+                    <Input
+                      id="captcha_input"
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="Sonuç"
+                      value={captchaInput}
+                      onChange={(e) => setCaptchaInput(e.target.value.replace(/[^\-0-9]/g, ''))}
+                      required
+                      autoComplete="off"
+                      className="h-11 flex-1 border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+                      data-testid="math-captcha-input"
+                    />
+                  </div>
+                  <p className="text-xs text-gray-500">
+                    Yukarıdaki dört işlem sorusunun sonucunu girin. Her yenilemede sorular değişir.
+                  </p>
                 </div>
 
                 {/* User Agreement Checkbox */}
@@ -441,44 +513,6 @@ const Register = () => {
                   Doğrula
                 </>
               )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Firma Not Found Dialog */}
-      <Dialog open={showFirmaNotFoundDialog} onOpenChange={setShowFirmaNotFoundDialog}>
-        <DialogContent className="sm:max-w-md text-center" data-testid="firma-not-found-dialog">
-          <DialogHeader>
-            <DialogTitle className="text-center text-2xl text-red-600">
-              Kayıt Yapılamadı
-            </DialogTitle>
-          </DialogHeader>
-          <div className="py-6">
-            <div className="mb-4">
-              <XCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
-            </div>
-            <p className="text-gray-700 text-lg mb-2">
-              <strong>"{formData.firma_adi}"</strong> adlı firma
-            </p>
-            <p className="text-gray-600">
-              Ekipmanİz sisteminde kayıtlı değil.
-            </p>
-            <p className="text-sm text-gray-500 mt-4">
-              Lütfen firma adınızı kontrol edin veya sisteminizin yöneticisi ile iletişime geçin.
-            </p>
-          </div>
-          <DialogFooter className="flex justify-center">
-            <Button
-              onClick={() => {
-                setShowFirmaNotFoundDialog(false);
-                navigate('/login');
-              }}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-8"
-              data-testid="firma-not-found-exit-button"
-            >
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Giriş Sayfasına Dön
             </Button>
           </DialogFooter>
         </DialogContent>

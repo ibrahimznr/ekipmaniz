@@ -75,23 +75,10 @@ async def register(user_create: UserCreate):
     if len(user_create.password) < 6:
         raise HTTPException(status_code=400, detail="Şifre en az 6 karakter olmalıdır")
     
-    # Firma adını projeler koleksiyonunda kontrol et (admin panelinden eklenen projelerin firma_adi'lerine göre)
-    # Case-insensitive ve baştaki/sondaki boşlukları tolere et
+    # Firma adı sadece boş olmasın kontrolü — sistemde kayıtlı olma zorunluluğu kaldırıldı.
     firma_input = (user_create.firma_adi or "").strip()
     if not firma_input:
         raise HTTPException(status_code=400, detail="Firma adı zorunludur")
-
-    # Tam eşleşme (case-insensitive)
-    firma_regex = {"$regex": f"^{__import__('re').escape(firma_input)}$", "$options": "i"}
-    firma_exists = await db.projeler.find_one(
-        {"firma_adi": firma_regex},
-        {"_id": 0, "firma_adi": 1}
-    )
-    if not firma_exists:
-        raise HTTPException(
-            status_code=404,
-            detail="Ekipmanİz'de böyle bir firma yok"
-        )
     
     existing_email = await db.users.find_one({"email": user_create.email})
     if existing_email:

@@ -294,6 +294,18 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
     - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
 
+41. **Register CAPTCHA — Firma Doğrulaması Kaldırıldı, Matematik Robot Doğrulaması Eklendi** (07 Ağustos 2026):
+    - Kullanıcı: Sistemdeki projelerle firma-adı eşleştirme kaldırılsın, yerine her seferinde rastgele 4-işlem sorusu üreten robot doğrulama gelsin.
+    - **Backend** (`routers/auth.py` register): `projeler` koleksiyonuna karşı yapılan case-insensitive firma-name lookup + "Ekipmanİz'de böyle bir firma yok" 404 error kaldırıldı. Şimdi yalnızca `firma_adi` boş olmama kontrolü var.
+    - **Frontend** (`pages/Register.js`):
+      - `generateCaptcha()`: +, −, ×, ÷ dört işlemden birini rastgele seçip 2-49 arası tamsayılarla soru üretiyor. Bölmede sonuç garantili tam sayı (a = answer × b).
+      - Form üzerine "Robot Doğrulama *" kutusu eklendi: mavi zeminli monospace soru + yenile (RefreshCw) butonu + yanında cevap input'u.
+      - Submit'te önce CAPTCHA kontrol ediliyor; yanlışsa toast + otomatik yeni soru. Başarısız API çağrılarında da soru yenileniyor.
+      - Eski "Firma Not Found" dialog'u + `showFirmaNotFoundDialog` state + firma altındaki "sisteminde kayıtlı olmalıdır" hint yazısı kaldırıldı.
+    - **Doğrulama**:
+      - UI: 4 art arda yenilemede farklı sorular geldi: `35 - 7`, `31 + 38`, `42 - 34`, `48 ÷ 8`. Hint yazısı gitti.
+      - API: `POST /api/auth/register {firma_adi: "YENI FIRMA XYZ"}` (sistemde olmayan firma) → **HTTP 200** ile viewer kullanıcı oluşturuldu.
+
 40. **Firma Bazlı Veri İzolasyonu — Admin Dışı Herkes Kendi Firmasını Görsün** (07 Ağustos 2026):
     - Kullanıcı: "programda kayıtlı üyelere sadece programa kayıt olunurken hangi firma ile kayıt olunduysa sadece o firmanın raporlarını, iskele bileşenleri, makineler, cephe iskelesi verilerini göster. harici firmanın verilerini admin dışında kimse görmesin."
     - Kural: `role != "admin"` ise ve `user.firma_adi` set ise, tüm liste/detay/update/delete/export sorguları o firmayla scope'lanır. Admin unrestricted.
