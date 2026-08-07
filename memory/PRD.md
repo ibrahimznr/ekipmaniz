@@ -294,6 +294,22 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
     - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
 
+40. **Firma Bazlı Veri İzolasyonu — Admin Dışı Herkes Kendi Firmasını Görsün** (07 Ağustos 2026):
+    - Kullanıcı: "programda kayıtlı üyelere sadece programa kayıt olunurken hangi firma ile kayıt olunduysa sadece o firmanın raporlarını, iskele bileşenleri, makineler, cephe iskelesi verilerini göster. harici firmanın verilerini admin dışında kimse görmesin."
+    - Kural: `role != "admin"` ise ve `user.firma_adi` set ise, tüm liste/detay/update/delete/export sorguları o firmayla scope'lanır. Admin unrestricted.
+    - **Backend değişiklikleri**:
+      - `raporlar.py`: List (`firma == user.firma_adi`), get_by_id, update, delete (soft), bulk-pdf, zip-export tüm sorgular scope'landı. Arama regex'i de firma-and'li.
+      - `makineler.py`: List, get_by_id, excel-export scope'landı.
+      - `iskele.py`: List, get_by_id, update, excel-export önceki `role == viewer` kontrolü → `role != admin`.
+      - `cephe_iskeleleri.py`: `_user_scope_project_ids(current_user)` helper eklendi — admin dışı kullanıcının `firma_adi`'na sahip projelerin `proje_id` listesini bulup `cephe_iskeleleri.find({"proje_id": {"$in": ids}})` uyguluyor. List + get_by_id scope'landı.
+      - `dashboard.py`: `base_query` ve `iskele_query` scope'ları `viewer` → `!= admin`.
+      - `excel.py`: `POST /excel/export` (seçili), `POST /excel/export-filtered`, `GET /excel/export-all` hepsi admin dışı için `firma = user.firma_adi` enjekte ediyor.
+    - **Doğrulama (curl + UI)**:
+      - Inspector `inspector@example.com` (firma_adi=DORA YAPI): GET /raporlar → 1 kayıt (DORA YAPI); iskele/makine/cephe → 0 (o firmaya ait ekipman yok).
+      - Cross-firma URL erişimi (`GET /api/raporlar/{TEST_Firma_id}`) → **HTTP 404 "Rapor bulunamadı"**; DELETE aynı → 404.
+      - Admin: GET /raporlar → 5 kayıt, 3 firma (Trash Test / DORA YAPI / TEST Firma) — tümü görünüyor.
+      - UI screenshot: aslankral loginli, sayfa "1 rapor bulundu", sadece PK2026-BAY001 (DORA YAPI) görünüyor.
+
 39. **Depolama Kotası Dinamik + Excel Seçili Export Onaylı** (07 Ağustos 2026):
     - **Kota**: Kullanıcı Emergent panelinden bulut belleğini 2GB → 4GB'a çıkardı ama dashboard hâlâ 2GB gösteriyordu.
       - `backend/.env` `STORAGE_QUOTA_MB=4096` yapıldı.

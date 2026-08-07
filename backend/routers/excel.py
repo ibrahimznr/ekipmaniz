@@ -38,6 +38,9 @@ async def export_excel_selected(request: ExcelExportRequest, current_user: dict 
         raise HTTPException(status_code=400, detail="En az bir rapor seçilmelidir")
     
     raporlar = await db.raporlar.find({"id": {"$in": request.rapor_ids}, "is_deleted": {"$ne": True}}, {"_id": 0}).to_list(10000)
+    # Admin dışı kullanıcılar sadece kendi firmalarının raporlarını export edebilir
+    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
+        raporlar = [r for r in raporlar if r.get("firma") == current_user["firma_adi"]]
     
     if not raporlar:
         raise HTTPException(status_code=404, detail="Seçilen raporlar bulunamadı")
@@ -108,13 +111,16 @@ async def export_excel_filtered(request: FilteredExcelExportRequest, current_use
     """Filtrelenmiş raporları Dashboard görünümünde Excel'e aktar"""
     
     # Build query based on filters
-    query = {}
+    query = {"is_deleted": {"$ne": True}}
     if request.proje_id and request.proje_id != 'all':
         query["proje_id"] = request.proje_id
     if request.sehir and request.sehir != 'all':
         query["sehir"] = request.sehir
     if request.firma and request.firma != 'all':
         query["firma"] = request.firma
+    # Admin dışı kullanıcılar sadece kendi firmalarının raporlarını export edebilir
+    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
+        query["firma"] = current_user["firma_adi"]
     
     raporlar = await db.raporlar.find(query, {"_id": 0}).to_list(10000)
     
@@ -465,8 +471,11 @@ async def export_excel_filtered(request: FilteredExcelExportRequest, current_use
 
 @router.get("/export-all")
 async def export_excel(current_user: dict = Depends(get_current_user)):
-    """Tüm raporları Excel'e aktar (silinmişler hariç)"""
-    raporlar = await db.raporlar.find({"is_deleted": {"$ne": True}}, {"_id": 0}).to_list(10000)
+    """Tüm raporları Excel'e aktar (silinmişler hariç, admin dışı: kendi firma)"""
+    query = {"is_deleted": {"$ne": True}}
+    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
+        query["firma"] = current_user["firma_adi"]
+    raporlar = await db.raporlar.find(query, {"_id": 0}).to_list(10000)
     
     wb = Workbook()
     ws = wb.active

@@ -31,7 +31,7 @@ async def get_dashboard_stats(
 
     base_query = {"is_deleted": {"$ne": True}}
     user_firma = current_user.get("firma_adi")
-    if user_firma and current_user.get("role") == "viewer":
+    if user_firma and current_user.get("role") != "admin":
         base_query["firma"] = user_firma
     if project_id and project_id not in ("all", ""):
         base_query["proje_id"] = project_id
@@ -118,7 +118,7 @@ async def get_dashboard_stats(
 
     # İskele stats
     iskele_query = {"is_deleted": {"$ne": True}}
-    if current_user.get("role") == "viewer" and current_user.get("firma_adi"):
+    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
         iskele_query["firma_adi"] = current_user.get("firma_adi")
     if project_id and project_id not in ("all", ""):
         iskele_query["proje_id"] = project_id

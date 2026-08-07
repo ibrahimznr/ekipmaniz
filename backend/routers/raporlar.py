@@ -70,7 +70,8 @@ async def get_raporlar(
         query["proje_id"] = proje_id
     
     user_firma = current_user.get("firma_adi")
-    if user_firma and current_user.get("role") == "viewer":
+    is_admin = current_user.get("role") == "admin"
+    if not is_admin and user_firma:
         query["firma"] = user_firma
     elif firma:
         query["firma"] = firma
@@ -78,7 +79,7 @@ async def get_raporlar(
     if arama:
         # ReDoS/regex-injection önlemek için kullanıcı girişini escape et
         arama_escaped = re.escape(arama)
-        if user_firma and current_user.get("role") == "viewer":
+        if not is_admin and user_firma:
             query["$and"] = [
                 {"firma": user_firma},
                 {"$or": [
@@ -123,7 +124,11 @@ async def get_raporlar(
 
 @router.get("/{rapor_id}", response_model=Rapor)
 async def get_rapor(rapor_id: str, current_user: dict = Depends(get_current_user)):
-    rapor = await db.raporlar.find_one({"id": rapor_id, "is_deleted": {"$ne": True}}, {"_id": 0})
+    query = {"id": rapor_id, "is_deleted": {"$ne": True}}
+    # Admin dışındaki kullanıcılar sadece kendi firmalarının raporlarını görebilir
+    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
+        query["firma"] = current_user["firma_adi"]
+    rapor = await db.raporlar.find_one(query, {"_id": 0})
     if not rapor:
         raise HTTPException(status_code=404, detail="Rapor bulunamadı")
     
@@ -249,7 +254,11 @@ async def update_rapor(
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Rapor düzenleme yetkiniz yok")
     
-    rapor = await db.raporlar.find_one({"id": rapor_id}, {"_id": 0})
+    # Firma scope: admin dışı yalnız kendi firmasının raporlarını düzenleyebilir
+    scope = {"id": rapor_id}
+    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
+        scope["firma"] = current_user["firma_adi"]
+    rapor = await db.raporlar.find_one(scope, {"_id": 0})
     if not rapor:
         raise HTTPException(status_code=404, detail="Rapor bulunamadı")
 
@@ -290,10 +299,15 @@ async def delete_rapor(rapor_id: str, current_user: dict = Depends(get_current_u
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Rapor silme yetkiniz yok")
 
+    # Firma scope: admin dışı yalnız kendi firmasının raporlarını silebilir
+    scope = {"id": rapor_id, "is_deleted": {"$ne": True}}
+    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
+        scope["firma"] = current_user["firma_adi"]
+
     # Soft delete — kayıt geri dönüşüm kutusuna taşınır
     now_iso = datetime.now(timezone.utc).isoformat()
     result = await db.raporlar.update_one(
-        {"id": rapor_id, "is_deleted": {"$ne": True}},
+        scope,
         {"$set": {
             "is_deleted": True,
             "deleted_at": now_iso,
@@ -343,10 +357,11 @@ async def bulk_pdf_raporlar(
     if len(rapor_ids) > 100:
         raise HTTPException(status_code=400, detail="En fazla 100 rapor seçilebilir")
 
-    # Raporları çek (seçim sırasını koru, silinmişleri atla)
-    raporlar_raw = await db.raporlar.find(
-        {"id": {"$in": rapor_ids}, "is_deleted": {"$ne": True}}, {"_id": 0}
-    ).to_list(100)
+    # Raporları çek (seçim sırasını koru, silinmişleri atla, firma scope)
+    bulk_query = {"id": {"$in": rapor_ids}, "is_deleted": {"$ne": True}}
+    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
+        bulk_query["firma"] = current_user["firma_adi"]
+    raporlar_raw = await db.raporlar.find(bulk_query, {"_id": 0}).to_list(100)
     if not raporlar_raw:
         raise HTTPException(status_code=404, detail="Seçilen raporlar bulunamadı")
     by_id = {r["id"]: r for r in raporlar_raw}
@@ -502,8 +517,11 @@ async def zip_export_raporlar(
     if len(rapor_ids) > 100:
         raise HTTPException(status_code=400, detail="En fazla 100 rapor seçilebilir")
     
-    # Seçilen raporları getir (silinmişleri atla)
-    raporlar = await db.raporlar.find({"id": {"$in": rapor_ids}, "is_deleted": {"$ne": True}}, {"_id": 0}).to_list(100)
+    # Seçilen raporları getir (silinmişleri atla, firma scope)
+    zip_query = {"id": {"$in": rapor_ids}, "is_deleted": {"$ne": True}}
+    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
+        zip_query["firma"] = current_user["firma_adi"]
+    raporlar = await db.raporlar.find(zip_query, {"_id": 0}).to_list(100)
     
     if not raporlar:
         raise HTTPException(status_code=404, detail="Seçilen raporlar bulunamadı")

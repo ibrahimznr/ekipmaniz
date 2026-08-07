@@ -327,7 +327,7 @@ async def get_iskele_bilesenleri(
     limit: int = 500
 ):
     query = {"is_deleted": {"$ne": True}}
-    if current_user.get("role") == "viewer" and current_user.get("firma_adi"):
+    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
         query["firma_adi"] = current_user.get("firma_adi")
     
     bilesenleri = await db.iskele_bilesenleri.find(query, {"_id": 0}).to_list(limit)
@@ -367,7 +367,10 @@ async def get_iskele_bileseni(
     bilesen_id: str,
     current_user: dict = Depends(get_current_user)
 ):
-    bilesen = await db.iskele_bilesenleri.find_one({"id": bilesen_id, "is_deleted": {"$ne": True}}, {"_id": 0})
+    query = {"id": bilesen_id, "is_deleted": {"$ne": True}}
+    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
+        query["firma_adi"] = current_user["firma_adi"]
+    bilesen = await db.iskele_bilesenleri.find_one(query, {"_id": 0})
     if not bilesen:
         raise HTTPException(status_code=404, detail="İskele bileşeni bulunamadı")
     return bilesen
@@ -381,7 +384,10 @@ async def update_iskele_bileseni(
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="İskele bileşeni güncelleme yetkiniz yok")
     
-    existing = await db.iskele_bilesenleri.find_one({"id": bilesen_id, "is_deleted": {"$ne": True}}, {"_id": 0})
+    exist_query = {"id": bilesen_id, "is_deleted": {"$ne": True}}
+    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
+        exist_query["firma_adi"] = current_user["firma_adi"]
+    existing = await db.iskele_bilesenleri.find_one(exist_query, {"_id": 0})
     if not existing:
         raise HTTPException(status_code=404, detail="İskele bileşeni bulunamadı")
     
@@ -452,7 +458,7 @@ async def bulk_delete_iskele_bilesenleri_route(
 @router.get("/iskele-bilesenleri/excel/export")
 async def export_iskele_excel(current_user: dict = Depends(get_current_user)):
     query = {"is_deleted": {"$ne": True}}
-    if current_user.get("role") == "viewer" and current_user.get("firma_adi"):
+    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
         query["firma_adi"] = current_user.get("firma_adi")
     
     bilesenleri = await db.iskele_bilesenleri.find(query, {"_id": 0}).to_list(1000)

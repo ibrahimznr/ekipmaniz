@@ -8,10 +8,28 @@ from database import db
 
 router = APIRouter(prefix="/cephe-iskeleleri", tags=["Cephe İskeleleri"])
 
+async def _user_scope_project_ids(current_user: dict):
+    """
+    Admin dışı kullanıcılar için, kullanıcının firma_adi'sine bağlı proje_id listesini döndürür.
+    Admin veya firma_adi'si olmayan kullanıcı için None döner (filtre uygulanmaz).
+    """
+    if current_user.get("role") == "admin":
+        return None
+    firma = current_user.get("firma_adi")
+    if not firma:
+        return None
+    projeler = await db.projeler.find({"firma_adi": firma}, {"_id": 0, "id": 1}).to_list(10000)
+    return [p["id"] for p in projeler]
+
+
 @router.get("", response_model=List[CepheIskelesi])
 async def get_cephe_iskeleleri(current_user: dict = Depends(get_current_user)):
-    """Tüm cephe iskelelerini listele"""
-    iskeleleri = await db.cephe_iskeleleri.find({"is_deleted": {"$ne": True}}, {"_id": 0}).to_list(1000)
+    """Tüm cephe iskelelerini listele (admin dışı: kullanıcının firmasına ait projelerin iskeleleri)"""
+    query = {"is_deleted": {"$ne": True}}
+    scope_ids = await _user_scope_project_ids(current_user)
+    if scope_ids is not None:
+        query["proje_id"] = {"$in": scope_ids}
+    iskeleleri = await db.cephe_iskeleleri.find(query, {"_id": 0}).to_list(1000)
     for iskele in iskeleleri:
         if isinstance(iskele.get('created_at'), str):
             iskele['created_at'] = datetime.fromisoformat(iskele['created_at'])
@@ -21,8 +39,12 @@ async def get_cephe_iskeleleri(current_user: dict = Depends(get_current_user)):
 
 @router.get("/{iskele_id}", response_model=CepheIskelesi)
 async def get_cephe_iskelesi(iskele_id: str, current_user: dict = Depends(get_current_user)):
-    """Tek bir cephe iskelesini ID ile getir"""
-    iskele = await db.cephe_iskeleleri.find_one({"id": iskele_id, "is_deleted": {"$ne": True}}, {"_id": 0})
+    """Tek bir cephe iskelesini ID ile getir (admin dışı: firma bazlı proje scope)"""
+    query = {"id": iskele_id, "is_deleted": {"$ne": True}}
+    scope_ids = await _user_scope_project_ids(current_user)
+    if scope_ids is not None:
+        query["proje_id"] = {"$in": scope_ids}
+    iskele = await db.cephe_iskeleleri.find_one(query, {"_id": 0})
     if not iskele:
         raise HTTPException(status_code=404, detail="Cephe iskelesi bulunamadı")
     if isinstance(iskele.get('created_at'), str):

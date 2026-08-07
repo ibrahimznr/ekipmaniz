@@ -16,8 +16,11 @@ router = APIRouter(prefix="/makineler", tags=["Makineler"])
 
 @router.get("", response_model=List[Makine])
 async def get_makineler(current_user: dict = Depends(get_current_user)):
-    """Tüm makineleri listele"""
-    makineler = await db.makineler.find({"is_deleted": {"$ne": True}}, {"_id": 0}).to_list(1000)
+    """Tüm makineleri listele (admin dışı: kendi firmasınınkiler)"""
+    query = {"is_deleted": {"$ne": True}}
+    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
+        query["firma"] = current_user["firma_adi"]
+    makineler = await db.makineler.find(query, {"_id": 0}).to_list(1000)
     for makine in makineler:
         if isinstance(makine.get('created_at'), str):
             makine['created_at'] = datetime.fromisoformat(makine['created_at'])
@@ -28,7 +31,10 @@ async def get_makineler(current_user: dict = Depends(get_current_user)):
 @router.get("/{makine_id}", response_model=Makine)
 async def get_makine(makine_id: str, current_user: dict = Depends(get_current_user)):
     """Tek bir makineyi ID ile getir"""
-    makine = await db.makineler.find_one({"id": makine_id, "is_deleted": {"$ne": True}}, {"_id": 0})
+    query = {"id": makine_id, "is_deleted": {"$ne": True}}
+    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
+        query["firma"] = current_user["firma_adi"]
+    makine = await db.makineler.find_one(query, {"_id": 0})
     if not makine:
         raise HTTPException(status_code=404, detail="Makine bulunamadı")
     if isinstance(makine.get('created_at'), str):
@@ -129,8 +135,11 @@ async def bulk_delete_makineler(makine_ids: List[str], current_user: dict = Depe
 # Excel Endpoints
 @router.get("/excel/export")
 async def export_makineler_excel(current_user: dict = Depends(get_current_user)):
-    """Tüm makineleri Excel'e aktar"""
-    makineler = await db.makineler.find({"is_deleted": {"$ne": True}}, {"_id": 0}).to_list(10000)
+    """Tüm makineleri Excel'e aktar (admin dışı: kendi firmasınınkiler)"""
+    query = {"is_deleted": {"$ne": True}}
+    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
+        query["firma"] = current_user["firma_adi"]
+    makineler = await db.makineler.find(query, {"_id": 0}).to_list(10000)
     
     wb = Workbook()
     ws = wb.active
