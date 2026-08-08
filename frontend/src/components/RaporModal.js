@@ -61,6 +61,21 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
     en_mm: '',
     boy_mm: '',
     yukseklik_mm: '',
+    halat_capi: '',
+    zincir_bakla_capi: '',
+    zincir_bakla_ic_genislik: '',
+    zincir_bakla_ic_uzunluk: '',
+    kanca_tipi: '',
+    kanca_sapi: '',
+    kanca_agiz_acikligi: '',
+    kanca_capi: '',
+    kanca_s_kalinligi: '',
+    kanca_et_kalinligi: '',
+    zincir_sapan_uzunlugu: '',
+    zincir_sapan_kapasite: '',
+    bez_sapan_uzunlugu: '',
+    bez_sapan_kapasite: '',
+    bez_sapan_emniyet_faktoru: '',
   });
 
   useEffect(() => {
@@ -94,6 +109,21 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
         en_mm: rapor.en_mm || '',
         boy_mm: rapor.boy_mm || '',
         yukseklik_mm: rapor.yukseklik_mm || '',
+        halat_capi: rapor.halat_capi || '',
+        zincir_bakla_capi: rapor.zincir_bakla_capi || '',
+        zincir_bakla_ic_genislik: rapor.zincir_bakla_ic_genislik || '',
+        zincir_bakla_ic_uzunluk: rapor.zincir_bakla_ic_uzunluk || '',
+        kanca_tipi: rapor.kanca_tipi || '',
+        kanca_sapi: rapor.kanca_sapi || '',
+        kanca_agiz_acikligi: rapor.kanca_agiz_acikligi || '',
+        kanca_capi: rapor.kanca_capi || '',
+        kanca_s_kalinligi: rapor.kanca_s_kalinligi || '',
+        kanca_et_kalinligi: rapor.kanca_et_kalinligi || '',
+        zincir_sapan_uzunlugu: rapor.zincir_sapan_uzunlugu || '',
+        zincir_sapan_kapasite: rapor.zincir_sapan_kapasite || '',
+        bez_sapan_uzunlugu: rapor.bez_sapan_uzunlugu || '',
+        bez_sapan_kapasite: rapor.bez_sapan_kapasite || '',
+        bez_sapan_emniyet_faktoru: rapor.bez_sapan_emniyet_faktoru || '',
       });
       
       // Load alt kategoriler if kategori exists
@@ -350,7 +380,22 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
       kaldirma_yuksekligi: '',
       en_mm: '',
       boy_mm: '',
-      yukseklik_mm: ''
+      yukseklik_mm: '',
+      halat_capi: '',
+      zincir_bakla_capi: '',
+      zincir_bakla_ic_genislik: '',
+      zincir_bakla_ic_uzunluk: '',
+      kanca_tipi: '',
+      kanca_sapi: '',
+      kanca_agiz_acikligi: '',
+      kanca_capi: '',
+      kanca_s_kalinligi: '',
+      kanca_et_kalinligi: '',
+      zincir_sapan_uzunlugu: '',
+      zincir_sapan_kapasite: '',
+      bez_sapan_uzunlugu: '',
+      bez_sapan_kapasite: '',
+      bez_sapan_emniyet_faktoru: ''
     }));
     setSelectedImages([]);
     setSelectedImageFiles([]);
@@ -819,6 +864,73 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
                   placeholder="2200"
                   data-testid="yukseklik-mm-input"
                 />
+              </div>
+            </div>
+
+            {/* Halat / Zincir / Kanca / Sapan */}
+            <div className="mt-4 pt-4 border-t border-dashed border-gray-200">
+              <p className="text-xs text-gray-500 mb-3">Halat, zincir, kanca ve sapan bilgileri (opsiyonel — sadece ilgili ekipmanlar için doldurun).</p>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="halat_capi">Halat Çapı (mm)</Label>
+                  <Input id="halat_capi" type="text" inputMode="numeric" value={formData.halat_capi} onChange={(e) => handleChange('halat_capi', e.target.value)} placeholder="12" data-testid="halat-capi-input" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="zincir_bakla_capi">Zincir Bakla Çapı (mm)</Label>
+                  <Input id="zincir_bakla_capi" type="text" inputMode="numeric" value={formData.zincir_bakla_capi} onChange={(e) => handleChange('zincir_bakla_capi', e.target.value)} placeholder="10" data-testid="zincir-bakla-capi-input" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="zincir_bakla_ic_genislik">Zincir Bakla İç Genişliği (mm)</Label>
+                  <Input id="zincir_bakla_ic_genislik" type="text" inputMode="numeric" value={formData.zincir_bakla_ic_genislik} onChange={(e) => handleChange('zincir_bakla_ic_genislik', e.target.value)} placeholder="14" data-testid="zincir-bakla-ic-genislik-input" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="zincir_bakla_ic_uzunluk">Zincir Bakla İç Uzunluğu (mm)</Label>
+                  <Input id="zincir_bakla_ic_uzunluk" type="text" inputMode="numeric" value={formData.zincir_bakla_ic_uzunluk} onChange={(e) => handleChange('zincir_bakla_ic_uzunluk', e.target.value)} placeholder="35" data-testid="zincir-bakla-ic-uzunluk-input" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="kanca_tipi">Kanca Tipi</Label>
+                  <Input id="kanca_tipi" type="text" value={formData.kanca_tipi} onChange={(e) => handleChange('kanca_tipi', e.target.value)} placeholder="C kanca / S kanca / Emniyet kancası" data-testid="kanca-tipi-input" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="kanca_sapi">Kanca Sapı (mm)</Label>
+                  <Input id="kanca_sapi" type="text" inputMode="numeric" value={formData.kanca_sapi} onChange={(e) => handleChange('kanca_sapi', e.target.value)} placeholder="25" data-testid="kanca-sapi-input" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="kanca_agiz_acikligi">Kanca Ağız Açıklığı (mm)</Label>
+                  <Input id="kanca_agiz_acikligi" type="text" inputMode="numeric" value={formData.kanca_agiz_acikligi} onChange={(e) => handleChange('kanca_agiz_acikligi', e.target.value)} placeholder="20" data-testid="kanca-agiz-acikligi-input" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="kanca_capi">Kanca Çapı (mm)</Label>
+                  <Input id="kanca_capi" type="text" inputMode="numeric" value={formData.kanca_capi} onChange={(e) => handleChange('kanca_capi', e.target.value)} placeholder="18" data-testid="kanca-capi-input" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="kanca_s_kalinligi">Kanca S Kalınlığı (mm)</Label>
+                  <Input id="kanca_s_kalinligi" type="text" inputMode="numeric" value={formData.kanca_s_kalinligi} onChange={(e) => handleChange('kanca_s_kalinligi', e.target.value)} placeholder="8" data-testid="kanca-s-kalinligi-input" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="kanca_et_kalinligi">Kanca Et Kalınlığı (mm)</Label>
+                  <Input id="kanca_et_kalinligi" type="text" inputMode="numeric" value={formData.kanca_et_kalinligi} onChange={(e) => handleChange('kanca_et_kalinligi', e.target.value)} placeholder="10" data-testid="kanca-et-kalinligi-input" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="zincir_sapan_uzunlugu">Zincir Sapan Uzunluğu (mm)</Label>
+                  <Input id="zincir_sapan_uzunlugu" type="text" inputMode="numeric" value={formData.zincir_sapan_uzunlugu} onChange={(e) => handleChange('zincir_sapan_uzunlugu', e.target.value)} placeholder="2000" data-testid="zincir-sapan-uzunlugu-input" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="zincir_sapan_kapasite">Zincir Sapan Kapasite (kg)</Label>
+                  <Input id="zincir_sapan_kapasite" type="text" inputMode="numeric" value={formData.zincir_sapan_kapasite} onChange={(e) => handleChange('zincir_sapan_kapasite', e.target.value)} placeholder="2500" data-testid="zincir-sapan-kapasite-input" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="bez_sapan_uzunlugu">Bez Sapan Uzunluğu (mm)</Label>
+                  <Input id="bez_sapan_uzunlugu" type="text" inputMode="numeric" value={formData.bez_sapan_uzunlugu} onChange={(e) => handleChange('bez_sapan_uzunlugu', e.target.value)} placeholder="2500" data-testid="bez-sapan-uzunlugu-input" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="bez_sapan_kapasite">Bez Sapan Kapasite (kg)</Label>
+                  <Input id="bez_sapan_kapasite" type="text" inputMode="numeric" value={formData.bez_sapan_kapasite} onChange={(e) => handleChange('bez_sapan_kapasite', e.target.value)} placeholder="1000" data-testid="bez-sapan-kapasite-input" />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="bez_sapan_emniyet_faktoru">Bez Sapan Emniyet Faktörü</Label>
+                  <Input id="bez_sapan_emniyet_faktoru" type="text" value={formData.bez_sapan_emniyet_faktoru} onChange={(e) => handleChange('bez_sapan_emniyet_faktoru', e.target.value)} placeholder="7:1" data-testid="bez-sapan-emniyet-faktoru-input" />
+                </div>
               </div>
             </div>
           </div>

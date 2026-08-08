@@ -294,6 +294,14 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
     - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
 
+44. **Rapor Teknik Özelliklere Halat/Zincir/Kanca/Sapan Alanları** (08 Ağustos 2026):
+    - Kullanıcı: Rapor oluştur/edit formunda Teknik Özellikler bölümüne 15 yeni alan (Halat Çapı, Zincir Bakla Çapı/İç Genişliği/İç Uzunluğu, Kanca Tipi/Sapı/Ağız Açıklığı/Çapı/S Kalınlığı/Et Kalınlığı, Zincir Sapan Uzunluğu/Kapasite, Bez Sapan Uzunluğu/Kapasite/Emniyet Faktörü).
+    - **Backend** (`models/rapor.py` + `routers/raporlar.py`): 15 yeni `Optional[str]` alanı `Rapor`, `RaporCreate`, `RaporUpdate`'e eklendi. `create_rapor` konstrüktörü her yeni alanı explicit copy ediyor. `update_rapor` `model_dump()` kullandığı için otomatik pick eder.
+    - **Frontend**:
+      - `RaporModal.js`: formData init/reset/edit-load bloklarına 15 yeni anahtar eklendi. Teknik Özellikler bölümünde alt bir grup ("Halat, zincir, kanca ve sapan bilgileri — sadece ilgili ekipmanlar için doldurun") 3-sütun grid'de 15 input olarak eklendi (kanca_tipi metin, diğerleri numeric). Her input'a `data-testid` verildi.
+      - `RaporDetailModal.js`: Görüntüleme paneli teknik bilgiler kısmına 15 yeni satır eklendi (dolu olanlar koşullu render).
+    - **Test**: `POST /api/raporlar` payload'ıyla 15/15 alan kaydoldu (curl); UI "Düzenle" modalında 15/15 yeni input render edildi ve kaydedilen değerler doğru yüklendi.
+
 43. **Kullanıcıya Özel Yetki Sistemi (Aç-Kapa)** (07 Ağustos 2026):
     - Kullanıcı isteği: Rapor, İskele Bileşeni, Cephe İskelesi, Metraj Cetveli, G-Draft Röleve, Duyurular için görüntüleme + oluşturma yetkilerinin kullanıcı bazlı aç-kapa yönetilmesi. Admin unrestricted.
     - **Backend**:

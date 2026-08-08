@@ -603,46 +603,34 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete, raporList = 
               </div>
 
               {/* Teknik Özellikler */}
-              {(rapor.uretim_yili || rapor.kapasite || rapor.kaldirma_yuksekligi || rapor.en_mm || rapor.boy_mm || rapor.yukseklik_mm) && (
+              {(rapor.uretim_yili || rapor.kapasite || rapor.kaldirma_yuksekligi || rapor.en_mm || rapor.boy_mm || rapor.yukseklik_mm ||
+                rapor.halat_capi || rapor.zincir_bakla_capi || rapor.zincir_bakla_ic_genislik || rapor.zincir_bakla_ic_uzunluk ||
+                rapor.kanca_tipi || rapor.kanca_sapi || rapor.kanca_agiz_acikligi || rapor.kanca_capi || rapor.kanca_s_kalinligi || rapor.kanca_et_kalinligi ||
+                rapor.zincir_sapan_uzunlugu || rapor.zincir_sapan_kapasite || rapor.bez_sapan_uzunlugu || rapor.bez_sapan_kapasite || rapor.bez_sapan_emniyet_faktoru) && (
                 <div className="mt-6 pt-4 border-t border-gray-200" data-testid="detail-teknik-ozellikler">
                   <h5 className="font-semibold text-gray-800 mb-3 text-sm">Teknik Özellikler</h5>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
-                    {rapor.uretim_yili && (
-                      <div>
-                        <Label className="text-gray-500">Üretim Yılı</Label>
-                        <p className="font-medium text-gray-800" data-testid="detail-uretim-yili">{rapor.uretim_yili}</p>
-                      </div>
-                    )}
-                    {rapor.kapasite && (
-                      <div>
-                        <Label className="text-gray-500">Kapasite</Label>
-                        <p className="font-medium text-gray-800" data-testid="detail-kapasite">{rapor.kapasite}</p>
-                      </div>
-                    )}
-                    {rapor.kaldirma_yuksekligi && (
-                      <div>
-                        <Label className="text-gray-500">Kaldırma Yüksekliği</Label>
-                        <p className="font-medium text-gray-800" data-testid="detail-kaldirma-yuksekligi">{rapor.kaldirma_yuksekligi}</p>
-                      </div>
-                    )}
-                    {rapor.en_mm && (
-                      <div>
-                        <Label className="text-gray-500">En (mm)</Label>
-                        <p className="font-medium text-gray-800" data-testid="detail-en-mm">{rapor.en_mm}</p>
-                      </div>
-                    )}
-                    {rapor.boy_mm && (
-                      <div>
-                        <Label className="text-gray-500">Boy (mm)</Label>
-                        <p className="font-medium text-gray-800" data-testid="detail-boy-mm">{rapor.boy_mm}</p>
-                      </div>
-                    )}
-                    {rapor.yukseklik_mm && (
-                      <div>
-                        <Label className="text-gray-500">Yükseklik (mm)</Label>
-                        <p className="font-medium text-gray-800" data-testid="detail-yukseklik-mm">{rapor.yukseklik_mm}</p>
-                      </div>
-                    )}
+                    {rapor.uretim_yili && (<div><Label className="text-gray-500">Üretim Yılı</Label><p className="font-medium text-gray-800" data-testid="detail-uretim-yili">{rapor.uretim_yili}</p></div>)}
+                    {rapor.kapasite && (<div><Label className="text-gray-500">Kapasite</Label><p className="font-medium text-gray-800" data-testid="detail-kapasite">{rapor.kapasite}</p></div>)}
+                    {rapor.kaldirma_yuksekligi && (<div><Label className="text-gray-500">Kaldırma Yüksekliği</Label><p className="font-medium text-gray-800" data-testid="detail-kaldirma-yuksekligi">{rapor.kaldirma_yuksekligi}</p></div>)}
+                    {rapor.en_mm && (<div><Label className="text-gray-500">En (mm)</Label><p className="font-medium text-gray-800" data-testid="detail-en-mm">{rapor.en_mm}</p></div>)}
+                    {rapor.boy_mm && (<div><Label className="text-gray-500">Boy (mm)</Label><p className="font-medium text-gray-800" data-testid="detail-boy-mm">{rapor.boy_mm}</p></div>)}
+                    {rapor.yukseklik_mm && (<div><Label className="text-gray-500">Yükseklik (mm)</Label><p className="font-medium text-gray-800" data-testid="detail-yukseklik-mm">{rapor.yukseklik_mm}</p></div>)}
+                    {rapor.halat_capi && (<div><Label className="text-gray-500">Halat Çapı (mm)</Label><p className="font-medium text-gray-800">{rapor.halat_capi}</p></div>)}
+                    {rapor.zincir_bakla_capi && (<div><Label className="text-gray-500">Zincir Bakla Çapı (mm)</Label><p className="font-medium text-gray-800">{rapor.zincir_bakla_capi}</p></div>)}
+                    {rapor.zincir_bakla_ic_genislik && (<div><Label className="text-gray-500">Zincir Bakla İç Genişliği (mm)</Label><p className="font-medium text-gray-800">{rapor.zincir_bakla_ic_genislik}</p></div>)}
+                    {rapor.zincir_bakla_ic_uzunluk && (<div><Label className="text-gray-500">Zincir Bakla İç Uzunluğu (mm)</Label><p className="font-medium text-gray-800">{rapor.zincir_bakla_ic_uzunluk}</p></div>)}
+                    {rapor.kanca_tipi && (<div><Label className="text-gray-500">Kanca Tipi</Label><p className="font-medium text-gray-800">{rapor.kanca_tipi}</p></div>)}
+                    {rapor.kanca_sapi && (<div><Label className="text-gray-500">Kanca Sapı (mm)</Label><p className="font-medium text-gray-800">{rapor.kanca_sapi}</p></div>)}
+                    {rapor.kanca_agiz_acikligi && (<div><Label className="text-gray-500">Kanca Ağız Açıklığı (mm)</Label><p className="font-medium text-gray-800">{rapor.kanca_agiz_acikligi}</p></div>)}
+                    {rapor.kanca_capi && (<div><Label className="text-gray-500">Kanca Çapı (mm)</Label><p className="font-medium text-gray-800">{rapor.kanca_capi}</p></div>)}
+                    {rapor.kanca_s_kalinligi && (<div><Label className="text-gray-500">Kanca S Kalınlığı (mm)</Label><p className="font-medium text-gray-800">{rapor.kanca_s_kalinligi}</p></div>)}
+                    {rapor.kanca_et_kalinligi && (<div><Label className="text-gray-500">Kanca Et Kalınlığı (mm)</Label><p className="font-medium text-gray-800">{rapor.kanca_et_kalinligi}</p></div>)}
+                    {rapor.zincir_sapan_uzunlugu && (<div><Label className="text-gray-500">Zincir Sapan Uzunluğu (mm)</Label><p className="font-medium text-gray-800">{rapor.zincir_sapan_uzunlugu}</p></div>)}
+                    {rapor.zincir_sapan_kapasite && (<div><Label className="text-gray-500">Zincir Sapan Kapasite (kg)</Label><p className="font-medium text-gray-800">{rapor.zincir_sapan_kapasite}</p></div>)}
+                    {rapor.bez_sapan_uzunlugu && (<div><Label className="text-gray-500">Bez Sapan Uzunluğu (mm)</Label><p className="font-medium text-gray-800">{rapor.bez_sapan_uzunlugu}</p></div>)}
+                    {rapor.bez_sapan_kapasite && (<div><Label className="text-gray-500">Bez Sapan Kapasite (kg)</Label><p className="font-medium text-gray-800">{rapor.bez_sapan_kapasite}</p></div>)}
+                    {rapor.bez_sapan_emniyet_faktoru && (<div><Label className="text-gray-500">Bez Sapan Emniyet Faktörü</Label><p className="font-medium text-gray-800">{rapor.bez_sapan_emniyet_faktoru}</p></div>)}
                   </div>
                 </div>
               )}

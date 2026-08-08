@@ -32,6 +32,22 @@ class Rapor(BaseModel):
     en_mm: Optional[str] = None
     boy_mm: Optional[str] = None
     yukseklik_mm: Optional[str] = None
+    # Halat/Zincir/Kanca/Sapan teknik özellikleri
+    halat_capi: Optional[str] = None
+    zincir_bakla_capi: Optional[str] = None
+    zincir_bakla_ic_genislik: Optional[str] = None
+    zincir_bakla_ic_uzunluk: Optional[str] = None
+    kanca_tipi: Optional[str] = None
+    kanca_sapi: Optional[str] = None
+    kanca_agiz_acikligi: Optional[str] = None
+    kanca_capi: Optional[str] = None
+    kanca_s_kalinligi: Optional[str] = None
+    kanca_et_kalinligi: Optional[str] = None
+    zincir_sapan_uzunlugu: Optional[str] = None
+    zincir_sapan_kapasite: Optional[str] = None
+    bez_sapan_uzunlugu: Optional[str] = None
+    bez_sapan_kapasite: Optional[str] = None
+    bez_sapan_emniyet_faktoru: Optional[str] = None
     created_by: str
     created_by_username: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -59,6 +75,21 @@ class RaporCreate(BaseModel):
     en_mm: Optional[str] = None
     boy_mm: Optional[str] = None
     yukseklik_mm: Optional[str] = None
+    halat_capi: Optional[str] = None
+    zincir_bakla_capi: Optional[str] = None
+    zincir_bakla_ic_genislik: Optional[str] = None
+    zincir_bakla_ic_uzunluk: Optional[str] = None
+    kanca_tipi: Optional[str] = None
+    kanca_sapi: Optional[str] = None
+    kanca_agiz_acikligi: Optional[str] = None
+    kanca_capi: Optional[str] = None
+    kanca_s_kalinligi: Optional[str] = None
+    kanca_et_kalinligi: Optional[str] = None
+    zincir_sapan_uzunlugu: Optional[str] = None
+    zincir_sapan_kapasite: Optional[str] = None
+    bez_sapan_uzunlugu: Optional[str] = None
+    bez_sapan_kapasite: Optional[str] = None
+    bez_sapan_emniyet_faktoru: Optional[str] = None
 
 class RaporUpdate(BaseModel):
     rapor_no: Optional[str] = None
@@ -83,3 +114,18 @@ class RaporUpdate(BaseModel):
     en_mm: Optional[str] = None
     boy_mm: Optional[str] = None
     yukseklik_mm: Optional[str] = None
+    halat_capi: Optional[str] = None
+    zincir_bakla_capi: Optional[str] = None
+    zincir_bakla_ic_genislik: Optional[str] = None
+    zincir_bakla_ic_uzunluk: Optional[str] = None
+    kanca_tipi: Optional[str] = None
+    kanca_sapi: Optional[str] = None
+    kanca_agiz_acikligi: Optional[str] = None
+    kanca_capi: Optional[str] = None
+    kanca_s_kalinligi: Optional[str] = None
+    kanca_et_kalinligi: Optional[str] = None
+    zincir_sapan_uzunlugu: Optional[str] = None
+    zincir_sapan_kapasite: Optional[str] = None
+    bez_sapan_uzunlugu: Optional[str] = None
+    bez_sapan_kapasite: Optional[str] = None
+    bez_sapan_emniyet_faktoru: Optional[str] = None

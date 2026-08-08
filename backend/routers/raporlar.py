@@ -187,6 +187,21 @@ async def create_rapor(rapor_create: RaporCreate, current_user: dict = Depends(g
         en_mm=rapor_create.en_mm,
         boy_mm=rapor_create.boy_mm,
         yukseklik_mm=rapor_create.yukseklik_mm,
+        halat_capi=rapor_create.halat_capi,
+        zincir_bakla_capi=rapor_create.zincir_bakla_capi,
+        zincir_bakla_ic_genislik=rapor_create.zincir_bakla_ic_genislik,
+        zincir_bakla_ic_uzunluk=rapor_create.zincir_bakla_ic_uzunluk,
+        kanca_tipi=rapor_create.kanca_tipi,
+        kanca_sapi=rapor_create.kanca_sapi,
+        kanca_agiz_acikligi=rapor_create.kanca_agiz_acikligi,
+        kanca_capi=rapor_create.kanca_capi,
+        kanca_s_kalinligi=rapor_create.kanca_s_kalinligi,
+        kanca_et_kalinligi=rapor_create.kanca_et_kalinligi,
+        zincir_sapan_uzunlugu=rapor_create.zincir_sapan_uzunlugu,
+        zincir_sapan_kapasite=rapor_create.zincir_sapan_kapasite,
+        bez_sapan_uzunlugu=rapor_create.bez_sapan_uzunlugu,
+        bez_sapan_kapasite=rapor_create.bez_sapan_kapasite,
+        bez_sapan_emniyet_faktoru=rapor_create.bez_sapan_emniyet_faktoru,
     )
     
     doc = rapor.model_dump()
