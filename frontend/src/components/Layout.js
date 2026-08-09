@@ -222,8 +222,8 @@ const Layout = ({ children }) => {
     navItems.push({ path: '/', label: t('nav.dashboard'), shortLabel: 'Ana', icon: LayoutDashboard });
   }
 
-  // Raporlar for everyone
-  navItems.push({ path: '/raporlar', label: t('nav.reports'), shortLabel: 'Raporlar', icon: FileText });
+  // Raporlar for everyone (UI: "Ekipmanlar")
+  navItems.push({ path: '/raporlar', label: t('nav.reports'), shortLabel: 'Ekipmanlar', icon: FileText });
 
   // İskele Bileşenleri - admin and inspector
   if (user.role === 'admin' || user.role === 'inspector') {
@@ -919,7 +919,7 @@ const Layout = ({ children }) => {
             data-testid="mobile-nav-raporlar"
           >
             <FileText className={`h-5 w-5 ${isActive('/raporlar') ? 'text-blue-600' : ''}`} />
-            <span className={`text-xs mt-1 ${isActive('/raporlar') ? 'font-medium' : ''}`}>Raporlar</span>
+            <span className={`text-xs mt-1 ${isActive('/raporlar') ? 'font-medium' : ''}`}>Ekipmanlar</span>
             {isActive('/raporlar') && <div className="absolute bottom-0 w-8 h-1 bg-blue-600 rounded-t-full" />}
           </button>
 
@@ -933,7 +933,7 @@ const Layout = ({ children }) => {
                 className="absolute -top-6 w-14 h-14 bg-gradient-to-br from-blue-600 to-blue-700 rounded-full shadow-lg flex items-center justify-center text-white hover:from-blue-700 hover:to-blue-800 active:scale-95 transition-all border-4 border-white"
                 style={{ boxShadow: '0 4px 15px rgba(37, 99, 235, 0.4)' }}
                 data-testid="mobile-nav-new-rapor"
-                aria-label="Yeni Rapor"
+                aria-label="Yeni Ekipman"
               >
                 <Plus className="h-7 w-7" />
               </button>
@@ -942,7 +942,7 @@ const Layout = ({ children }) => {
             <div className="flex-1" />
           )}
 
-          {/* 4. Ekipmanlar - Açılır Menü */}
+          {/* 4. Kategoriler - Açılır Menü */}
           {(user.role === 'admin' || user.role === 'inspector') ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -951,7 +951,7 @@ const Layout = ({ children }) => {
                   data-testid="mobile-nav-ekipmanlar"
                 >
                   <Building2 className={`h-5 w-5 ${(isActive('/iskele-bilesenleri') || isActive('/makineler') || isActive('/cephe-iskeleleri')) ? 'text-blue-600' : ''}`} />
-                  <span className={`text-xs mt-1 ${(isActive('/iskele-bilesenleri') || isActive('/makineler') || isActive('/cephe-iskeleleri')) ? 'font-medium' : ''}`}>Ekipmanlar</span>
+                  <span className={`text-xs mt-1 ${(isActive('/iskele-bilesenleri') || isActive('/makineler') || isActive('/cephe-iskeleleri')) ? 'font-medium' : ''}`}>Kategoriler</span>
                   {(isActive('/iskele-bilesenleri') || isActive('/makineler') || isActive('/cephe-iskeleleri')) && (
                     <div className="absolute bottom-0 w-8 h-1 bg-blue-600 rounded-t-full" />
                   )}

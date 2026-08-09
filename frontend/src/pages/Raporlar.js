@@ -209,7 +209,7 @@ const Raporlar = () => {
       showNotification('success', `Rapor kopyalandı: ${newRaporNo}`);
       fetchRaporlar();
     } catch (error) {
-      showNotification('error', error.response?.data?.detail || 'Rapor kopyalanamadı');
+      showNotification('error', error.response?.data?.detail || 'Ekipman kopyalanamadı');
     } finally {
       setDuplicatingId(null);
     }
@@ -221,10 +221,10 @@ const Raporlar = () => {
       await axios.delete(`${API}/raporlar/${deleteRaporId}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      showNotification('success', 'Rapor başarıyla silindi');
+      showNotification('success', 'Ekipman başarıyla silindi');
       fetchRaporlar();
     } catch (error) {
-      showNotification('error', error.response?.data?.detail || 'Rapor silinemedi');
+      showNotification('error', error.response?.data?.detail || 'Ekipman silinemedi');
     } finally {
       setShowDeleteDialog(false);
       setDeleteRaporId(null);
@@ -233,7 +233,7 @@ const Raporlar = () => {
 
   const handleBulkDelete = async () => {
     if (selectedRaporlar.length === 0) {
-      showNotification('warning', 'Lütfen silmek için en az bir rapor seçin');
+      showNotification('warning', 'Lütfen silmek için en az bir ekipman seçin');
       return;
     }
 
@@ -252,17 +252,17 @@ const Raporlar = () => {
 
   const handleZipDownload = async () => {
     if (selectedRaporlar.length === 0) {
-      showNotification('warning', 'Lütfen indirmek için en az bir rapor seçin');
+      showNotification('warning', 'Lütfen indirmek için en az bir ekipman seçin');
       return;
     }
 
     if (selectedRaporlar.length > 100) {
-      showNotification('warning', 'En fazla 100 rapor seçilebilir');
+      showNotification('warning', 'En fazla 100 ekipman seçilebilir');
       return;
     }
 
     setZipLoading(true);
-    toast.loading(`${selectedRaporlar.length} rapor hazırlanıyor...`);
+    toast.loading(`${selectedRaporlar.length} ekipman hazırlanıyor...`);
 
     try {
       const token = localStorage.getItem('token');
@@ -301,7 +301,7 @@ const Raporlar = () => {
     } catch (error) {
       toast.dismiss();
       if (error.code === 'ECONNABORTED') {
-        showNotification('error', 'İndirme zaman aşımına uğradı. Daha az rapor seçmeyi deneyin.');
+        showNotification('error', 'İndirme zaman aşımına uğradı. Daha az ekipman seçmeyi deneyin.');
       } else {
         showNotification('error', error.response?.data?.detail || 'ZIP indirme başarısız oldu');
       }
@@ -317,11 +317,11 @@ const Raporlar = () => {
 
   const handleBulkPdf = async () => {
     if (selectedRaporlar.length === 0) {
-      showNotification('warning', 'Lütfen en az bir rapor seçin');
+      showNotification('warning', 'Lütfen en az bir ekipman seçin');
       return;
     }
     if (selectedRaporlar.length > 100) {
-      showNotification('warning', 'En fazla 100 rapor seçilebilir');
+      showNotification('warning', 'En fazla 100 ekipman seçilebilir');
       return;
     }
 
@@ -367,7 +367,7 @@ const Raporlar = () => {
     } catch (error) {
       toast.dismiss();
       if (error.code === 'ECONNABORTED') {
-        showNotification('error', 'PDF üretimi zaman aşımına uğradı. Daha az rapor seçmeyi deneyin.');
+        showNotification('error', 'PDF üretimi zaman aşımına uğradı. Daha az ekipman seçmeyi deneyin.');
       } else {
         // Blob dönerse detail yerine text okumak lazım
         let msg = 'Toplu PDF oluşturulamadı';
@@ -413,9 +413,9 @@ const Raporlar = () => {
       setLoading(false);
       
       if (filtered.length > 0) {
-        showNotification('success', `Proje raporları: ${filtered.length} rapor bulundu`);
+        showNotification('success', `Proje raporları: ${filtered.length} ekipman bulundu`);
       } else {
-        showNotification('info', 'Bu proje için henüz rapor oluşturulmamış');
+        showNotification('info', 'Bu proje için henüz ekipman eklenmemiş');
       }
     } catch (error) {
       showNotification('error', 'Raporlar yüklenemedi');
@@ -538,9 +538,9 @@ const Raporlar = () => {
               onCheckedChange={handleSelectAll}
             />
             <div className="flex-1">
-              <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-1">Raporlar</h1>
+              <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-1">Ekipmanlar</h1>
               <p className="text-sm sm:text-base text-gray-600">
-                {raporlar.length} rapor bulundu 
+                {raporlar.length} ekipman bulundu 
                 {selectedRaporlar.length > 0 && ` (${selectedRaporlar.length} seçili)`}
               </p>
             </div>
@@ -659,7 +659,7 @@ const Raporlar = () => {
                       data-testid="new-report-button"
                     >
                       <Plus className="h-4 w-4 mr-2" />
-                      Yeni Rapor
+                      Yeni Ekipman
                       <ChevronDown className="h-4 w-4 ml-2" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -669,7 +669,7 @@ const Raporlar = () => {
                       className="cursor-pointer"
                     >
                       <FileText className="h-4 w-4 mr-2" />
-                      Normal Rapor Oluştur
+                      Normal Ekipman Ekle
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => setShowIskeleBileseniModal(true)}
@@ -741,7 +741,7 @@ const Raporlar = () => {
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <Input
-                    placeholder="Rapor no, ekipman veya firma ara..."
+                    placeholder="Ekipman kodu, adı veya firma ara..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
@@ -778,8 +778,8 @@ const Raporlar = () => {
             <CardContent className="py-16">
               <div className="text-center text-gray-500">
                 <FileText className="h-16 w-16 mx-auto mb-4 text-gray-400" />
-                <p className="text-lg font-medium mb-2">Rapor bulunamadı</p>
-                <p className="text-sm">Yeni bir rapor oluşturarak başlayabilirsiniz</p>
+                <p className="text-lg font-medium mb-2">Ekipman bulunamadı</p>
+                <p className="text-sm">Yeni bir ekipman ekleyerek başlayabilirsiniz</p>
               </div>
             </CardContent>
           </Card>
@@ -913,7 +913,7 @@ const Raporlar = () => {
                               disabled={duplicatingId === rapor.id}
                               className="flex-1 sm:flex-none h-9 border-emerald-600 text-emerald-700 hover:bg-emerald-50 disabled:opacity-60"
                               data-testid={`duplicate-report-${rapor.id}`}
-                              title="Bu raporu tüm alanlarıyla kopyala ve yeni bir rapor numarası ata"
+                              title="Bu ekipmanı tüm alanlarıyla kopyala ve yeni bir ekipman kodu ata"
                             >
                               {duplicatingId === rapor.id ? (
                                 <Loader2 className="h-4 w-4 mr-1 sm:mr-2 animate-spin" />
@@ -929,8 +929,8 @@ const Raporlar = () => {
                               size="sm"
                               className="w-9 h-9 p-0 sm:w-auto sm:h-9 sm:px-3 sm:flex-none border-red-600 text-red-700 hover:bg-red-50 shrink-0"
                               data-testid={`delete-report-${rapor.id}`}
-                              title="Raporu sil"
-                              aria-label="Raporu sil"
+                              title="Ekipmanı sil"
+                              aria-label="Ekipmanı sil"
                             >
                               <Trash2 className="h-4 w-4 sm:mr-2" />
                               <span className="hidden sm:inline">Sil</span>
@@ -1189,7 +1189,7 @@ const Raporlar = () => {
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
               <AlertCircle className="h-5 w-5 text-red-600" />
-              Raporu Sil
+              Ekipmanı Sil
             </AlertDialogTitle>
             <AlertDialogDescription>
               Bu rapor <strong>Geri Dönüşüm Kutusuna</strong> taşınacak. 30 gün içinde geri yükleyebilir veya kalıcı olarak silebilirsiniz.
@@ -1221,7 +1221,7 @@ const Raporlar = () => {
             <AlertDialogTitle className="text-center sm:text-left">Excel Aktarımı</AlertDialogTitle>
             <AlertDialogDescription className="text-center sm:text-left">
               <span className="block text-slate-700">
-                Henüz aktarılacak bir <strong>rapor seçmediniz</strong>.
+                Henüz aktarılacak bir <strong>ekipman seçmediniz</strong>.
               </span>
               <span className="mt-2 block text-slate-600 text-sm">
                 Şu anda listelenmekte olan <strong>{raporlar.length}</strong> raporun tamamını

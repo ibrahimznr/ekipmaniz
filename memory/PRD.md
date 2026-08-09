@@ -294,6 +294,22 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
     - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
 
+46. **"Rapor" → "Ekipman" UI Yeniden Adlandırma** (09 Ağustos 2026):
+    - Kullanıcı: "Rapor" kayıtları aslında resmi rapor statüsü kazanmıyor; sistemdeki tüm "Rapor / Raporlar / Rapor Oluştur" metinleri "Ekipman / Ekipmanlar / Ekipman Ekle" olarak değişsin.
+    - **Kapsam kararı**: Sadece kullanıcı arayüzü metinleri güncellendi. Backend endpoint'leri (`/api/raporlar/*`), DB koleksiyonları, model/route adları, `data-testid`'ler ve JS/Python değişkenleri **KORUNDU** (breaking change riski).
+    - **Değişen dosyalar**:
+      - `i18n/locales/tr.json`: `reports` grubu tam güncellendi — `title`, `newReport`, `editReport`, `reportDetails`, `reportNo` ("Ekipman Kodu"), `noReports`, `reportsFound`, `searchPlaceholder`, `share.*` metinleri, `totalReports`, `pendingReports`, `completedReports`, `recentReports`, `projectReports`, ana `nav.reports`.
+      - `pages/Raporlar.js`: Başlık, sayaç ("N ekipman bulundu"), "Yeni Ekipman", "Normal Ekipman Ekle", "Ekipmanı Sil", tüm toast mesajları (`Rapor kopyalanamadı → Ekipman kopyalanamadı`, `Rapor silinemedi → Ekipman silinemedi`, seçim uyarıları, ZIP/PDF hazırlanıyor metni, arama placeholder), tooltip/aria-label, boş durum metni, Excel confirm dialog.
+      - `components/RaporModal.js`: Dialog başlığı ("Ekipman Düzenle" / "Yeni Ekipman Ekle"), "Ekipman Kodu" label, submit butonu ("Ekipman Ekle").
+      - `components/RaporDetailModal.js`: Modal başlığı ("Ekipman Detayları"), QR bağlama toast'ları, prev/next nav aria-label + title.
+      - `components/Layout.js`: Sidebar shortLabel "Ekipmanlar"; **mobil bottom-nav'da eski "Ekipmanlar" dropdown "Kategoriler" olarak yeniden adlandırıldı** (İskele/Makineler/Cephe İskelesi kategorileri altında toplanır — Ekipmanlar tab'ı ile karışmasın). FAB aria-label "Yeni Ekipman".
+      - `components/dashboard/QuickActionsBar.js`: "Yeni Ekipman" quick action.
+      - `components/dashboard/StorageUsageIndicator.js`: "Veritabanı (ekipman metadata)", "{N} ekipman".
+      - `pages/TrashPage.js`: Rapor türü etiketi + trash sekmesi "Ekipmanlar".
+      - `pages/UserPermissionsPage.js` + `services/permissions.py`: Yetki grup başlığı "Ekipman" ve backend `PERMISSION_LABELS` "Ekipman Görüntüleme / Ekipman Ekleme".
+      - `pages/CepheIskeleleri.js` + `pages/ProjeRaporlar.js`: Modal başlığı ve buton metinleri güncellendi.
+    - **Doğrulama** (preview screenshot): Ekipmanlar sayfası "Ekipmanlar" başlığı + "5 ekipman bulundu" + "Yeni Ekipman" butonu + "Ekipman kodu, adı veya firma ara..." placeholder + "Ekipmanı Sil" onayı. Sayfada "Yeni Rapor / rapor bulundu / Rapor Oluştur" metinleri kalmadı.
+
 45. **Duyuru Bağlantı (URL) Alanı + Login Sayfası Devamını Oku + Link Preview** (09 Ağustos 2026):
     - **Backend** (`models/duyuru.py`): `Duyuru` ve `DuyuruCreate` modellerine `link: Optional[str]` alanı eklendi. `POST /api/duyurular` payload'ı `link` alanını kabul ediyor, `GET /api/duyurular/latest` yanıtı bu alanı içeriyor.
     - **Frontend**:

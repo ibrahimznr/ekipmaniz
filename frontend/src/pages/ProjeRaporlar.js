@@ -309,7 +309,7 @@ const ProjeRaporlar = () => {
                 className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white"
               >
                 <Plus className="h-4 w-4 mr-2" />
-                Yeni Rapor
+                Yeni Ekipman
               </Button>
             )}
             <Button

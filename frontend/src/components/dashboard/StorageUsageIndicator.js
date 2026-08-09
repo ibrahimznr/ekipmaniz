@@ -234,11 +234,11 @@ export default function StorageUsageIndicator() {
           <div className="flex items-center justify-between text-xs" data-testid="storage-db-row">
             <div className="flex items-center gap-2 text-gray-700">
               <Database className="h-3.5 w-3.5 text-purple-600" />
-              <span>Veritabanı (rapor metadata)</span>
+              <span>Veritabanı (ekipman metadata)</span>
             </div>
             <div className="text-right">
               <div className="font-medium text-gray-900">{formatBytes(db_bytes)}</div>
-              <div className="text-[10px] text-gray-500">{rapor_count} rapor</div>
+              <div className="text-[10px] text-gray-500">{rapor_count} ekipman</div>
             </div>
           </div>
         </div>

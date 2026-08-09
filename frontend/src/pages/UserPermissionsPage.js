@@ -12,7 +12,7 @@ import {
 import api from '@/utils/api';
 
 const PERMISSION_GROUPS = [
-  { title: 'Rapor',            view: 'rapor_view',   create: 'rapor_create'  },
+  { title: 'Ekipman',          view: 'rapor_view',   create: 'rapor_create'  },
   { title: 'İskele Bileşeni',  view: 'iskele_view',  create: 'iskele_create' },
   { title: 'Cephe İskelesi',   view: 'cephe_view',   create: 'cephe_create'  },
   { title: 'Metraj Cetveli',   view: 'metraj_view',  create: 'metraj_create' },

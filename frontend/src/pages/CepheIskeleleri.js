@@ -351,7 +351,7 @@ const CepheIskeleleri = () => {
                     <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
                         <DialogHeader>
                             <DialogTitle className="text-xl">
-                                {selectedIskele ? 'Rapor Düzenle' : 'Yeni Rapor Ekle'}
+                                {selectedIskele ? 'Ekipman Düzenle' : 'Yeni Ekipman Ekle'}
                             </DialogTitle>
                             <DialogDescription>
                                 Cephe iskelesi rapor bilgilerini girin

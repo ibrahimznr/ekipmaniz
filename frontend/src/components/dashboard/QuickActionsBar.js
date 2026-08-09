@@ -11,7 +11,7 @@ import {
 import { Card } from '@/components/ui/card';
 
 const ITEMS = [
-  { key: 'rapor', label: 'Yeni Rapor', icon: Plus, to: '/raporlar?new=1', color: 'from-blue-500 to-blue-600' },
+  { key: 'rapor', label: 'Yeni Ekipman', icon: Plus, to: '/raporlar?new=1', color: 'from-blue-500 to-blue-600' },
   { key: 'raporlar', label: 'Raporlar', icon: FileText, to: '/raporlar', color: 'from-blue-400 to-blue-500' },
   { key: 'iskele', label: 'İskele Bil.', icon: Building2, to: '/iskele-bilesenleri', color: 'from-indigo-500 to-indigo-600' },
   { key: 'cephe', label: 'Cephe İsk.', icon: FolderKanban, to: '/cephe-iskeleleri', color: 'from-cyan-500 to-cyan-600' },

@@ -17,7 +17,7 @@ import {
 import api from '@/utils/api';
 
 const TYPE_META = {
-  rapor:  { label: 'Rapor',            icon: FileText,   color: 'text-blue-700   bg-blue-50   border-blue-200' },
+  rapor:  { label: 'Ekipman',          icon: FileText,   color: 'text-blue-700   bg-blue-50   border-blue-200' },
   makine: { label: 'Makine',           icon: Truck,      color: 'text-amber-700  bg-amber-50  border-amber-200' },
   iskele: { label: 'İskele',           icon: Building2,  color: 'text-teal-700   bg-teal-50   border-teal-200' },
   cephe:  { label: 'Cephe İskelesi',   icon: Building2,  color: 'text-purple-700 bg-purple-50 border-purple-200' },
@@ -210,7 +210,7 @@ export default function TrashPage() {
         <Tabs value={tab} onValueChange={setTab} className="w-full">
           <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="all"     data-testid="trash-tab-all">Tümü <span className="ml-1 text-xs opacity-70">({counts.all})</span></TabsTrigger>
-            <TabsTrigger value="rapor"   data-testid="trash-tab-rapor">Raporlar <span className="ml-1 text-xs opacity-70">({counts.rapor})</span></TabsTrigger>
+            <TabsTrigger value="rapor"   data-testid="trash-tab-rapor">Ekipmanlar <span className="ml-1 text-xs opacity-70">({counts.rapor})</span></TabsTrigger>
             <TabsTrigger value="ekipman" data-testid="trash-tab-ekipman">Ekipman <span className="ml-1 text-xs opacity-70">({counts.ekipman})</span></TabsTrigger>
             <TabsTrigger value="mesaj"   data-testid="trash-tab-mesaj">Mesajlar <span className="ml-1 text-xs opacity-70">({counts.mesaj})</span></TabsTrigger>
           </TabsList>

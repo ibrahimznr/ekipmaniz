@@ -523,7 +523,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" data-testid="rapor-modal">
         <DialogHeader>
-          <DialogTitle>{rapor ? 'Raporu Düzenle' : 'Yeni Rapor Oluştur'}</DialogTitle>
+          <DialogTitle>{rapor ? 'Ekipman Düzenle' : 'Yeni Ekipman Ekle'}</DialogTitle>
           <DialogDescription>
             Ekipman muayene raporu bilgilerini girin. * işareti zorunlu alanları belirtir.
           </DialogDescription>
@@ -534,7 +534,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
           {rapor && (
             <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg space-y-2">
               <Label htmlFor="rapor_no" className="text-blue-900 font-medium">
-                Rapor No
+                Ekipman Kodu
               </Label>
               <div className="flex gap-2">
                 <Input
@@ -1102,7 +1102,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
             
             {(rapor || isHeaderLocked) && (
               <Button type="submit" disabled={loading} data-testid="submit-button">
-                {loading ? 'Kaydediliyor...' : rapor ? 'Güncelle' : 'Rapor Oluştur'}
+                {loading ? 'Kaydediliyor...' : rapor ? 'Güncelle' : 'Ekipman Ekle'}
               </Button>
             )}
           </DialogFooter>

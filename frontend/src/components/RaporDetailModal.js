@@ -168,7 +168,7 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete, raporList = 
       );
       setBridgeInfo(response.data);
       if (response.data.existing) {
-        toast.info('Bu rapor için mevcut bir bridge QR bulundu');
+        toast.info('Bu ekipman için mevcut bir bridge QR bulundu');
       } else {
         toast.success('Bridge QR üretildi');
       }
@@ -242,8 +242,8 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete, raporList = 
       );
       toast.success(
         priorTarget && priorTarget.hedef_id !== rapor.id
-          ? 'QR yeni hedefe (bu rapora) bağlandı'
-          : 'QR bu rapora bağlandı'
+          ? 'QR yeni hedefe (bu ekipmana) bağlandı'
+          : 'QR bu ekipmana bağlandı'
       );
       setManualQrId('');
       setShowBindScanner(false);
@@ -437,8 +437,8 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete, raporList = 
               type="button"
               onClick={goPrev}
               disabled={!hasPrev}
-              aria-label="Önceki rapor (← tuşu)"
-              title="Önceki rapor (← tuşu)"
+              aria-label="Önceki ekipman (← tuşu)"
+              title="Önceki ekipman (← tuşu)"
               className="fixed left-2 sm:left-4 top-1/2 -translate-y-1/2 z-50 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/95 hover:bg-white shadow-lg border border-slate-200 flex items-center justify-center text-slate-700 hover:text-blue-700 disabled:opacity-30 disabled:cursor-not-allowed transition-all hover:scale-110 active:scale-95"
               data-testid="detail-nav-prev"
             >
@@ -448,8 +448,8 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete, raporList = 
               type="button"
               onClick={goNext}
               disabled={!hasNext}
-              aria-label="Sonraki rapor (→ tuşu)"
-              title="Sonraki rapor (→ tuşu)"
+              aria-label="Sonraki ekipman (→ tuşu)"
+              title="Sonraki ekipman (→ tuşu)"
               className="fixed right-2 sm:right-4 top-1/2 -translate-y-1/2 z-50 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/95 hover:bg-white shadow-lg border border-slate-200 flex items-center justify-center text-slate-700 hover:text-blue-700 disabled:opacity-30 disabled:cursor-not-allowed transition-all hover:scale-110 active:scale-95"
               data-testid="detail-nav-next"
             >
@@ -466,7 +466,7 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete, raporList = 
         <DialogHeader>
           <div className="flex items-center justify-between">
             <div>
-              <DialogTitle className="text-2xl">Rapor Detayları</DialogTitle>
+              <DialogTitle className="text-2xl">Ekipman Detayları</DialogTitle>
               <DialogDescription>{rapor.rapor_no}</DialogDescription>
             </div>
             <div className="flex gap-2">

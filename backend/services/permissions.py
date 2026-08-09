@@ -15,8 +15,8 @@ PERMISSION_KEYS = [
 ]
 
 PERMISSION_LABELS = {
-    "rapor_view":     "Rapor Görüntüleme",
-    "rapor_create":   "Rapor Oluşturma",
+    "rapor_view":     "Ekipman Görüntüleme",
+    "rapor_create":   "Ekipman Ekleme",
     "iskele_view":    "İskele Bileşeni Görüntüleme",
     "iskele_create":  "İskele Bileşeni Ekleme",
     "cephe_view":     "Cephe İskelesi Görüntüleme",
