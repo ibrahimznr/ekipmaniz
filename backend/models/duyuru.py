@@ -12,6 +12,7 @@ class Duyuru(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     baslik: str
     metin: str
+    link: Optional[str] = None  # Duyuruya iliştirilen bağlantı (URL)
     medya: List[str] = Field(default_factory=list)  # base64 data URL veya url listesi
     created_by: Optional[str] = None
     created_by_username: Optional[str] = None
@@ -22,6 +23,7 @@ class Duyuru(BaseModel):
 class DuyuruCreate(BaseModel):
     baslik: str
     metin: str
+    link: Optional[str] = None
     medya: List[str] = Field(default_factory=list)
 
 

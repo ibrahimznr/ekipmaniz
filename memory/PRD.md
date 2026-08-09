@@ -294,6 +294,14 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
     - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
 
+45. **Duyuru Bağlantı (URL) Alanı + Login Sayfası Devamını Oku + Link Preview** (09 Ağustos 2026):
+    - **Backend** (`models/duyuru.py`): `Duyuru` ve `DuyuruCreate` modellerine `link: Optional[str]` alanı eklendi. `POST /api/duyurular` payload'ı `link` alanını kabul ediyor, `GET /api/duyurular/latest` yanıtı bu alanı içeriyor.
+    - **Frontend**:
+      - `components/LinkPreview.js`: Yeni reusable card component — favicon (Google s2 favicons), hostname, path/URL ve external-link ikonu; hover'da mavi border+shadow. Yeni sekmede açar (`target="_blank" rel="noopener noreferrer"`).
+      - `pages/Duyurular.js`: Form'a "Bağlantı (URL)" input'u eklendi (basit `http(s)://` doğrulaması), FormData'ya `link` push edildi. Duyuru kartında `duyuru.link` doluysa metin ile medya arasında `LinkPreview` render ediliyor.
+      - `pages/Login.js`: Metin 260 karakterde kesiliyor + **"Devamını Oku ▾" / "Daha Az Göster ▲"** toggle butonu (`duyuruExpanded` state). `latestDuyuru.link` varsa metin ile görsel arasında `LinkPreview` render ediliyor. Eski `line-clamp-6` kaldırıldı — kullanıcı istediği kadarını okuyabilir.
+    - **Doğrulama**: `POST /api/duyurular` with `link=youtube.com/@isgum` + 509 karakter metin → id oluştu, `/latest` yanıtı `link` ile döndü. Login ekranı screenshot: collapsed'da 261 char + … + "Devamını Oku" + YouTube preview kartı; expanded'da 509 char + "Daha Az Göster" + preview korunuyor.
+
 44. **Rapor Teknik Özelliklere Halat/Zincir/Kanca/Sapan Alanları** (08 Ağustos 2026):
     - Kullanıcı: Rapor oluştur/edit formunda Teknik Özellikler bölümüne 15 yeni alan (Halat Çapı, Zincir Bakla Çapı/İç Genişliği/İç Uzunluğu, Kanca Tipi/Sapı/Ağız Açıklığı/Çapı/S Kalınlığı/Et Kalınlığı, Zincir Sapan Uzunluğu/Kapasite, Bez Sapan Uzunluğu/Kapasite/Emniyet Faktörü).
     - **Backend** (`models/rapor.py` + `routers/raporlar.py`): 15 yeni `Optional[str]` alanı `Rapor`, `RaporCreate`, `RaporUpdate`'e eklendi. `create_rapor` konstrüktörü her yeni alanı explicit copy ediyor. `update_rapor` `model_dump()` kullandığı için otomatik pick eder.

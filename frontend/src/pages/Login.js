@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { Megaphone, User, Calendar, LogIn, Loader2 } from 'lucide-react';
 import LanguageSelector from '@/components/LanguageSelector';
 import VisitorContactForm from '@/components/VisitorContactForm';
+import LinkPreview from '@/components/LinkPreview';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -33,6 +34,7 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [latestDuyuru, setLatestDuyuru] = useState(null);
   const [duyuruLoading, setDuyuruLoading] = useState(true);
+  const [duyuruExpanded, setDuyuruExpanded] = useState(false);
 
   useEffect(() => {
     const fetchLatest = async () => {
@@ -248,9 +250,35 @@ const Login = () => {
                       </div>
                     </div>
 
-                    <p className="text-slate-700 whitespace-pre-wrap leading-relaxed line-clamp-6">
-                      {latestDuyuru.metin}
-                    </p>
+                    {(() => {
+                      const CHAR_LIMIT = 260;
+                      const isLong = (latestDuyuru.metin || '').length > CHAR_LIMIT;
+                      const shown = duyuruExpanded || !isLong
+                        ? latestDuyuru.metin
+                        : (latestDuyuru.metin || '').slice(0, CHAR_LIMIT).trimEnd() + '…';
+                      return (
+                        <div>
+                          <p className="text-slate-700 whitespace-pre-wrap leading-relaxed" data-testid="login-duyuru-metin">
+                            {shown}
+                          </p>
+                          {isLong && (
+                            <button
+                              type="button"
+                              onClick={() => setDuyuruExpanded((v) => !v)}
+                              className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:text-blue-700"
+                              data-testid="login-duyuru-toggle"
+                            >
+                              {duyuruExpanded ? 'Daha Az Göster' : 'Devamını Oku'}
+                              <span className={`transition-transform ${duyuruExpanded ? 'rotate-180' : ''}`}>▾</span>
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()}
+
+                    {latestDuyuru.link && (
+                      <LinkPreview url={latestDuyuru.link} />
+                    )}
 
                     {latestDuyuru.medya && latestDuyuru.medya.length > 0 && (
                       <img

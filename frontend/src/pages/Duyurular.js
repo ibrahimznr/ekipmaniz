@@ -26,7 +26,8 @@ import Layout from '@/components/Layout';
 import DragDropImageUpload from '@/components/DragDropImageUpload';
 import { toast } from 'sonner';
 import api from '@/utils/api';
-import { Megaphone, Plus, Edit, Trash2, Loader2, User, Calendar } from 'lucide-react';
+import { Megaphone, Plus, Edit, Trash2, Loader2, User, Calendar, Link as LinkIcon, ExternalLink } from 'lucide-react';
+import LinkPreview from '@/components/LinkPreview';
 
 const formatDate = (dateStr) => {
   if (!dateStr) return '';
@@ -44,12 +45,14 @@ const DuyuruModal = ({ open, onClose, onSuccess, editData }) => {
   const [saving, setSaving] = useState(false);
   const [baslik, setBaslik] = useState('');
   const [metin, setMetin] = useState('');
+  const [linkUrl, setLinkUrl] = useState('');
   const [medya, setMedya] = useState([]);
 
   useEffect(() => {
     if (open) {
       setBaslik(editData?.baslik || '');
       setMetin(editData?.metin || '');
+      setLinkUrl(editData?.link || '');
       setMedya(editData?.medya || []);
     }
   }, [open, editData]);
@@ -60,10 +63,16 @@ const DuyuruModal = ({ open, onClose, onSuccess, editData }) => {
       toast.error('Başlık ve metin alanları zorunludur');
       return;
     }
+    // Basit URL doğrulaması (opsiyonel alan)
+    const cleanedLink = (linkUrl || '').trim();
+    if (cleanedLink && !/^https?:\/\//i.test(cleanedLink)) {
+      toast.error("Bağlantı 'http://' veya 'https://' ile başlamalı");
+      return;
+    }
 
     setSaving(true);
     try {
-      const payload = { baslik, metin, medya };
+      const payload = { baslik, metin, link: cleanedLink || null, medya };
       if (editData) {
         await api.put(`/duyurular/${editData.id}`, payload);
         toast.success('Duyuru güncellendi');
@@ -123,6 +132,22 @@ const DuyuruModal = ({ open, onClose, onSuccess, editData }) => {
               data-testid="duyuru-metin-input"
               required
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="duyuru-link" className="flex items-center gap-1.5">
+              <LinkIcon className="h-4 w-4 text-blue-600" />
+              Bağlantı (URL) <span className="text-xs text-gray-400 font-normal">— opsiyonel</span>
+            </Label>
+            <Input
+              id="duyuru-link"
+              type="url"
+              value={linkUrl}
+              onChange={(e) => setLinkUrl(e.target.value)}
+              placeholder="https://ornek.com/detay"
+              data-testid="duyuru-link-input"
+            />
+            <p className="text-xs text-gray-500">Duyuru kartında bir önizleme kutusu olarak gösterilecek.</p>
           </div>
 
           <DragDropImageUpload
@@ -301,6 +326,11 @@ const Duyurular = () => {
                   <p className="text-gray-700 whitespace-pre-wrap leading-relaxed" data-testid="duyuru-card-metin">
                     {duyuru.metin}
                   </p>
+
+                  {/* Link önizleme */}
+                  {duyuru.link && (
+                    <LinkPreview url={duyuru.link} />
+                  )}
 
                   {/* Medya */}
                   {duyuru.medya && duyuru.medya.length > 0 && (
