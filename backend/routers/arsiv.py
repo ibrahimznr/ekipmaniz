@@ -611,7 +611,7 @@ async def download_archive(task_id: str, current_user: dict = Depends(get_curren
         try:
             os.remove(file_path)
             del archive_progress[task_id]
-        except:
+        except Exception:
             pass
     
     filename = f"Ekipmaniz_Arsiv_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.zip"

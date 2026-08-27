@@ -16,6 +16,7 @@ import CepheIskeleleri from '@/pages/CepheIskeleleri';
 import TrashPage from '@/pages/TrashPage';
 import PendingUsersPage from '@/pages/PendingUsersPage';
 import UserPermissionsPage from '@/pages/UserPermissionsPage';
+import SocialLinksAdminPage from '@/pages/SocialLinksAdminPage';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { Toaster } from '@/components/ui/sonner';
 
@@ -167,6 +168,14 @@ function App() {
               element={
                 <AdminRoute>
                   <UserPermissionsPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/social-links"
+              element={
+                <AdminRoute>
+                  <SocialLinksAdminPage />
                 </AdminRoute>
               }
             />

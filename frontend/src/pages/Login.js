@@ -10,6 +10,7 @@ import { Megaphone, User, Calendar, LogIn, Loader2 } from 'lucide-react';
 import LanguageSelector from '@/components/LanguageSelector';
 import VisitorContactForm from '@/components/VisitorContactForm';
 import LinkPreview from '@/components/LinkPreview';
+import SocialLinksBar from '@/components/SocialLinksBar';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -303,6 +304,9 @@ const Login = () => {
 
       {/* ===== Visitor Contact Form ===== */}
       <VisitorContactForm />
+
+      {/* ===== Social Media Links ===== */}
+      <SocialLinksBar />
 
       {/* ===== Footer ===== */}
       <footer className="w-full bg-white border-t border-slate-200 py-4">

@@ -144,7 +144,7 @@ async def export_excel_filtered(request: FilteredExcelExportRequest, current_use
             if isinstance(created_at, str):
                 try:
                     created_at = datetime.fromisoformat(created_at.replace('Z', '+00:00'))
-                except:
+                except Exception:
                     continue
             if created_at.month == current_month and created_at.year == current_year:
                 monthly_count += 1
@@ -430,7 +430,7 @@ async def export_excel_filtered(request: FilteredExcelExportRequest, current_use
         if isinstance(created_at, str):
             try:
                 created_at = datetime.fromisoformat(created_at.replace('Z', '+00:00'))
-            except:
+            except Exception:
                 created_at = None
         ws_data.cell(row=row_idx, column=15, value=created_at.strftime("%Y-%m-%d %H:%M") if created_at else "")
     

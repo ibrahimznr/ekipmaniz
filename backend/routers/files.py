@@ -54,17 +54,8 @@ async def upload_file(
     file_ext = file.filename.split(".")[-1]
     file_id = str(uuid.uuid4())
     filename = f"{file_id}.{file_ext}"
-    file_path = UPLOAD_DIR / filename
 
-    # 1) Diske yaz (yerel önizleme + kısa vadeli erişim)
-    try:
-        with open(file_path, "wb") as f:
-            f.write(content)
-    except Exception:
-        # Disk yazma başarısızsa yalnızca storage'a düşer
-        pass
-
-    # 2) Persistent object storage'a yükle (production redeploy'lardan sonra bile erişilebilir)
+    # Persistent object storage'a yükle (production redeploy'lardan sonra bile erişilebilir)
     storage_path = build_upload_path(filename)
     storage_result = put_object(storage_path, content, file.content_type or _mime_from_ext(file_ext))
     stored_path = storage_result.get("path") if storage_result else None
@@ -73,8 +64,8 @@ async def upload_file(
         "id": file_id,
         "rapor_id": rapor_id,
         "dosya_adi": file.filename,
-        "dosya_yolu": str(file_path),          # backward-compat: yerel disk
-        "storage_path": stored_path,           # persistent storage referansı (yoksa None)
+        "dosya_yolu": f"uploads/{filename}",   # backward-compat: URL basename
+        "storage_path": stored_path,           # persistent storage referansı
         "dosya_tipi": file.content_type,
         "dosya_boyutu": len(content),
         "created_at": datetime.now(timezone.utc).isoformat()

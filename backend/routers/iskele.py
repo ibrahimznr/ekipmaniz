@@ -366,6 +366,25 @@ async def create_iskele_bileseni(
     created = await db.iskele_bilesenleri.find_one({"id": bilesen_id}, {"_id": 0})
     return created
 
+@router.get("/iskele-bilesenleri/filter-options")
+async def get_iskele_filter_options(current_user: dict = Depends(get_current_user)):
+    """Filtreleme için firma ve proje listesini getir"""
+    bilesenleri = await db.iskele_bilesenleri.find({}, {"_id": 0, "firma_adi": 1, "proje_id": 1, "proje_adi": 1}).to_list(100000)
+    
+    firmalar = set()
+    projeler = {}
+    
+    for b in bilesenleri:
+        if b.get('firma_adi'):
+            firmalar.add(b['firma_adi'])
+        if b.get('proje_id') and b.get('proje_adi'):
+            projeler[b['proje_id']] = b['proje_adi']
+    
+    return {
+        "firmalar": sorted(list(firmalar)),
+        "projeler": [{"id": k, "adi": v} for k, v in sorted(projeler.items(), key=lambda x: x[1])]
+    }
+
 @router.get("/iskele-bilesenleri/{bilesen_id}")
 async def get_iskele_bileseni(
     bilesen_id: str,
@@ -1224,26 +1243,6 @@ async def export_stok_detay_excel(
     )
 
 
-@router.get("/iskele-bilesenleri/filter-options")
-async def get_iskele_filter_options(current_user: dict = Depends(get_current_user)):
-    """Filtreleme için firma ve proje listesini getir"""
-    bilesenleri = await db.iskele_bilesenleri.find({}, {"_id": 0, "firma_adi": 1, "proje_id": 1, "proje_adi": 1}).to_list(100000)
-    
-    firmalar = set()
-    projeler = {}
-    
-    for b in bilesenleri:
-        if b.get('firma_adi'):
-            firmalar.add(b['firma_adi'])
-        if b.get('proje_id') and b.get('proje_adi'):
-            projeler[b['proje_id']] = b['proje_adi']
-    
-    return {
-        "firmalar": sorted(list(firmalar)),
-        "projeler": [{"id": k, "adi": v} for k, v in sorted(projeler.items(), key=lambda x: x[1])]
-    }
-
-
 @router.post("/iskele-bilesenleri/excel/export-filtered")
 async def export_iskele_bilesenleri_filtered(
     request: IskeleBileseniFilteredExportRequest,
@@ -1472,7 +1471,7 @@ async def export_iskele_bilesenleri_filtered(
             try:
                 if len(str(cell.value)) > max_length:
                     max_length = len(str(cell.value))
-            except:
+            except Exception:
                 pass
         ws_data.column_dimensions[column].width = min(max_length + 2, 40)
     

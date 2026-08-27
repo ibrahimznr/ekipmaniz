@@ -294,6 +294,18 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
     - Fix (`pages/Raporlar.js`): `h3` ekipman_adi başlığında ve tüm bilgi satırlarında (Kategori, Firma, Lokasyon, Periyot, Geçerlilik, Marka, Seri No) `truncate` class'ı `break-words` ile değiştirildi; kullanıcı adı rozetindeki `truncate max-w-[100px]` de kaldırıldı. Artık uzun metinler alt satıra kayarak tam görünüyor.
     - Smoke test: Mobile viewport (390×844) ile "İÇ LOJ 13 Yarı Mamül Jant Depolama Rafı (Uzun İsim Test)" ve "Güvenlik A kapısı yanı, uzun konum bilgisi" tam görünüyor, kesilme yok.
 
+47. **Login Sayfası Sosyal Medya İkonları + Admin Yönetim Sayfası** (27 Ağustos 2026):
+    - Kullanıcı: Login sayfasına Facebook/Instagram/X ikonları ziyaretçi mesaj kutusunun altına, "Tüm hakları saklıdır" barının hemen üstüne satırı ortalayacak şekilde eklensin; admin yönetici bu linkleri güncelleyebilsin.
+    - **Backend** (`routers/ayarlar.py`): DB'de `ayarlar.key="social_links"` üzerinde tutulan `{facebook, instagram, x}` dict. Endpoint'ler:
+      - `GET /api/ayarlar/social-links` — public (auth gerekmez, login sayfası bunu okuyor).
+      - `PUT /api/ayarlar/social-links` — admin-only, `http://`/`https://` eksikse otomatik `https://` prefix ekleniyor.
+    - **Frontend**:
+      - `components/SocialLinksBar.js`: Login'de kullanılan minimal bar. Public endpoint'ten okur, sadece dolu olan platformların ikonu görünür (lucide `Facebook`, `Instagram` + inline SVG `X`). Ortalanmış (`flex justify-center`), 6 puan aralıklı, hover'da marka rengi (Facebook mavi, Instagram pembe, X siyah). Yeni sekmede açar.
+      - `pages/Login.js`: `<VisitorContactForm />` ile footer arasına `<SocialLinksBar />` eklendi.
+      - `pages/SocialLinksAdminPage.js` (`/admin/social-links`, AdminRoute): 3 URL input'u + Kaydet + "Önizle" mini butonu, boş alan bırakılırsa o ikon login'de görünmez.
+      - `components/Layout.js`: Admin sidebar'a "Sosyal Bağlantılar" (Share2 ikonu) eklendi.
+    - **Doğrulama**: PUT → 3 URL kaydedildi (facebook http→https normalize edildi), GET public → 3 URL döndü, screenshot: login sayfası alt tarafında ortalanmış 3 sosyal ikon (Facebook/Instagram/X) + footer üstünde konumlanmış olarak render edildi.
+
 46. **"Rapor" → "Ekipman" UI Yeniden Adlandırma** (09 Ağustos 2026):
     - Kullanıcı: "Rapor" kayıtları aslında resmi rapor statüsü kazanmıyor; sistemdeki tüm "Rapor / Raporlar / Rapor Oluştur" metinleri "Ekipman / Ekipmanlar / Ekipman Ekle" olarak değişsin.
     - **Kapsam kararı**: Sadece kullanıcı arayüzü metinleri güncellendi. Backend endpoint'leri (`/api/raporlar/*`), DB koleksiyonları, model/route adları, `data-testid`'ler ve JS/Python değişkenleri **KORUNDU** (breaking change riski).
@@ -479,8 +491,17 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
       - Sonuncu/ilk raporda ilgili buton disabled (opacity-30, cursor not-allowed).
     - Smoke: 4 rapor seed + modalı aç → sayaç 1/4, ← → tuşuyla ve butonla 2/4 → 3/4 doğrulandı. Cleanup ✓.
 
+33. **Fork oturumu - Lint hataları temizlendi (Şubat 2026)**:
+    - `iskele.py`: `/iskele-bilesenleri/filter-options` route'u parametreli `/iskele-bilesenleri/{bilesen_id}` route'undan önce yeniden konumlandırıldı (route-shadowing giderildi).
+    - `files.py`: Ephemeral pod-local disk yazımı kaldırıldı — dosyalar artık yalnızca Emergent Object Storage'a yazılıyor (`serve_upload` zaten storage fallback yapıyor).
+    - `arsiv.py`, `excel.py` (x2), `iskele.py`, `test_metraj.py`: `except:` → `except Exception:` (5 adet bare except).
+    - Backend restart temiz, `/api/auth/login` 200, `/api/iskele-bilesenleri/filter-options` 403 (auth-guarded → route resolve doğru).
+
 ## Backlog / Sonraki Adımlar
+- P1: QR yönetim paneli (QR'ların hangi hedeflere yönlendirildiği, arama, binding geçmişi)
+- P1: Saha kullanıcıları için offline taslak / yükleme kuyruğu
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
+- P2: Object storage öncesi kayıp lokal medya için toplu migration/re-upload aracı
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
 - P2: `IskeleBileseniModal` form alanlarına data-testid eklenmesi (test kolaylığı)
 

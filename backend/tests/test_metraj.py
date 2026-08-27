@@ -59,7 +59,7 @@ def test_cetvel(api_client):
     # Cleanup
     try:
         api_client.delete(f"{BASE_URL}/api/metraj/{cetvel_id}")
-    except:
+    except Exception:
         pass
 
 

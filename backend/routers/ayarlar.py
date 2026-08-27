@@ -80,3 +80,53 @@ async def update_user_agreement(
     )
     
     return {"message": "Kullanıcı sözleşmesi güncellendi", "content": agreement.content}
+
+
+# ─────────────────────────── Sosyal Medya Bağlantıları ───────────────────────────
+
+class SocialLinks(BaseModel):
+    facebook: Optional[str] = None
+    instagram: Optional[str] = None
+    x: Optional[str] = None
+
+
+@router.get("/social-links")
+async def get_social_links():
+    """Sosyal medya bağlantılarını getir (public — login sayfası için)."""
+    doc = await db.ayarlar.find_one({"key": "social_links"}, {"_id": 0})
+    return (doc or {}).get("value") or {"facebook": "", "instagram": "", "x": ""}
+
+
+@router.put("/social-links")
+async def update_social_links(payload: SocialLinks, current_user: dict = Depends(get_current_user)):
+    """Sosyal medya bağlantılarını güncelle (yalnızca admin)."""
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Sadece admin sosyal bağlantıları güncelleyebilir")
+
+    from datetime import datetime, timezone
+    # http/https ile başlamıyorsa https:// ekle
+    def norm(u):
+        if not u: return ""
+        u = u.strip()
+        if not u:
+            return ""
+        if not (u.startswith("http://") or u.startswith("https://")):
+            u = "https://" + u
+        return u
+
+    value = {
+        "facebook": norm(payload.facebook),
+        "instagram": norm(payload.instagram),
+        "x": norm(payload.x),
+    }
+    await db.ayarlar.update_one(
+        {"key": "social_links"},
+        {"$set": {
+            "key": "social_links",
+            "value": value,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "updated_by": current_user.get("username"),
+        }},
+        upsert=True,
+    )
+    return {"ok": True, "value": value}
