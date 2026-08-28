@@ -88,7 +88,8 @@ async def get_raporlar(
                     {"rapor_no": {"$regex": arama_escaped, "$options": "i"}},
                     {"ekipman_adi": {"$regex": arama_escaped, "$options": "i"}},
                     {"firma": {"$regex": arama_escaped, "$options": "i"}},
-                    {"seri_no": {"$regex": arama_escaped, "$options": "i"}}
+                    {"seri_no": {"$regex": arama_escaped, "$options": "i"}},
+                    {"fiziki_qr_linki": {"$regex": arama_escaped, "$options": "i"}}
                 ]}
             ]
         else:
@@ -96,7 +97,8 @@ async def get_raporlar(
                 {"rapor_no": {"$regex": arama_escaped, "$options": "i"}},
                 {"ekipman_adi": {"$regex": arama_escaped, "$options": "i"}},
                 {"firma": {"$regex": arama_escaped, "$options": "i"}},
-                {"seri_no": {"$regex": arama_escaped, "$options": "i"}}
+                {"seri_no": {"$regex": arama_escaped, "$options": "i"}},
+                {"fiziki_qr_linki": {"$regex": arama_escaped, "$options": "i"}}
             ]
     
     if kategori:

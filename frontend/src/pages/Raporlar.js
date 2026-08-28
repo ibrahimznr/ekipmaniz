@@ -20,6 +20,7 @@ import IskeleBileseniModal from '@/components/IskeleBileseniModal';
 import IskeleBileseniExcelImportModal from '@/components/IskeleBileseniExcelImportModal';
 import FiltrelemePanel from '@/components/FiltrelemePanel';
 import NotificationModal from '@/components/NotificationModal';
+import QRScanButton from '@/components/QRScanButton';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -120,7 +121,7 @@ const Raporlar = () => {
     }
   }, [location.state?.openNewRaporModal]);
 
-  const fetchRaporlar = async (customFilters = {}, retryCount = 0) => {
+  const fetchRaporlar = async (customFilters = {}, retryCount = 0, searchOverride = null) => {
     try {
       const token = localStorage.getItem('token');
       if (!token) {
@@ -134,7 +135,8 @@ const Raporlar = () => {
       const hasCustom = customFilters && Object.keys(customFilters).length > 0;
       const eff = hasCustom ? { ...filters, ...customFilters } : filters;
       
-      if (searchTerm) params.append('arama', searchTerm);
+      const effectiveSearch = searchOverride !== null ? searchOverride : searchTerm;
+      if (effectiveSearch) params.append('arama', effectiveSearch);
       if (eff.kategori) params.append('kategori', eff.kategori);
       if (eff.periyot) params.append('periyot', eff.periyot);
       if (eff.uygunluk) params.append('uygunluk', eff.uygunluk);
@@ -167,6 +169,16 @@ const Raporlar = () => {
   const handleSearch = () => {
     setCurrentPage(1);
     fetchRaporlar();
+  };
+
+  const handleQRDetected = (decodedText) => {
+    if (!decodedText) return;
+    // Backend fiziki_qr_linki'de substring/case-insensitive regex arıyor,
+    // dolayısıyla hem tam URL hem de sadece benzersiz kod eşleşir.
+    // Yine de kullanıcı görsün diye searchTerm'i güncelliyoruz.
+    setSearchTerm(decodedText);
+    setCurrentPage(1);
+    fetchRaporlar({}, 0, decodedText);
   };
 
   const handleFilterChange = (newFilters) => {
@@ -741,7 +753,7 @@ const Raporlar = () => {
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <Input
-                    placeholder="Ekipman kodu, adı veya firma ara..."
+                    placeholder="Ekipman kodu, adı, firma veya QR/link ile ara..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
@@ -760,6 +772,12 @@ const Raporlar = () => {
                       <SelectItem value="oldest">Eskiden Yeniye</SelectItem>
                     </SelectContent>
                   </Select>
+                  <QRScanButton
+                    onDetected={handleQRDetected}
+                    className="h-11 px-3"
+                    testIdPrefix="raporlar-qr-search-btn"
+                    title="QR/Karekod okutarak ekipman ara"
+                  />
                   <Button onClick={handleSearch} className="h-11 px-4" data-testid="search-button">
                     <Search className="h-4 w-4" />
                   </Button>
