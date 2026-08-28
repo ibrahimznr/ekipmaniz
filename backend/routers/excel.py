@@ -52,7 +52,7 @@ async def export_excel_selected(request: ExcelExportRequest, current_user: dict 
     headers = [
         "Rapor No", "Ekipman Adı", "Kategori", "Firma", "Lokasyon",
         "Marka/Model", "Seri No", "Alt Kategori", "Periyot",
-        "Geçerlilik Tarihi", "Uygunluk", "Proje", "Şehir", "Açıklama", "Oluşturma Tarihi"
+        "Geçerlilik Tarihi", "Uygunluk", "Proje", "Şehir", "Açıklama", "Oluşturma Tarihi", "Bağlantı"
     ]
     
     header_fill = PatternFill(start_color="1e40af", end_color="1e40af", fill_type="solid")
@@ -83,6 +83,11 @@ async def export_excel_selected(request: ExcelExportRequest, current_user: dict 
         if isinstance(created_at, str):
             created_at = datetime.fromisoformat(created_at)
         ws.cell(row=row_idx, column=15, value=created_at.strftime("%Y-%m-%d %H:%M") if created_at else "")
+        link_val = rapor.get("fiziki_qr_linki") or ""
+        link_cell = ws.cell(row=row_idx, column=16, value=link_val)
+        if link_val:
+            link_cell.hyperlink = link_val
+            link_cell.font = Font(color="1155CC", underline="single")
     
     for col in ws.columns:
         max_length = 0
@@ -399,7 +404,7 @@ async def export_excel_filtered(request: FilteredExcelExportRequest, current_use
     headers = [
         "Rapor No", "Ekipman Adı", "Kategori", "Firma", "Lokasyon",
         "Marka/Model", "Seri No", "Alt Kategori", "Periyot",
-        "Geçerlilik Tarihi", "Uygunluk", "Proje", "Şehir", "Açıklama", "Oluşturma Tarihi"
+        "Geçerlilik Tarihi", "Uygunluk", "Proje", "Şehir", "Açıklama", "Oluşturma Tarihi", "Bağlantı"
     ]
     
     data_header_fill = PatternFill(start_color="217346", end_color="217346", fill_type="solid")
@@ -433,6 +438,11 @@ async def export_excel_filtered(request: FilteredExcelExportRequest, current_use
             except Exception:
                 created_at = None
         ws_data.cell(row=row_idx, column=15, value=created_at.strftime("%Y-%m-%d %H:%M") if created_at else "")
+        link_val = rapor.get("fiziki_qr_linki") or ""
+        link_cell = ws_data.cell(row=row_idx, column=16, value=link_val)
+        if link_val:
+            link_cell.hyperlink = link_val
+            link_cell.font = Font(color="1155CC", underline="single")
     
     # Auto-fit columns
     for col in ws_data.columns:
@@ -484,7 +494,7 @@ async def export_excel(current_user: dict = Depends(get_current_user)):
     headers = [
         "Rapor No", "Ekipman Adı", "Kategori", "Firma", "Lokasyon",
         "Marka/Model", "Seri No", "Alt Kategori", "Periyot",
-        "Geçerlilik Tarihi", "Uygunluk", "Açıklama", "Oluşturma Tarihi"
+        "Geçerlilik Tarihi", "Uygunluk", "Açıklama", "Oluşturma Tarihi", "Bağlantı"
     ]
     
     header_fill = PatternFill(start_color="1e40af", end_color="1e40af", fill_type="solid")
@@ -513,6 +523,11 @@ async def export_excel(current_user: dict = Depends(get_current_user)):
         if isinstance(created_at, str):
             created_at = datetime.fromisoformat(created_at)
         ws.cell(row=row_idx, column=13, value=created_at.strftime("%Y-%m-%d %H:%M") if created_at else "")
+        link_val = rapor.get("fiziki_qr_linki") or ""
+        link_cell = ws.cell(row=row_idx, column=14, value=link_val)
+        if link_val:
+            link_cell.hyperlink = link_val
+            link_cell.font = Font(color="1155CC", underline="single")
     
     for col in ws.columns:
         max_length = 0
