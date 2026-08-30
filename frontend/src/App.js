@@ -17,6 +17,7 @@ import TrashPage from '@/pages/TrashPage';
 import PendingUsersPage from '@/pages/PendingUsersPage';
 import UserPermissionsPage from '@/pages/UserPermissionsPage';
 import SocialLinksAdminPage from '@/pages/SocialLinksAdminPage';
+import SystemLogoAdminPage from '@/pages/SystemLogoAdminPage';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { Toaster } from '@/components/ui/sonner';
 
@@ -176,6 +177,14 @@ function App() {
               element={
                 <AdminRoute>
                   <SocialLinksAdminPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/system-logo"
+              element={
+                <AdminRoute>
+                  <SystemLogoAdminPage />
                 </AdminRoute>
               }
             />

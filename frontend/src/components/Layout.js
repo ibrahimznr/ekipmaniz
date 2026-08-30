@@ -19,9 +19,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LayoutDashboard, FileText, Shield, ShieldCheck, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, UserCheck, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil, Megaphone, Share2 } from 'lucide-react';
+import { LayoutDashboard, FileText, Shield, ShieldCheck, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, UserCheck, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil, Megaphone, Share2, Image as ImageIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/utils/api';
+import axios from 'axios';
 import LanguageSelector from '@/components/LanguageSelector';
 
 const LOGO_URL = '/ekos-logo.png';
@@ -49,6 +50,23 @@ const Layout = ({ children }) => {
   const [showFeedbackModal, setShowFeedbackModal] = React.useState(false);
   const [feedbackMessage, setFeedbackMessage] = React.useState('');
   const [sendingFeedback, setSendingFeedback] = React.useState(false);
+
+  // System logo (admin tarafından yayınlanmış özel logo, yoksa varsayılan)
+  const [systemLogo, setSystemLogo] = React.useState('');
+  React.useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/ayarlar/system-logo`);
+        setSystemLogo(res.data?.logo_data_url || '');
+      } catch (_e) {
+        // sessiz geç
+      }
+    };
+    load();
+    const onUpdate = () => load();
+    window.addEventListener('system-logo-updated', onUpdate);
+    return () => window.removeEventListener('system-logo-updated', onUpdate);
+  }, []);
 
   // Fetch notifications
   const fetchNotifications = React.useCallback(async () => {
@@ -246,6 +264,7 @@ const Layout = ({ children }) => {
     navItems.push({ path: '/admin/pending-users', label: 'Kullanıcı Onayları', shortLabel: 'Onaylar', icon: UserCheck, badgeKey: 'pendingUsers' });
     navItems.push({ path: '/admin/user-permissions', label: 'Kullanıcı Yetkileri', shortLabel: 'Yetkiler', icon: ShieldCheck });
     navItems.push({ path: '/admin/social-links', label: 'Sosyal Bağlantılar', shortLabel: 'Sosyal', icon: Share2 });
+    navItems.push({ path: '/admin/system-logo', label: 'Sistem Logosu', shortLabel: 'Logo', icon: ImageIcon });
     navItems.push({ path: '/admin/mesajlar', label: 'Ziyaretçi Mesajları', shortLabel: 'Mesajlar', icon: Mail, badgeKey: 'ziyaretciUnread' });
     navItems.push({ path: '/admin/trash', label: 'Geri Dönüşüm Kutusu', shortLabel: 'Çöp Kutusu', icon: Trash2 });
   }
@@ -281,15 +300,23 @@ const Layout = ({ children }) => {
             aria-label="Ana Sayfa"
             data-testid="sidebar-logo-btn"
           >
-            <img
-              src={LOGO_URL}
-              alt="Ekipmanİz Logo"
-              className="w-9 h-9 object-contain flex-shrink-0"
-              onError={(e) => {
-                e.target.onerror = null;
-                e.target.parentElement.innerHTML = '<div class="w-9 h-9 bg-gradient-to-br from-blue-700 to-blue-600 rounded-lg flex items-center justify-center shadow-md"><span class="text-white font-bold text-sm">EK</span></div>';
-              }}
-            />
+            {systemLogo ? (
+              <img
+                src={systemLogo}
+                alt="Sistem Logosu"
+                className="w-9 h-9 object-contain flex-shrink-0 rounded"
+              />
+            ) : (
+              <img
+                src={LOGO_URL}
+                alt="Ekipmanİz Logo"
+                className="w-9 h-9 object-contain flex-shrink-0"
+                onError={(e) => {
+                  e.target.onerror = null;
+                  e.target.parentElement.innerHTML = '<div class="w-9 h-9 bg-gradient-to-br from-blue-700 to-blue-600 rounded-lg flex items-center justify-center shadow-md"><span class="text-white font-bold text-sm">EK</span></div>';
+                }}
+              />
+            )}
             <span className="text-lg font-bold text-gray-800 truncate">Ekipmanİz</span>
           </button>
         </div>
@@ -530,15 +557,23 @@ const Layout = ({ children }) => {
       <header className="md:hidden bg-white shadow-md border-b border-gray-200 fixed top-0 left-0 right-0 z-50">
         <div className="flex justify-between items-center h-14 px-4">
           <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
-            <img
-              src={LOGO_URL}
-              alt="Ekipmanİz Logo"
-              className="w-8 h-8 object-contain"
-              onError={(e) => {
-                e.target.onerror = null;
-                e.target.parentElement.innerHTML = '<div class="w-8 h-8 bg-gradient-to-br from-blue-700 to-blue-600 rounded-lg flex items-center justify-center"><span class="text-white font-bold text-xs">EK</span></div>';
-              }}
-            />
+            {systemLogo ? (
+              <img
+                src={systemLogo}
+                alt="Sistem Logosu"
+                className="w-8 h-8 object-contain rounded"
+              />
+            ) : (
+              <img
+                src={LOGO_URL}
+                alt="Ekipmanİz Logo"
+                className="w-8 h-8 object-contain"
+                onError={(e) => {
+                  e.target.onerror = null;
+                  e.target.parentElement.innerHTML = '<div class="w-8 h-8 bg-gradient-to-br from-blue-700 to-blue-600 rounded-lg flex items-center justify-center"><span class="text-white font-bold text-xs">EK</span></div>';
+                }}
+              />
+            )}
             <h1 className="text-lg font-bold text-gray-800">Ekipmanİz</h1>
           </div>
 
