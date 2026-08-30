@@ -54,6 +54,7 @@ class RaporMigration(BaseModel):
 async def get_raporlar(
     arama: Optional[str] = None,
     kategori: Optional[str] = None,
+    alt_kategori: Optional[str] = None,
     periyot: Optional[str] = None,
     uygunluk: Optional[str] = None,
     firma: Optional[str] = None,
@@ -103,6 +104,9 @@ async def get_raporlar(
     
     if kategori:
         query["kategori"] = kategori
+
+    if alt_kategori:
+        query["alt_kategori"] = alt_kategori
     
     if periyot:
         query["periyot"] = periyot

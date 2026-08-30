@@ -64,18 +64,26 @@ const FiltrelemePanel = ({ filters, onFilterChange, raporlar = [] }) => {
 
   const handleFilterChange = (field, value) => {
     const newFilters = { ...localFilters, [field]: value };
+    // Kategori değişince alt_kategori'yi resetle
+    if (field === 'kategori') {
+      newFilters.alt_kategori = '';
+    }
     setLocalFilters(newFilters);
     onFilterChange(newFilters);
   };
 
   const handleClearFilters = () => {
-    const clearedFilters = { kategori: '', periyot: '', uygunluk: '', firma: '', seri_no: '' };
+    const clearedFilters = { kategori: '', alt_kategori: '', periyot: '', uygunluk: '', firma: '', seri_no: '' };
     setLocalFilters(clearedFilters);
     setSeriNoInput('');
     onFilterChange(clearedFilters);
   };
 
-  const hasActiveFilters = localFilters.kategori || localFilters.periyot || localFilters.uygunluk || localFilters.firma || localFilters.seri_no;
+  const hasActiveFilters = localFilters.kategori || localFilters.alt_kategori || localFilters.periyot || localFilters.uygunluk || localFilters.firma || localFilters.seri_no;
+
+  // Seçili kategoriye ait alt kategoriler
+  const selectedKategoriObj = kategoriler.find((k) => k.isim === localFilters.kategori);
+  const altKategoriler = selectedKategoriObj?.alt_kategoriler || [];
 
   return (
     <div className="space-y-3">
@@ -95,7 +103,7 @@ const FiltrelemePanel = ({ filters, onFilterChange, raporlar = [] }) => {
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         {/* Kategori Filter */}
         <div className="space-y-1">
           <Label className="text-xs text-gray-600">Kategori</Label>
@@ -111,6 +119,28 @@ const FiltrelemePanel = ({ filters, onFilterChange, raporlar = [] }) => {
               {kategoriler.map((kat) => (
                 <SelectItem key={kat.id} value={kat.isim}>
                   {kat.isim}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Alt Kategori Filter - sadece kategori seçili ve alt kategoriler varsa aktif */}
+        <div className="space-y-1">
+          <Label className="text-xs text-gray-600">Alt Kategori</Label>
+          <Select
+            value={localFilters.alt_kategori || "__all__"}
+            onValueChange={(value) => handleFilterChange('alt_kategori', value === "__all__" ? "" : value)}
+            disabled={!localFilters.kategori || altKategoriler.length === 0}
+          >
+            <SelectTrigger data-testid="filter-alt-kategori-select">
+              <SelectValue placeholder={!localFilters.kategori ? 'Önce kategori seçin' : (altKategoriler.length === 0 ? 'Alt kategori yok' : 'Tüm alt kategoriler')} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">Tüm alt kategoriler</SelectItem>
+              {altKategoriler.map((altKat) => (
+                <SelectItem key={altKat} value={altKat}>
+                  {altKat}
                 </SelectItem>
               ))}
             </SelectContent>

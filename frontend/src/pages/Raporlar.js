@@ -52,6 +52,7 @@ const Raporlar = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState({
     kategori: '',
+    alt_kategori: '',
     periyot: '',
     uygunluk: '',
     firma: '',
@@ -138,6 +139,7 @@ const Raporlar = () => {
       const effectiveSearch = searchOverride !== null ? searchOverride : searchTerm;
       if (effectiveSearch) params.append('arama', effectiveSearch);
       if (eff.kategori) params.append('kategori', eff.kategori);
+      if (eff.alt_kategori) params.append('alt_kategori', eff.alt_kategori);
       if (eff.periyot) params.append('periyot', eff.periyot);
       if (eff.uygunluk) params.append('uygunluk', eff.uygunluk);
       if (eff.firma) params.append('firma', eff.firma);
