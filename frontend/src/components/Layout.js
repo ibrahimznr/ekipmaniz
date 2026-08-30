@@ -265,38 +265,34 @@ const Layout = ({ children }) => {
         className={`hidden md:flex flex-col bg-white shadow-xl border-r border-gray-200 fixed left-0 top-0 h-full z-40 transition-all duration-300 ${sidebarOpen ? 'w-64' : 'w-20'
           }`}
       >
-        {/* Logo Section */}
-        <div className={`flex items-center gap-3 p-4 border-b border-gray-200 ${sidebarOpen ? '' : 'justify-center'}`}>
-          <div className="flex items-center justify-center cursor-pointer" onClick={() => navigate('/')}>
+        {/* Logo Section - YouTube style: hamburger + logo + name (stable DOM structure) */}
+        <div className="flex items-center gap-2 px-3 border-b border-gray-200 h-16">
+          <button
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            className="p-2 rounded-full hover:bg-gray-100 transition-colors flex-shrink-0"
+            aria-label={sidebarOpen ? 'Menüyü daralt' : 'Menüyü genişlet'}
+            data-testid="sidebar-toggle-btn"
+          >
+            <Menu className="h-5 w-5 text-gray-700" />
+          </button>
+          <button
+            onClick={() => navigate('/')}
+            className={`flex items-center gap-2 min-w-0 hover:opacity-80 transition-opacity ${sidebarOpen ? 'flex-1' : 'hidden'}`}
+            aria-label="Ana Sayfa"
+            data-testid="sidebar-logo-btn"
+          >
             <img
               src={LOGO_URL}
               alt="Ekipmanİz Logo"
-              className="w-10 h-10 object-contain"
+              className="w-9 h-9 object-contain flex-shrink-0"
               onError={(e) => {
                 e.target.onerror = null;
-                e.target.parentElement.innerHTML = '<div class="w-10 h-10 bg-gradient-to-br from-blue-700 to-blue-600 rounded-lg flex items-center justify-center shadow-md"><span class="text-white font-bold text-sm">EK</span></div>';
+                e.target.parentElement.innerHTML = '<div class="w-9 h-9 bg-gradient-to-br from-blue-700 to-blue-600 rounded-lg flex items-center justify-center shadow-md"><span class="text-white font-bold text-sm">EK</span></div>';
               }}
             />
-          </div>
-          {sidebarOpen && (
-            <div className="flex-1 min-w-0">
-              <h1 className="text-xl font-bold text-gray-800">Ekipmanİz</h1>
-              <p className="text-xs text-gray-500 truncate">Ekipmanın Dijital İzi</p>
-            </div>
-          )}
+            <span className="text-lg font-bold text-gray-800 truncate">Ekipmanİz</span>
+          </button>
         </div>
-
-        {/* Toggle Button */}
-        <button
-          onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="absolute -right-3 top-20 w-6 h-6 bg-white border border-gray-300 rounded-full flex items-center justify-center shadow-md hover:bg-gray-50 transition-colors"
-        >
-          {sidebarOpen ? (
-            <ChevronLeft className="h-4 w-4 text-gray-600" />
-          ) : (
-            <ChevronRight className="h-4 w-4 text-gray-600" />
-          )}
-        </button>
 
         {/* Navigation Items */}
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
