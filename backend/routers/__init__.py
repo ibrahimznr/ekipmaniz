@@ -23,6 +23,7 @@ from .duyurular import router as duyurular_router
 from .qr import router as qr_router
 from .ziyaretci_mesajlari import router as ziyaretci_mesajlari_router
 from .trash import router as trash_router
+from .backup import router as backup_router
 
 __all__ = [
     'auth_router',
@@ -49,5 +50,6 @@ __all__ = [
     'duyurular_router',
     'qr_router',
     'ziyaretci_mesajlari_router',
-    'trash_router'
+    'trash_router',
+    'backup_router'
 ]

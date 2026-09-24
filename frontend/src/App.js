@@ -18,6 +18,7 @@ import PendingUsersPage from '@/pages/PendingUsersPage';
 import UserPermissionsPage from '@/pages/UserPermissionsPage';
 import SocialLinksAdminPage from '@/pages/SocialLinksAdminPage';
 import SystemLogoAdminPage from '@/pages/SystemLogoAdminPage';
+import BackupCenterPage from '@/pages/BackupCenterPage';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { Toaster } from '@/components/ui/sonner';
 
@@ -185,6 +186,14 @@ function App() {
               element={
                 <AdminRoute>
                   <SystemLogoAdminPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/backup"
+              element={
+                <AdminRoute>
+                  <BackupCenterPage />
                 </AdminRoute>
               }
             />

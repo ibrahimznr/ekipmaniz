@@ -19,7 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LayoutDashboard, FileText, Shield, ShieldCheck, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, UserCheck, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil, Megaphone, Share2, Image as ImageIcon } from 'lucide-react';
+import { LayoutDashboard, FileText, Shield, ShieldCheck, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, UserCheck, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil, Megaphone, Share2, Image as ImageIcon, HardDrive } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/utils/api';
 import axios from 'axios';
@@ -265,6 +265,7 @@ const Layout = ({ children }) => {
     navItems.push({ path: '/admin/user-permissions', label: 'Kullanıcı Yetkileri', shortLabel: 'Yetkiler', icon: ShieldCheck });
     navItems.push({ path: '/admin/social-links', label: 'Sosyal Bağlantılar', shortLabel: 'Sosyal', icon: Share2 });
     navItems.push({ path: '/admin/system-logo', label: 'Sistem Logosu', shortLabel: 'Logo', icon: ImageIcon });
+    navItems.push({ path: '/admin/backup', label: 'Yedekleme Merkezi', shortLabel: 'Yedek', icon: HardDrive });
     navItems.push({ path: '/admin/mesajlar', label: 'Ziyaretçi Mesajları', shortLabel: 'Mesajlar', icon: Mail, badgeKey: 'ziyaretciUnread' });
     navItems.push({ path: '/admin/trash', label: 'Geri Dönüşüm Kutusu', shortLabel: 'Çöp Kutusu', icon: Trash2 });
   }

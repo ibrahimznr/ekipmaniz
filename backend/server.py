@@ -52,7 +52,8 @@ from routers import (
     duyurular_router,
     qr_router,
     ziyaretci_mesajlari_router,
-    trash_router
+    trash_router,
+    backup_router
 )
 
 ROOT_DIR = Path(__file__).parent
@@ -106,6 +107,7 @@ api_router.include_router(trash_router)
 # Include the main API router
 app.include_router(api_router)
 app.include_router(ayarlar_router)
+app.include_router(backup_router)
 
 # CORS Middleware
 app.add_middleware(
