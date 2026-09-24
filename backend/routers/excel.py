@@ -21,6 +21,89 @@ from constants import SEHIRLER
 
 router = APIRouter(prefix="/excel", tags=["Excel"])
 
+# ─────────────────────────── Rapor Kolon Şeması ───────────────────────────
+# (Excel başlık, model alan adı) — TÜM alanları içerir. Boş değerler "" olarak yazılır.
+RAPOR_COLUMNS = [
+    ("Rapor No", "rapor_no"),
+    ("Ekipman Adı", "ekipman_adi"),
+    ("Kategori", "kategori"),
+    ("Alt Kategori", "alt_kategori"),
+    ("Firma", "firma"),
+    ("Proje", "proje_adi"),
+    ("Şehir", "sehir"),
+    ("Lokasyon", "lokasyon"),
+    ("Marka/Model", "marka_model"),
+    ("Seri No", "seri_no"),
+    ("Periyot", "periyot"),
+    ("Geçerlilik Tarihi", "gecerlilik_tarihi"),
+    ("Uygunluk", "uygunluk"),
+    ("Durum", "durum"),
+    # Genel teknik özellikler
+    ("Üretim Yılı", "uretim_yili"),
+    ("Kapasite", "kapasite"),
+    ("Kaldırma Yüksekliği", "kaldirma_yuksekligi"),
+    ("En (mm)", "en_mm"),
+    ("Boy (mm)", "boy_mm"),
+    ("Yükseklik (mm)", "yukseklik_mm"),
+    # Halat / Zincir / Kanca / Sapan
+    ("Halat Çapı", "halat_capi"),
+    ("Zincir Bakla Çapı", "zincir_bakla_capi"),
+    ("Zincir Bakla İç Genişlik", "zincir_bakla_ic_genislik"),
+    ("Zincir Bakla İç Uzunluk", "zincir_bakla_ic_uzunluk"),
+    ("Kanca Tipi", "kanca_tipi"),
+    ("Kanca Sapı", "kanca_sapi"),
+    ("Kanca Ağız Açıklığı", "kanca_agiz_acikligi"),
+    ("Kanca Çapı", "kanca_capi"),
+    ("Kanca S Kalınlığı", "kanca_s_kalinligi"),
+    ("Kanca Et Kalınlığı", "kanca_et_kalinligi"),
+    ("Zincir Sapan Uzunluğu", "zincir_sapan_uzunlugu"),
+    ("Zincir Sapan Kapasite", "zincir_sapan_kapasite"),
+    ("Bez Sapan Uzunluğu", "bez_sapan_uzunlugu"),
+    ("Bez Sapan Kapasite", "bez_sapan_kapasite"),
+    ("Bez Sapan Emniyet Faktörü", "bez_sapan_emniyet_faktoru"),
+    # Meta
+    ("Açıklama", "aciklama"),
+    ("Oluşturma Tarihi", "__created_at__"),  # özel — datetime formatlanır
+    ("Bağlantı", "fiziki_qr_linki"),          # özel — hyperlink
+]
+
+
+def _write_rapor_headers(ws, header_fill_hex="1e40af", start_row=1):
+    """Kolon başlıklarını yaz, formatla, kolon genişliklerini otomatik ayarla."""
+    header_fill = PatternFill(start_color=header_fill_hex, end_color=header_fill_hex, fill_type="solid")
+    header_font = Font(color="FFFFFF", bold=True)
+    for idx, (title, _key) in enumerate(RAPOR_COLUMNS, 1):
+        cell = ws.cell(row=start_row, column=idx, value=title)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        # Varsayılan kolon genişlikleri
+        col_letter = get_column_letter(idx)
+        ws.column_dimensions[col_letter].width = max(14, min(len(title) + 4, 32))
+    ws.row_dimensions[start_row].height = 32
+
+
+def _write_rapor_row(ws, row_idx, rapor):
+    """Bir rapor kaydını RAPOR_COLUMNS sırasına göre yaz. Bağlantı hyperlink olarak eklenir."""
+    for idx, (_title, key) in enumerate(RAPOR_COLUMNS, 1):
+        if key == "__created_at__":
+            created_at = rapor.get("created_at", "")
+            if isinstance(created_at, str) and created_at:
+                try:
+                    created_at = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+                except Exception:
+                    created_at = None
+            value = created_at.strftime("%Y-%m-%d %H:%M") if created_at else ""
+            ws.cell(row=row_idx, column=idx, value=value)
+        elif key == "fiziki_qr_linki":
+            link_val = rapor.get(key) or ""
+            cell = ws.cell(row=row_idx, column=idx, value=link_val)
+            if link_val:
+                cell.hyperlink = link_val
+                cell.font = Font(color="1155CC", underline="single")
+        else:
+            ws.cell(row=row_idx, column=idx, value=rapor.get(key, "") or "")
+
 # Request model for selective export
 class ExcelExportRequest(BaseModel):
     rapor_ids: List[str]
@@ -48,59 +131,13 @@ async def export_excel_selected(request: ExcelExportRequest, current_user: dict 
     wb = Workbook()
     ws = wb.active
     ws.title = "Raporlar"
-    
-    headers = [
-        "Rapor No", "Ekipman Adı", "Kategori", "Firma", "Lokasyon",
-        "Marka/Model", "Seri No", "Alt Kategori", "Periyot",
-        "Geçerlilik Tarihi", "Uygunluk", "Proje", "Şehir", "Açıklama", "Oluşturma Tarihi", "Bağlantı"
-    ]
-    
-    header_fill = PatternFill(start_color="1e40af", end_color="1e40af", fill_type="solid")
-    header_font = Font(color="FFFFFF", bold=True)
-    
-    for col, header in enumerate(headers, 1):
-        cell = ws.cell(row=1, column=col, value=header)
-        cell.fill = header_fill
-        cell.font = header_font
-        cell.alignment = Alignment(horizontal="center", vertical="center")
-    
+
+    _write_rapor_headers(ws, header_fill_hex="1e40af")
     for row_idx, rapor in enumerate(raporlar, 2):
-        ws.cell(row=row_idx, column=1, value=rapor.get("rapor_no", ""))
-        ws.cell(row=row_idx, column=2, value=rapor.get("ekipman_adi", ""))
-        ws.cell(row=row_idx, column=3, value=rapor.get("kategori", ""))
-        ws.cell(row=row_idx, column=4, value=rapor.get("firma", ""))
-        ws.cell(row=row_idx, column=5, value=rapor.get("lokasyon", ""))
-        ws.cell(row=row_idx, column=6, value=rapor.get("marka_model", ""))
-        ws.cell(row=row_idx, column=7, value=rapor.get("seri_no", ""))
-        ws.cell(row=row_idx, column=8, value=rapor.get("alt_kategori", ""))
-        ws.cell(row=row_idx, column=9, value=rapor.get("periyot", ""))
-        ws.cell(row=row_idx, column=10, value=rapor.get("gecerlilik_tarihi", ""))
-        ws.cell(row=row_idx, column=11, value=rapor.get("uygunluk", ""))
-        ws.cell(row=row_idx, column=12, value=rapor.get("proje_adi", ""))
-        ws.cell(row=row_idx, column=13, value=rapor.get("sehir", ""))
-        ws.cell(row=row_idx, column=14, value=rapor.get("aciklama", ""))
-        created_at = rapor.get("created_at", "")
-        if isinstance(created_at, str):
-            created_at = datetime.fromisoformat(created_at)
-        ws.cell(row=row_idx, column=15, value=created_at.strftime("%Y-%m-%d %H:%M") if created_at else "")
-        link_val = rapor.get("fiziki_qr_linki") or ""
-        link_cell = ws.cell(row=row_idx, column=16, value=link_val)
-        if link_val:
-            link_cell.hyperlink = link_val
-            link_cell.font = Font(color="1155CC", underline="single")
-    
-    for col in ws.columns:
-        max_length = 0
-        column = col[0].column_letter
-        for cell in col:
-            try:
-                if len(str(cell.value)) > max_length:
-                    max_length = len(cell.value)
-            except (TypeError, AttributeError):
-                pass
-        adjusted_width = min(max_length + 2, 50)
-        ws.column_dimensions[column].width = adjusted_width
-    
+        _write_rapor_row(ws, row_idx, rapor)
+
+    ws.freeze_panes = "A2"
+
     excel_file = io.BytesIO()
     wb.save(excel_file)
     excel_file.seek(0)
@@ -400,63 +437,13 @@ async def export_excel_filtered(request: FilteredExcelExportRequest, current_use
     
     # ===== RAPORLAR (DATA) SHEET =====
     ws_data = wb.create_sheet("Raporlar")
-    
-    headers = [
-        "Rapor No", "Ekipman Adı", "Kategori", "Firma", "Lokasyon",
-        "Marka/Model", "Seri No", "Alt Kategori", "Periyot",
-        "Geçerlilik Tarihi", "Uygunluk", "Proje", "Şehir", "Açıklama", "Oluşturma Tarihi", "Bağlantı"
-    ]
-    
-    data_header_fill = PatternFill(start_color="217346", end_color="217346", fill_type="solid")
-    data_header_font = Font(color="FFFFFF", bold=True)
-    
-    for col, header in enumerate(headers, 1):
-        cell = ws_data.cell(row=1, column=col, value=header)
-        cell.fill = data_header_fill
-        cell.font = data_header_font
-        cell.alignment = Alignment(horizontal="center", vertical="center")
-    
+
+    _write_rapor_headers(ws_data, header_fill_hex="217346")
     for row_idx, rapor in enumerate(raporlar, 2):
-        ws_data.cell(row=row_idx, column=1, value=rapor.get("rapor_no", ""))
-        ws_data.cell(row=row_idx, column=2, value=rapor.get("ekipman_adi", ""))
-        ws_data.cell(row=row_idx, column=3, value=rapor.get("kategori", ""))
-        ws_data.cell(row=row_idx, column=4, value=rapor.get("firma", ""))
-        ws_data.cell(row=row_idx, column=5, value=rapor.get("lokasyon", ""))
-        ws_data.cell(row=row_idx, column=6, value=rapor.get("marka_model", ""))
-        ws_data.cell(row=row_idx, column=7, value=rapor.get("seri_no", ""))
-        ws_data.cell(row=row_idx, column=8, value=rapor.get("alt_kategori", ""))
-        ws_data.cell(row=row_idx, column=9, value=rapor.get("periyot", ""))
-        ws_data.cell(row=row_idx, column=10, value=rapor.get("gecerlilik_tarihi", ""))
-        ws_data.cell(row=row_idx, column=11, value=rapor.get("uygunluk", ""))
-        ws_data.cell(row=row_idx, column=12, value=rapor.get("proje_adi", ""))
-        ws_data.cell(row=row_idx, column=13, value=rapor.get("sehir", ""))
-        ws_data.cell(row=row_idx, column=14, value=rapor.get("aciklama", ""))
-        created_at = rapor.get("created_at", "")
-        if isinstance(created_at, str):
-            try:
-                created_at = datetime.fromisoformat(created_at.replace('Z', '+00:00'))
-            except Exception:
-                created_at = None
-        ws_data.cell(row=row_idx, column=15, value=created_at.strftime("%Y-%m-%d %H:%M") if created_at else "")
-        link_val = rapor.get("fiziki_qr_linki") or ""
-        link_cell = ws_data.cell(row=row_idx, column=16, value=link_val)
-        if link_val:
-            link_cell.hyperlink = link_val
-            link_cell.font = Font(color="1155CC", underline="single")
-    
-    # Auto-fit columns
-    for col in ws_data.columns:
-        max_length = 0
-        column = col[0].column_letter
-        for cell in col:
-            try:
-                if len(str(cell.value)) > max_length:
-                    max_length = len(str(cell.value))
-            except (TypeError, AttributeError):
-                pass
-        adjusted_width = min(max_length + 2, 50)
-        ws_data.column_dimensions[column].width = adjusted_width
-    
+        _write_rapor_row(ws_data, row_idx, rapor)
+
+    ws_data.freeze_panes = "A2"
+
     excel_file = io.BytesIO()
     wb.save(excel_file)
     excel_file.seek(0)
@@ -490,57 +477,13 @@ async def export_excel(current_user: dict = Depends(get_current_user)):
     wb = Workbook()
     ws = wb.active
     ws.title = "Raporlar"
-    
-    headers = [
-        "Rapor No", "Ekipman Adı", "Kategori", "Firma", "Lokasyon",
-        "Marka/Model", "Seri No", "Alt Kategori", "Periyot",
-        "Geçerlilik Tarihi", "Uygunluk", "Açıklama", "Oluşturma Tarihi", "Bağlantı"
-    ]
-    
-    header_fill = PatternFill(start_color="1e40af", end_color="1e40af", fill_type="solid")
-    header_font = Font(color="FFFFFF", bold=True)
-    
-    for col, header in enumerate(headers, 1):
-        cell = ws.cell(row=1, column=col, value=header)
-        cell.fill = header_fill
-        cell.font = header_font
-        cell.alignment = Alignment(horizontal="center", vertical="center")
-    
+
+    _write_rapor_headers(ws, header_fill_hex="1e40af")
     for row_idx, rapor in enumerate(raporlar, 2):
-        ws.cell(row=row_idx, column=1, value=rapor.get("rapor_no", ""))
-        ws.cell(row=row_idx, column=2, value=rapor.get("ekipman_adi", ""))
-        ws.cell(row=row_idx, column=3, value=rapor.get("kategori", ""))
-        ws.cell(row=row_idx, column=4, value=rapor.get("firma", ""))
-        ws.cell(row=row_idx, column=5, value=rapor.get("lokasyon", ""))
-        ws.cell(row=row_idx, column=6, value=rapor.get("marka_model", ""))
-        ws.cell(row=row_idx, column=7, value=rapor.get("seri_no", ""))
-        ws.cell(row=row_idx, column=8, value=rapor.get("alt_kategori", ""))
-        ws.cell(row=row_idx, column=9, value=rapor.get("periyot", ""))
-        ws.cell(row=row_idx, column=10, value=rapor.get("gecerlilik_tarihi", ""))
-        ws.cell(row=row_idx, column=11, value=rapor.get("uygunluk", ""))
-        ws.cell(row=row_idx, column=12, value=rapor.get("aciklama", ""))
-        created_at = rapor.get("created_at", "")
-        if isinstance(created_at, str):
-            created_at = datetime.fromisoformat(created_at)
-        ws.cell(row=row_idx, column=13, value=created_at.strftime("%Y-%m-%d %H:%M") if created_at else "")
-        link_val = rapor.get("fiziki_qr_linki") or ""
-        link_cell = ws.cell(row=row_idx, column=14, value=link_val)
-        if link_val:
-            link_cell.hyperlink = link_val
-            link_cell.font = Font(color="1155CC", underline="single")
-    
-    for col in ws.columns:
-        max_length = 0
-        column = col[0].column_letter
-        for cell in col:
-            try:
-                if len(str(cell.value)) > max_length:
-                    max_length = len(cell.value)
-            except (TypeError, AttributeError):
-                pass
-        adjusted_width = min(max_length + 2, 50)
-        ws.column_dimensions[column].width = adjusted_width
-    
+        _write_rapor_row(ws, row_idx, rapor)
+
+    ws.freeze_panes = "A2"
+
     excel_file = io.BytesIO()
     wb.save(excel_file)
     excel_file.seek(0)
