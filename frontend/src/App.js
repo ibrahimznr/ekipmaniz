@@ -20,7 +20,9 @@ import SocialLinksAdminPage from '@/pages/SocialLinksAdminPage';
 import SystemLogoAdminPage from '@/pages/SystemLogoAdminPage';
 import BackupCenterPage from '@/pages/BackupCenterPage';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import OfflineBanner from '@/components/OfflineBanner';
 import { Toaster } from '@/components/ui/sonner';
+import { startSyncEngine } from '@/services/syncEngine';
 
 // Çekiliş Pages
 import DrawsListPage from '@/pages/cekilis/DrawsListPage';
@@ -81,9 +83,15 @@ const DashboardRoute = () => {
 };
 
 function App() {
+  useEffect(() => {
+    // Çevrimdışı-first sync motorunu başlat (kullanıcı giriş yaptığında token'ı kendi okur)
+    startSyncEngine();
+  }, []);
+
   return (
     <ErrorBoundary>
       <div className="App">
+        <OfflineBanner />
         <BrowserRouter>
           <Routes>
             {/* Public Routes */}

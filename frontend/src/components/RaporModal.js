@@ -21,6 +21,8 @@ import {
 } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { Upload, X, FileText } from 'lucide-react';
+import { enqueueOp } from '@/services/offlineDB';
+import { refreshPendingCount } from '@/services/syncEngine';
 import DragDropImageUpload from './DragDropImageUpload';
 import { QRScanInput } from './QRScanInput';
 
@@ -292,22 +294,56 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
       
       if (rapor) {
         // Update — rapor_no dahil tüm alanları gönder
-        await axios.put(`${API}/raporlar/${rapor.id}`, formData, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        toast.success('Rapor güncellendi');
+        try {
+          await axios.put(`${API}/raporlar/${rapor.id}`, formData, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          toast.success('Rapor güncellendi');
+        } catch (err) {
+          // Ağ hatası — çevrimdışı kuyruğa al
+          if (!err.response || err.code === 'ERR_NETWORK') {
+            await enqueueOp({
+              entity: 'raporlar',
+              action: 'update',
+              data: { ...formData, id: rapor.id },
+            });
+            await refreshPendingCount();
+            toast.info('Çevrimdışısınız — kayıt cihazda saklandı, bağlantı gelince gönderilecek.');
+          } else {
+            throw err;
+          }
+        }
       } else {
         // Create — rapor_no'yu payload'dan çıkar (backend otomatik atar)
         const { rapor_no: _rn, ...createPayload } = formData;
-        const response = await axios.post(`${API}/raporlar`, createPayload, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        raporId = response.data.id;
-        toast.success('Rapor oluşturuldu');
+        try {
+          const response = await axios.post(`${API}/raporlar`, createPayload, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          raporId = response.data.id;
+          toast.success('Rapor oluşturuldu');
+        } catch (err) {
+          if (!err.response || err.code === 'ERR_NETWORK') {
+            // Client-side uuid + kuyruğa al
+            const clientId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+              ? crypto.randomUUID()
+              : `local-${Date.now()}`;
+            await enqueueOp({
+              entity: 'raporlar',
+              action: 'create',
+              data: { ...createPayload, id: clientId, rapor_no: `OFFLINE-${clientId.slice(0, 8)}` },
+            });
+            await refreshPendingCount();
+            raporId = clientId;
+            toast.info('Çevrimdışısınız — kayıt cihazda saklandı, bağlantı gelince sunucuya iletilecek.');
+          } else {
+            throw err;
+          }
+        }
       }
       
-      // Upload images if any
-      if (selectedImageFiles.length > 0 && raporId) {
+      // Upload images if any (yalnızca online iken; offline'da atlanır — kullanıcı sonra yükleyecek)
+      if (selectedImageFiles.length > 0 && raporId && navigator.onLine) {
         for (const image of selectedImageFiles) {
           const imageFormData = new FormData();
           imageFormData.append('file', image);

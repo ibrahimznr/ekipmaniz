@@ -21,6 +21,8 @@ import IskeleBileseniExcelImportModal from '@/components/IskeleBileseniExcelImpo
 import FiltrelemePanel from '@/components/FiltrelemePanel';
 import NotificationModal from '@/components/NotificationModal';
 import QRScanButton from '@/components/QRScanButton';
+import { enqueueOp } from '@/services/offlineDB';
+import { refreshPendingCount } from '@/services/syncEngine';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -232,10 +234,24 @@ const Raporlar = () => {
   const handleDeleteConfirm = async () => {
     try {
       const token = localStorage.getItem('token');
-      await axios.delete(`${API}/raporlar/${deleteRaporId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      showNotification('success', 'Ekipman başarıyla silindi');
+      try {
+        await axios.delete(`${API}/raporlar/${deleteRaporId}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        showNotification('success', 'Ekipman başarıyla silindi');
+      } catch (err) {
+        if (!err.response || err.code === 'ERR_NETWORK') {
+          await enqueueOp({
+            entity: 'raporlar',
+            action: 'delete',
+            data: { id: deleteRaporId },
+          });
+          await refreshPendingCount();
+          showNotification('info', 'Çevrimdışısınız — silme işlemi cihazda kuyruğa alındı.');
+        } else {
+          throw err;
+        }
+      }
       fetchRaporlar();
     } catch (error) {
       showNotification('error', error.response?.data?.detail || 'Ekipman silinemedi');
