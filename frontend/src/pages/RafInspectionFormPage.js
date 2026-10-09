@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Save, Plus, Trash2, Eraser, Undo2, Redo2, X, ArrowLeft } from 'lucide-react';
 
@@ -59,6 +60,7 @@ export default function RafInspectionFormPage() {
 
   const [tab, setTab] = useState('tech');
   const [saving, setSaving] = useState(false);
+  const [projeler, setProjeler] = useState([]);
   const [form, setForm] = useState({
     firma_adi: '',
     project_adi: '',
@@ -71,6 +73,28 @@ export default function RafInspectionFormPage() {
 
   const token = localStorage.getItem('token');
   const headers = { Authorization: `Bearer ${token}` };
+
+  // Projeler listesini çek (seçince firma otomatik dolacak)
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/projeler`, { headers });
+        setProjeler(res.data || []);
+      } catch (_e) { /* sessiz */ }
+    })();
+    // eslint-disable-next-line
+  }, []);
+
+  const handleProjeChange = (projeId) => {
+    const p = projeler.find((x) => x.id === projeId);
+    setForm((f) => ({
+      ...f,
+      project_id: projeId,
+      project_adi: p?.isim || p?.proje_adi || '',
+      // Firma projeyle gelirse otomatik doldur (kullanıcı manuel değiştirmediyse)
+      firma_adi: p?.firma_adi || f.firma_adi,
+    }));
+  };
 
   // Load existing
   useEffect(() => {
@@ -160,10 +184,32 @@ export default function RafInspectionFormPage() {
         {/* Header meta */}
         <Card>
           <CardContent className="pt-4 grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div><Label>Firma</Label><Input value={form.firma_adi || ''} onChange={(e) => setForm({ ...form, firma_adi: e.target.value })} data-testid="raf-firma" /></div>
-            <div><Label>Proje</Label><Input value={form.project_adi || ''} onChange={(e) => setForm({ ...form, project_adi: e.target.value })} data-testid="raf-proje" /></div>
-            <div><Label>Kontrolör</Label><Input value={form.inspector_adi || ''} onChange={(e) => setForm({ ...form, inspector_adi: e.target.value })} /></div>
-            <div><Label>Tarih</Label><Input type="date" value={form.inspection_date || ''} onChange={(e) => setForm({ ...form, inspection_date: e.target.value })} /></div>
+            <div>
+              <Label>Proje *</Label>
+              <Select value={form.project_id || ''} onValueChange={handleProjeChange}>
+                <SelectTrigger data-testid="raf-proje-select">
+                  <SelectValue placeholder={projeler.length ? 'Proje seç...' : 'Proje yok'} />
+                </SelectTrigger>
+                <SelectContent>
+                  {projeler.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {(p.isim || p.proje_adi)}{p.firma_adi ? ` — ${p.firma_adi}` : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Firma</Label>
+              <Input
+                value={form.firma_adi || ''}
+                onChange={(e) => setForm({ ...form, firma_adi: e.target.value })}
+                placeholder={form.project_id ? 'Projeden otomatik' : 'Elle girin'}
+                data-testid="raf-firma"
+              />
+            </div>
+            <div><Label>Kontrolör</Label><Input value={form.inspector_adi || ''} onChange={(e) => setForm({ ...form, inspector_adi: e.target.value })} data-testid="raf-kontrolor" /></div>
+            <div><Label>Tarih</Label><Input type="date" value={form.inspection_date || ''} onChange={(e) => setForm({ ...form, inspection_date: e.target.value })} data-testid="raf-tarih" /></div>
           </CardContent>
         </Card>
 
