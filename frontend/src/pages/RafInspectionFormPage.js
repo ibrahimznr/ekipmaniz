@@ -67,7 +67,7 @@ export default function RafInspectionFormPage() {
     project_adi: '',
     inspector_adi: '',
     inspection_date: new Date().toISOString().slice(0, 10),
-    status: 'Taslak',
+    status: 'Uygun',
     technical_specs: {},
     entries: [emptyEntry()],
   });
@@ -191,7 +191,7 @@ export default function RafInspectionFormPage() {
 
         {/* Header meta */}
         <Card>
-          <CardContent className="pt-4 grid grid-cols-1 md:grid-cols-4 gap-3">
+          <CardContent className="pt-4 grid grid-cols-1 md:grid-cols-5 gap-3">
             <div>
               <Label>Proje *</Label>
               <Select value={form.project_id || ''} onValueChange={handleProjeChange}>
@@ -218,6 +218,18 @@ export default function RafInspectionFormPage() {
             </div>
             <div><Label>Kontrolör</Label><Input value={form.inspector_adi || ''} onChange={(e) => setForm({ ...form, inspector_adi: e.target.value })} data-testid="raf-kontrolor" /></div>
             <div><Label>Tarih</Label><Input type="date" value={form.inspection_date || ''} onChange={(e) => setForm({ ...form, inspection_date: e.target.value })} data-testid="raf-tarih" /></div>
+            <div>
+              <Label>Durum</Label>
+              <Select value={form.status || 'Uygun'} onValueChange={(v) => setForm({ ...form, status: v })}>
+                <SelectTrigger data-testid="raf-durum-select">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Uygun">Uygun</SelectItem>
+                  <SelectItem value="Uygun Değil">Uygun Değil</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </CardContent>
         </Card>
 

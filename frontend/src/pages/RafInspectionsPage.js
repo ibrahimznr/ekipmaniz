@@ -137,7 +137,15 @@ export default function RafInspectionsPage() {
                           <td className="px-3 py-2">{it.inspector_adi || '-'}</td>
                           <td className="px-3 py-2">{it.inspection_date || '-'}</td>
                           <td className="px-3 py-2">
-                            <Badge variant={it.status === 'Tamamlandı' ? 'default' : 'secondary'}>{it.status || 'Taslak'}</Badge>
+                            <Badge
+                              className={
+                                it.status === 'Uygun Değil'
+                                  ? 'bg-red-100 text-red-800 hover:bg-red-200'
+                                  : 'bg-green-100 text-green-800 hover:bg-green-200'
+                              }
+                            >
+                              {it.status || 'Uygun'}
+                            </Badge>
                           </td>
                           <td className="px-3 py-2">
                             <span className={`px-2 py-0.5 rounded text-xs font-medium ${RISK_COLORS[r]}`}>{RISK_LABELS[r]}</span>
