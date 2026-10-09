@@ -257,8 +257,6 @@ const Layout = ({ children }) => {
   if (user.role === 'admin' || user.role === 'inspector') {
     navItems.push({ path: '/cephe-iskeleleri', label: t('nav.facadeScaffolding'), shortLabel: 'Cephe', icon: Building2 });
   }
-  // Endüstriyel Raf Kontrol — tüm kullanıcılar (firma izolasyonu backend'de)
-  navItems.push({ path: '/raf-kontrol', label: 'Raf Kontrol', shortLabel: 'Raf', icon: Package });
 
   // Admin panel only for admin
   if (user.role === 'admin') {
