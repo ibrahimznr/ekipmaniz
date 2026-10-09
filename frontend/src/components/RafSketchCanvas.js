@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useImperativeHandle, forwardRef, useState, useCallback } from 'react';
 import { fabric } from 'fabric';
 import { Button } from '@/components/ui/button';
-import { Pencil, Square, Circle as CircleIcon, Minus, Type, MousePointer2, Eraser, Undo2, Redo2, Trash2, Download } from 'lucide-react';
+import { Pencil, Square, Circle as CircleIcon, Minus, Type, MousePointer2, Eraser, Undo2, Redo2, Trash2, Download, Plus } from 'lucide-react';
 
 const PRESET_COLORS = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#000000', '#ffffff'];
 
@@ -154,6 +154,44 @@ const RafSketchCanvas = forwardRef(({ width = 1000, height = 460, backgroundImag
     c.on('mouse:up', onUp);
   }, [tool, color, strokeWidth, pushHistory]);
 
+  // Add defect stamp (user can drag/rotate/resize via Fabric handles)
+  const addStamp = useCallback((kind) => {
+    const c = canvasRef.current;
+    if (!c) return;
+    const cx = c.getWidth() / 2;
+    const cy = c.getHeight() / 2;
+    let obj = null;
+    const sw = 4; // sabit kalınlık — stamp'ler görsel tutarlılık için
+    const sz = 30; // base size
+
+    if (kind === 'xRed' || kind === 'xBlue') {
+      const col = kind === 'xRed' ? '#dc2626' : '#2563eb';
+      const l1 = new fabric.Line([-sz, -sz, sz, sz], { stroke: col, strokeWidth: sw, strokeLineCap: 'round' });
+      const l2 = new fabric.Line([-sz, sz, sz, -sz], { stroke: col, strokeWidth: sw, strokeLineCap: 'round' });
+      obj = new fabric.Group([l1, l2], { left: cx, top: cy, originX: 'center', originY: 'center' });
+    } else if (kind === 'arrow') {
+      const line = new fabric.Line([-sz, sz / 2, sz, -sz / 2], { stroke: '#dc2626', strokeWidth: sw, strokeLineCap: 'round' });
+      const head = new fabric.Triangle({ width: 14, height: 18, fill: '#dc2626', left: sz, top: -sz / 2, originX: 'center', originY: 'center', angle: 115 });
+      obj = new fabric.Group([line, head], { left: cx, top: cy, originX: 'center', originY: 'center' });
+    } else if (kind === 'dashed') {
+      obj = new fabric.Line([-sz, 0, sz, 0], {
+        stroke: '#dc2626',
+        strokeWidth: sw,
+        strokeDashArray: [10, 8],
+        strokeLineCap: 'round',
+        left: cx, top: cy, originX: 'center', originY: 'center',
+      });
+    }
+
+    if (obj) {
+      c.add(obj);
+      c.setActiveObject(obj);
+      c.requestRenderAll();
+      setTool('select');
+      pushHistory();
+    }
+  }, [pushHistory]);
+
   // Delete key for selected
   useEffect(() => {
     const onKey = (e) => {
@@ -244,6 +282,25 @@ const RafSketchCanvas = forwardRef(({ width = 1000, height = 460, backgroundImag
           <ToolBtn id="text" title="Metin Kutusu" icon={Type} testid="tool-text" />
           <ToolBtn id="eraser" title="Silgi" icon={Eraser} testid="tool-eraser" />
           <ToolBtn id="select" title="Seçim" icon={MousePointer2} testid="tool-select" />
+        </div>
+
+        <div className="h-6 w-px bg-gray-300 mx-1" />
+
+        {/* Kusur İşaretleri (Stamp'ler) — tıkla ekle, sonra sürükle/döndür */}
+        <div className="flex items-center gap-1" title="Kusur İşaretleri — ekle, sürükle, döndür">
+          <span className="text-[10px] text-gray-500 hidden md:inline mr-1">Kusur</span>
+          <button type="button" onClick={() => addStamp('xRed')} data-testid="stamp-xRed" title="Kolon Deformasyon (Kırmızı X)" className="h-8 w-8 border rounded flex items-center justify-center bg-white hover:bg-red-50">
+            <span className="text-red-600 font-bold text-lg leading-none">✗</span>
+          </button>
+          <button type="button" onClick={() => addStamp('xBlue')} data-testid="stamp-xBlue" title="Kuşak Deformasyon (Mavi X)" className="h-8 w-8 border rounded flex items-center justify-center bg-white hover:bg-blue-50">
+            <span className="text-blue-600 font-bold text-lg leading-none">✗</span>
+          </button>
+          <button type="button" onClick={() => addStamp('arrow')} data-testid="stamp-arrow" title="Eğim Yönü ve Miktarı (Kırmızı Ok)" className="h-8 w-8 border rounded flex items-center justify-center bg-white hover:bg-red-50">
+            <span className="text-red-600 text-lg leading-none">↗</span>
+          </button>
+          <button type="button" onClick={() => addStamp('dashed')} data-testid="stamp-dashed" title="Kolon Koruma Yoktur (Kesik Çizgi)" className="h-8 w-8 border rounded flex items-center justify-center bg-white hover:bg-red-50">
+            <span className="text-red-600 font-mono text-sm leading-none">— —</span>
+          </button>
         </div>
 
         <div className="h-6 w-px bg-gray-300 mx-1" />

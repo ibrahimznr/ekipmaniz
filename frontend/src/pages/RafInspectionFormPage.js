@@ -165,10 +165,11 @@ export default function RafInspectionFormPage() {
       if (id && id !== 'yeni') {
         await axios.put(`${API}/${id}`, payload, { headers });
         toast.success('Kaydedildi');
+        navigate('/raf-kontrol');
       } else {
-        const res = await axios.post(API, payload, { headers });
+        await axios.post(API, payload, { headers });
         toast.success('Oluşturuldu');
-        navigate(`/raf-kontrol/${res.data.id}`);
+        navigate('/raf-kontrol');
       }
     } catch (e) {
       toast.error(e.response?.data?.detail || 'Kaydedilemedi');
