@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import axios from 'axios';
 import { toast } from 'sonner';
-import { ReactSketchCanvas } from 'react-sketch-canvas';
+import RafSketchCanvas from '@/components/RafSketchCanvas';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { Save, Plus, Trash2, Eraser, Undo2, Redo2, X, ArrowLeft } from 'lucide-react';
+import { Save, Plus, Trash2, ArrowLeft } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/raf-inspections`;
 const RISK_META = [
@@ -140,51 +140,13 @@ export default function RafInspectionFormPage() {
   const captureSketch = async () => {
     if (!sketchRef.current) return existingSketch || null;
     try {
-      let paths = [];
-      try { paths = await sketchRef.current.exportPaths(); } catch (_e) { /* ignore */ }
-      const hasNewStrokes = Array.isArray(paths) && paths.length > 0;
-
-      // Hiç yeni çizim yok → mevcut krokiyi koru
-      if (!hasNewStrokes) return existingSketch || null;
-
-      // Yeni çizim var → export
-      const newData = await sketchRef.current.exportImage('png');
-      if (!newData) return existingSketch || null;
-
-      // Mevcut kroki yoksa doğrudan dönebiliriz
-      if (!existingSketch) return newData;
-
-      // Mevcut + yeni → off-screen canvas'ta birleştir
-      try {
-        const merged = await new Promise((resolve, reject) => {
-          const bg = new Image();
-          bg.crossOrigin = 'anonymous';
-          bg.onload = () => {
-            const fg = new Image();
-            fg.onload = () => {
-              const w = Math.max(bg.naturalWidth, fg.naturalWidth) || 1000;
-              const h = Math.max(bg.naturalHeight, fg.naturalHeight) || 460;
-              const c = document.createElement('canvas');
-              c.width = w;
-              c.height = h;
-              const ctx = c.getContext('2d');
-              ctx.fillStyle = '#ffffff';
-              ctx.fillRect(0, 0, w, h);
-              ctx.drawImage(bg, 0, 0, w, h);
-              ctx.drawImage(fg, 0, 0, w, h);
-              resolve(c.toDataURL('image/png'));
-            };
-            fg.onerror = reject;
-            fg.src = newData;
-          };
-          bg.onerror = reject;
-          bg.src = existingSketch;
-        });
-        return merged;
-      } catch (_mergeErr) {
-        // Birleştirme başarısızsa yeni çizimi tek başına döndür
-        return newData;
-      }
+      const objs = (await sketchRef.current.exportPaths?.()) || [];
+      const hasContent = Array.isArray(objs) && objs.length > 0;
+      // Hiç yeni/mevcut içerik yoksa null
+      if (!hasContent && !existingSketch) return null;
+      // Fabric canvas backgroundImage'ı export'a dahil ediyor; direkt kullan
+      const data = await sketchRef.current.exportImage();
+      return data || existingSketch || null;
     } catch (_e) {
       return existingSketch || null;
     }
@@ -306,48 +268,17 @@ export default function RafInspectionFormPage() {
             </Card>
 
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
+              <CardHeader>
                 <CardTitle className="text-base">Yerleşim Şeması (Kroki)</CardTitle>
-                <div className="flex gap-1">
-                  <Button variant="outline" size="sm" onClick={() => sketchRef.current?.undo()}><Undo2 className="h-4 w-4" /></Button>
-                  <Button variant="outline" size="sm" onClick={() => sketchRef.current?.redo()}><Redo2 className="h-4 w-4" /></Button>
-                  <Button variant="outline" size="sm" onClick={() => sketchRef.current?.eraseMode(true)}><Eraser className="h-4 w-4" /></Button>
-                  <Button variant="outline" size="sm" onClick={() => sketchRef.current?.eraseMode(false)}>Çiz</Button>
-                  <Button variant="outline" size="sm" onClick={() => sketchRef.current?.clearCanvas()}><X className="h-4 w-4" /></Button>
-                </div>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-3">
-                  <div className="border-2 border-gray-300 rounded relative overflow-hidden" style={{ height: 460 }} data-testid="raf-canvas-wrap">
-                    {existingSketch && (
-                      <img
-                        src={existingSketch}
-                        alt="Kaydedilmiş kroki"
-                        className="absolute inset-0 w-full h-full object-contain pointer-events-none z-0"
-                      />
-                    )}
-                    <div className="absolute inset-0 z-10">
-                      <ReactSketchCanvas
-                        ref={sketchRef}
-                        strokeWidth={3}
-                        strokeColor="#ef4444"
-                        canvasColor="transparent"
-                        width="100%"
-                        height="100%"
-                        allowOnlyPointerType="all"
-                      />
-                    </div>
-                    {existingSketch && (
-                      <button
-                        type="button"
-                        onClick={() => { setExistingSketch(''); sketchRef.current?.clearCanvas(); }}
-                        className="absolute top-2 right-2 z-20 bg-white/90 border rounded px-2 py-1 text-xs hover:bg-white shadow"
-                        data-testid="clear-saved-sketch-btn"
-                      >
-                        Kaydedilmiş krokiyi temizle
-                      </button>
-                    )}
-                  </div>
+                  <RafSketchCanvas
+                    ref={sketchRef}
+                    width={960}
+                    height={460}
+                    backgroundImage={existingSketch}
+                  />
 
                   {/* Lejant (Kusur İşaretleri) */}
                   <div className="border rounded p-3 bg-gray-50">
@@ -358,9 +289,23 @@ export default function RafInspectionFormPage() {
                       <li className="flex items-center gap-2"><span className="text-red-600 text-lg">↗</span> Eğim Yönü ve Miktarı</li>
                       <li className="flex items-center gap-2"><span className="text-red-600 font-mono">— —</span> Kolon Koruma Yoktur</li>
                     </ul>
-                    <div className="mt-3 border-t pt-2 text-[11px] text-gray-500">
-                      Kalemle veya parmakla çizin. Üst araç çubuğundan geri al, sil, temizle yapabilirsiniz.
+                    <div className="mt-3 border-t pt-2 text-[11px] text-gray-500 space-y-1">
+                      <div>• <b>Kalem</b>: Serbest çizim</div>
+                      <div>• <b>Çizgi/Dikdörtgen/Çember</b>: Fare ile sürükleyin</div>
+                      <div>• <b>T</b>: Metin ekle (çift tıkla düzenle)</div>
+                      <div>• <b>İmleç</b>: Seç, taşı, boyutlandır</div>
+                      <div>• <kbd>Delete</kbd>: Seçili nesneyi sil</div>
                     </div>
+                    {existingSketch && (
+                      <button
+                        type="button"
+                        onClick={() => { setExistingSketch(''); sketchRef.current?.clearCanvas(); }}
+                        className="w-full mt-3 bg-white border rounded px-2 py-1 text-xs hover:bg-gray-100 shadow-sm"
+                        data-testid="clear-saved-sketch-btn"
+                      >
+                        Kaydedilmiş krokiyi temizle
+                      </button>
+                    )}
                   </div>
                 </div>
               </CardContent>

@@ -1,0 +1,327 @@
+import React, { useRef, useEffect, useImperativeHandle, forwardRef, useState, useCallback } from 'react';
+import { fabric } from 'fabric';
+import { Button } from '@/components/ui/button';
+import { Pencil, Square, Circle as CircleIcon, Minus, Type, MousePointer2, Eraser, Undo2, Redo2, Trash2, Download } from 'lucide-react';
+
+const PRESET_COLORS = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#000000', '#ffffff'];
+
+/**
+ * RafSketchCanvas — Fabric.js tabanlı tam özellikli çizim alanı.
+ * Araçlar: Serbest çizim, Düz çizgi, Dikdörtgen, Çember, Metin, Seçim/Sil, Silgi
+ * Ayarlar: Çizgi kalınlığı, Renk
+ * Dış arayüz: ref ile exportImage() / clearCanvas()
+ */
+const RafSketchCanvas = forwardRef(({ width = 1000, height = 460, backgroundImage = '' }, ref) => {
+  const canvasElRef = useRef(null);
+  const canvasRef = useRef(null); // fabric canvas instance
+  const [tool, setTool] = useState('free'); // free | line | rect | circle | text | select | eraser
+  const [color, setColor] = useState('#ef4444');
+  const [strokeWidth, setStrokeWidth] = useState(3);
+  const historyRef = useRef({ undo: [], redo: [], suppress: false });
+
+  // History push
+  const pushHistory = useCallback(() => {
+    const c = canvasRef.current;
+    if (!c || historyRef.current.suppress) return;
+    historyRef.current.undo.push(JSON.stringify(c.toJSON(['selectable'])));
+    historyRef.current.redo = [];
+    if (historyRef.current.undo.length > 50) historyRef.current.undo.shift();
+  }, []);
+
+  // Init fabric canvas once
+  useEffect(() => {
+    const c = new fabric.Canvas(canvasElRef.current, {
+      isDrawingMode: true,
+      backgroundColor: 'transparent',
+      preserveObjectStacking: true,
+      selection: false,
+    });
+    c.setWidth(width);
+    c.setHeight(height);
+    c.freeDrawingBrush.width = strokeWidth;
+    c.freeDrawingBrush.color = color;
+    canvasRef.current = c;
+
+    c.on('path:created', pushHistory);
+    c.on('object:added', (e) => { if (e.target?.type !== 'path') pushHistory(); });
+
+    return () => { c.dispose(); };
+    // eslint-disable-next-line
+  }, []);
+
+  // Load background image (existing saved sketch)
+  useEffect(() => {
+    const c = canvasRef.current;
+    if (!c) return;
+    if (!backgroundImage) {
+      c.setBackgroundImage(null, c.renderAll.bind(c));
+      return;
+    }
+    fabric.Image.fromURL(backgroundImage, (img) => {
+      const scale = Math.min(width / img.width, height / img.height);
+      img.set({ scaleX: scale, scaleY: scale, left: 0, top: 0, originX: 'left', originY: 'top' });
+      c.setBackgroundImage(img, c.renderAll.bind(c));
+    }, { crossOrigin: 'anonymous' });
+  }, [backgroundImage, width, height]);
+
+  // Switch tools
+  useEffect(() => {
+    const c = canvasRef.current;
+    if (!c) return;
+    c.off('mouse:down');
+    c.off('mouse:move');
+    c.off('mouse:up');
+
+    if (tool === 'free') {
+      c.isDrawingMode = true;
+      c.selection = false;
+      c.freeDrawingBrush = new fabric.PencilBrush(c);
+      c.freeDrawingBrush.width = strokeWidth;
+      c.freeDrawingBrush.color = color;
+      return;
+    }
+    if (tool === 'eraser') {
+      c.isDrawingMode = true;
+      c.selection = false;
+      // Beyaz üstünü boyama ile sil
+      c.freeDrawingBrush = new fabric.PencilBrush(c);
+      c.freeDrawingBrush.width = Math.max(8, strokeWidth * 3);
+      c.freeDrawingBrush.color = '#ffffff';
+      return;
+    }
+    if (tool === 'select') {
+      c.isDrawingMode = false;
+      c.selection = true;
+      c.forEachObject((o) => o.set({ selectable: true }));
+      c.requestRenderAll();
+      return;
+    }
+
+    // Shape tools: free drawing kapat
+    c.isDrawingMode = false;
+    c.selection = false;
+    c.forEachObject((o) => o.set({ selectable: false }));
+    let shape = null;
+    let startX = 0;
+    let startY = 0;
+
+    const onDown = (opt) => {
+      const p = c.getPointer(opt.e);
+      startX = p.x; startY = p.y;
+      if (tool === 'line') {
+        shape = new fabric.Line([p.x, p.y, p.x, p.y], { stroke: color, strokeWidth, selectable: false });
+      } else if (tool === 'rect') {
+        shape = new fabric.Rect({ left: p.x, top: p.y, width: 1, height: 1, fill: 'transparent', stroke: color, strokeWidth, selectable: false });
+      } else if (tool === 'circle') {
+        shape = new fabric.Ellipse({ left: p.x, top: p.y, rx: 1, ry: 1, fill: 'transparent', stroke: color, strokeWidth, originX: 'left', originY: 'top', selectable: false });
+      } else if (tool === 'text') {
+        const t = new fabric.IText('Metin', { left: p.x, top: p.y, fill: color, fontSize: Math.max(14, strokeWidth * 6), fontFamily: 'Arial', selectable: true, editable: true });
+        c.add(t);
+        c.setActiveObject(t);
+        t.enterEditing();
+        pushHistory();
+        return;
+      }
+      if (shape) {
+        historyRef.current.suppress = true;
+        c.add(shape);
+      }
+    };
+
+    const onMove = (opt) => {
+      if (!shape) return;
+      const p = c.getPointer(opt.e);
+      if (tool === 'line') {
+        shape.set({ x2: p.x, y2: p.y });
+      } else if (tool === 'rect') {
+        shape.set({ width: Math.abs(p.x - startX), height: Math.abs(p.y - startY), left: Math.min(p.x, startX), top: Math.min(p.y, startY) });
+      } else if (tool === 'circle') {
+        shape.set({ rx: Math.abs(p.x - startX) / 2, ry: Math.abs(p.y - startY) / 2, left: Math.min(p.x, startX), top: Math.min(p.y, startY) });
+      }
+      c.requestRenderAll();
+    };
+
+    const onUp = () => {
+      if (shape) {
+        historyRef.current.suppress = false;
+        pushHistory();
+      }
+      shape = null;
+    };
+
+    c.on('mouse:down', onDown);
+    c.on('mouse:move', onMove);
+    c.on('mouse:up', onUp);
+  }, [tool, color, strokeWidth, pushHistory]);
+
+  // Delete key for selected
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        const c = canvasRef.current;
+        if (!c) return;
+        const active = c.getActiveObjects();
+        if (active?.length) {
+          active.forEach((o) => c.remove(o));
+          c.discardActiveObject();
+          c.requestRenderAll();
+          pushHistory();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pushHistory]);
+
+  // Imperative API
+  useImperativeHandle(ref, () => ({
+    exportImage: async () => {
+      const c = canvasRef.current;
+      if (!c) return null;
+      return c.toDataURL({ format: 'png', quality: 0.9, multiplier: 1 });
+    },
+    exportPaths: async () => {
+      const c = canvasRef.current;
+      if (!c) return [];
+      return c.getObjects();
+    },
+    clearCanvas: () => {
+      const c = canvasRef.current;
+      if (!c) return;
+      c.clear();
+      c.setBackgroundColor('transparent', c.renderAll.bind(c));
+      historyRef.current.undo = [];
+      historyRef.current.redo = [];
+    },
+    undo: () => {
+      const c = canvasRef.current;
+      if (!c) return;
+      const h = historyRef.current;
+      if (h.undo.length === 0) return;
+      const current = JSON.stringify(c.toJSON());
+      h.redo.push(current);
+      const prev = h.undo.pop();
+      h.suppress = true;
+      c.loadFromJSON(prev, () => { c.renderAll(); h.suppress = false; });
+    },
+    redo: () => {
+      const c = canvasRef.current;
+      if (!c) return;
+      const h = historyRef.current;
+      if (h.redo.length === 0) return;
+      const current = JSON.stringify(c.toJSON());
+      h.undo.push(current);
+      const next = h.redo.pop();
+      h.suppress = true;
+      c.loadFromJSON(next, () => { c.renderAll(); h.suppress = false; });
+    },
+    eraseMode: () => setTool('eraser'),
+  }));
+
+  const ToolBtn = ({ id, title, icon: Icon, testid }) => (
+    <Button
+      type="button"
+      variant={tool === id ? 'default' : 'outline'}
+      size="sm"
+      onClick={() => setTool(id)}
+      title={title}
+      data-testid={testid}
+      className="h-8 w-8 p-0"
+    >
+      <Icon className="h-4 w-4" />
+    </Button>
+  );
+
+  return (
+    <div className="w-full">
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center gap-2 bg-gray-50 border border-b-0 rounded-t px-2 py-2">
+        <div className="flex gap-1">
+          <ToolBtn id="free" title="Serbest Çizim" icon={Pencil} testid="tool-free" />
+          <ToolBtn id="line" title="Düz Çizgi" icon={Minus} testid="tool-line" />
+          <ToolBtn id="rect" title="Dikdörtgen / Kare" icon={Square} testid="tool-rect" />
+          <ToolBtn id="circle" title="Çember / Elips" icon={CircleIcon} testid="tool-circle" />
+          <ToolBtn id="text" title="Metin Kutusu" icon={Type} testid="tool-text" />
+          <ToolBtn id="eraser" title="Silgi" icon={Eraser} testid="tool-eraser" />
+          <ToolBtn id="select" title="Seçim" icon={MousePointer2} testid="tool-select" />
+        </div>
+
+        <div className="h-6 w-px bg-gray-300 mx-1" />
+
+        {/* Stroke width */}
+        <div className="flex items-center gap-1" title="Çizgi Kalınlığı">
+          <span className="text-xs text-gray-600 hidden sm:inline">Kalınlık</span>
+          <input
+            type="range"
+            min="1"
+            max="16"
+            value={strokeWidth}
+            onChange={(e) => setStrokeWidth(Number(e.target.value))}
+            className="w-20"
+            data-testid="stroke-width-slider"
+          />
+          <span className="text-xs w-5 text-gray-700">{strokeWidth}</span>
+        </div>
+
+        <div className="h-6 w-px bg-gray-300 mx-1" />
+
+        {/* Color palette */}
+        <div className="flex items-center gap-1">
+          {PRESET_COLORS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setColor(c)}
+              className={`w-6 h-6 rounded border-2 ${color === c ? 'border-black ring-2 ring-offset-1 ring-blue-400' : 'border-gray-300'}`}
+              style={{ backgroundColor: c }}
+              title={c}
+              data-testid={`color-${c.slice(1)}`}
+            />
+          ))}
+          <input
+            type="color"
+            value={color}
+            onChange={(e) => setColor(e.target.value)}
+            className="w-6 h-6 border border-gray-300 rounded cursor-pointer"
+            title="Özel renk"
+            data-testid="color-custom"
+          />
+        </div>
+
+        <div className="h-6 w-px bg-gray-300 mx-1" />
+
+        {/* History */}
+        <div className="flex gap-1 ml-auto">
+          <Button type="button" variant="outline" size="sm" onClick={() => ref.current?.undo()} title="Geri Al" className="h-8 w-8 p-0"><Undo2 className="h-4 w-4" /></Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => ref.current?.redo()} title="İleri Al" className="h-8 w-8 p-0"><Redo2 className="h-4 w-4" /></Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              const c = canvasRef.current;
+              if (!c) return;
+              const active = c.getActiveObjects();
+              if (active?.length) {
+                active.forEach((o) => c.remove(o));
+                c.discardActiveObject();
+                c.requestRenderAll();
+                pushHistory();
+              }
+            }}
+            title="Seçili Sil"
+            className="h-8 w-8 p-0"
+          ><Trash2 className="h-4 w-4" /></Button>
+        </div>
+      </div>
+
+      {/* Canvas */}
+      <div className="border border-gray-300 rounded-b bg-white" style={{ height }} data-testid="raf-canvas-wrap">
+        <canvas ref={canvasElRef} />
+      </div>
+    </div>
+  );
+});
+
+RafSketchCanvas.displayName = 'RafSketchCanvas';
+export default RafSketchCanvas;
