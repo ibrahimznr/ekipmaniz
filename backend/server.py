@@ -55,7 +55,8 @@ from routers import (
     trash_router,
     backup_router,
     sync_router,
-    raf_inspection_router
+    raf_inspection_router,
+    fire_extinguisher_router
 )
 
 ROOT_DIR = Path(__file__).parent
@@ -112,6 +113,7 @@ app.include_router(ayarlar_router)
 app.include_router(backup_router)
 app.include_router(sync_router)
 app.include_router(raf_inspection_router)
+app.include_router(fire_extinguisher_router)
 
 # CORS Middleware
 app.add_middleware(

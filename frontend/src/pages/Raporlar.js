@@ -30,7 +30,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { Plus, Search, Download, Upload, Eye, Edit, Trash2, FileText, AlertCircle, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronDown, Building2, Archive, Loader2, CheckSquare, Square, XSquare, FileDown, Copy, Package } from 'lucide-react';
+import { Plus, Search, Download, Upload, Eye, Edit, Trash2, FileText, AlertCircle, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronDown, Building2, Archive, Loader2, CheckSquare, Square, XSquare, FileDown, Copy, Package, Flame } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -768,6 +768,16 @@ const Raporlar = () => {
               <Package className="h-4 w-4 mr-1 sm:mr-2" />
               <span className="hidden xs:inline">Raf Kontrol</span>
               <span className="xs:hidden">Raf</span>
+            </Button>
+            <Button
+              onClick={() => navigate('/yangin-tupu')}
+              variant="outline"
+              className="border-red-600 text-red-700 hover:bg-red-50 text-sm sm:text-base"
+              data-testid="fire-ext-shortcut-btn"
+            >
+              <Flame className="h-4 w-4 mr-1 sm:mr-2" />
+              <span className="hidden xs:inline">Yangın Tüpleri Kontrolü</span>
+              <span className="xs:hidden">Yangın</span>
             </Button>
           </div>
         </div>

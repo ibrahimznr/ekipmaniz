@@ -21,6 +21,8 @@ import SystemLogoAdminPage from '@/pages/SystemLogoAdminPage';
 import BackupCenterPage from '@/pages/BackupCenterPage';
 import RafInspectionsPage from '@/pages/RafInspectionsPage';
 import RafInspectionFormPage from '@/pages/RafInspectionFormPage';
+import FireExtinguishersPage from '@/pages/FireExtinguishersPage';
+import FireExtinguisherFormPage from '@/pages/FireExtinguisherFormPage';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import OfflineBanner from '@/components/OfflineBanner';
 import { Toaster } from '@/components/ui/sonner';
@@ -210,6 +212,9 @@ function App() {
             <Route path="/raf-kontrol" element={<RafInspectionsPage />} />
             <Route path="/raf-kontrol/yeni" element={<RafInspectionFormPage />} />
             <Route path="/raf-kontrol/:id" element={<RafInspectionFormPage />} />
+            <Route path="/yangin-tupu" element={<FireExtinguishersPage />} />
+            <Route path="/yangin-tupu/yeni" element={<FireExtinguisherFormPage />} />
+            <Route path="/yangin-tupu/:id" element={<FireExtinguisherFormPage />} />
             <Route
               path="/ayarlar"
               element={
