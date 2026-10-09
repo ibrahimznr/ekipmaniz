@@ -240,7 +240,7 @@ export default function RafInspectionFormPage() {
           </TabsList>
 
           {/* ─── Teknik Özellikler + Kroki ─── */}
-          <TabsContent value="tech" className="space-y-4">
+          <TabsContent value="tech" forceMount className="space-y-4 data-[state=inactive]:hidden">
             <Card>
               <CardHeader><CardTitle className="text-base">Teknik Özellikler</CardTitle></CardHeader>
               <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
@@ -326,7 +326,7 @@ export default function RafInspectionFormPage() {
           </TabsContent>
 
           {/* ─── Kontrol Listesi ─── */}
-          <TabsContent value="checklist">
+          <TabsContent value="checklist" forceMount className="data-[state=inactive]:hidden">
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="text-base">Kontrol Satırları — İpucu: Kutuyu <b>işaretli</b> bırakmak <b>UYGUN</b> anlamına gelir. Kusur varsa işareti kaldırın.</CardTitle>

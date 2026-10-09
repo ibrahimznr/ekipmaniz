@@ -49,19 +49,30 @@ const RafSketchCanvas = forwardRef(({ width = 1000, height = 460, backgroundImag
     // eslint-disable-next-line
   }, []);
 
-  // Load background image (existing saved sketch)
+  // Load background image (existing saved sketch) — async callback'leri korumalı
   useEffect(() => {
     const c = canvasRef.current;
     if (!c) return;
+    let cancelled = false;
     if (!backgroundImage) {
-      c.setBackgroundImage(null, c.renderAll.bind(c));
-      return;
+      try { c.setBackgroundImage(null, c.renderAll.bind(c)); } catch (_e) { /* ignore */ }
+      return () => { cancelled = true; };
     }
     fabric.Image.fromURL(backgroundImage, (img) => {
-      const scale = Math.min(width / img.width, height / img.height);
-      img.set({ scaleX: scale, scaleY: scale, left: 0, top: 0, originX: 'left', originY: 'top' });
-      c.setBackgroundImage(img, c.renderAll.bind(c));
+      // Component unmount edilmiş veya canvas dispose edilmişse geç callback'i yok say
+      if (cancelled || !canvasRef.current || !img || !img.width) return;
+      const live = canvasRef.current;
+      // Fabric canvas dispose edildiyse contextContainer kaybolur
+      if (!live.contextContainer) return;
+      try {
+        const scale = Math.min(width / img.width, height / img.height) || 1;
+        img.set({ scaleX: scale, scaleY: scale, left: 0, top: 0, originX: 'left', originY: 'top' });
+        live.setBackgroundImage(img, live.renderAll.bind(live));
+      } catch (_e) {
+        /* canvas disposed between calls */
+      }
     }, { crossOrigin: 'anonymous' });
+    return () => { cancelled = true; };
   }, [backgroundImage, width, height]);
 
   // Switch tools
