@@ -192,15 +192,18 @@ const RafSketchCanvas = forwardRef(({ width = 1000, height = 460, backgroundImag
     }
   }, [pushHistory]);
 
-  // Delete key for selected
+  // Delete key for selected (ama IText düzenleme modundayken karakter silmeye izin ver)
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Delete' || e.key === 'Backspace') {
         const c = canvasRef.current;
         if (!c) return;
-        const active = c.getActiveObjects();
-        if (active?.length) {
-          active.forEach((o) => c.remove(o));
+        const active = c.getActiveObject();
+        // Metin kutusu düzenleniyorsa karakter silmeye izin ver, nesneyi silme
+        if (active && active.isEditing) return;
+        const actives = c.getActiveObjects();
+        if (actives?.length) {
+          actives.forEach((o) => c.remove(o));
           c.discardActiveObject();
           c.requestRenderAll();
           pushHistory();
@@ -210,6 +213,53 @@ const RafSketchCanvas = forwardRef(({ width = 1000, height = 460, backgroundImag
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [pushHistory]);
+
+  // Metin düzenleme sırasında metnin yanında "✓ Tamam" butonu göster
+  const [editingBtnPos, setEditingBtnPos] = useState(null); // { x, y } ya da null
+
+  useEffect(() => {
+    const c = canvasRef.current;
+    if (!c) return;
+
+    const updatePos = (textObj) => {
+      if (!textObj) { setEditingBtnPos(null); return; }
+      const rect = textObj.getBoundingRect(true);
+      const canvasEl = c.getElement();
+      const parent = canvasEl.parentElement;
+      if (!parent) return;
+      // Fabric bounding rect zaten canvas-relative pixel koordinatlar
+      setEditingBtnPos({ x: rect.left + rect.width + 4, y: rect.top });
+    };
+
+    const onEnter = (e) => updatePos(e.target);
+    const onModified = (e) => { if (e.target?.isEditing) updatePos(e.target); };
+    const onExit = () => setEditingBtnPos(null);
+
+    c.on('text:editing:entered', onEnter);
+    c.on('text:changed', onModified);
+    c.on('object:moving', onModified);
+    c.on('object:scaling', onModified);
+    c.on('text:editing:exited', onExit);
+    return () => {
+      c.off('text:editing:entered', onEnter);
+      c.off('text:changed', onModified);
+      c.off('object:moving', onModified);
+      c.off('object:scaling', onModified);
+      c.off('text:editing:exited', onExit);
+    };
+  }, []);
+
+  const finishTextEditing = () => {
+    const c = canvasRef.current;
+    if (!c) return;
+    const active = c.getActiveObject();
+    if (active?.isEditing) {
+      active.exitEditing();
+    }
+    c.discardActiveObject();
+    c.requestRenderAll();
+    setEditingBtnPos(null);
+  };
 
   // Imperative API
   useImperativeHandle(ref, () => ({
@@ -373,8 +423,23 @@ const RafSketchCanvas = forwardRef(({ width = 1000, height = 460, backgroundImag
       </div>
 
       {/* Canvas */}
-      <div className="border border-gray-300 rounded-b bg-white" style={{ height }} data-testid="raf-canvas-wrap">
+      <div className="border border-gray-300 rounded-b bg-white relative" style={{ height }} data-testid="raf-canvas-wrap">
         <canvas ref={canvasElRef} />
+        {editingBtnPos && (
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={finishTextEditing}
+            style={{ left: Math.max(2, editingBtnPos.x), top: Math.max(2, editingBtnPos.y - 8) }}
+            className="absolute z-30 h-8 w-8 rounded-full bg-green-600 hover:bg-green-700 text-white shadow-lg flex items-center justify-center transition-transform hover:scale-110"
+            title="Metni kaydet (düzenlemeyi bitir)"
+            data-testid="text-finish-btn"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </button>
+        )}
       </div>
     </div>
   );
