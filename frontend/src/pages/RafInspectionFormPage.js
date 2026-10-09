@@ -61,6 +61,7 @@ export default function RafInspectionFormPage() {
   const [tab, setTab] = useState('tech');
   const [saving, setSaving] = useState(false);
   const [projeler, setProjeler] = useState([]);
+  const [existingSketch, setExistingSketch] = useState(''); // Kaydedilmiş PNG (bg olarak)
   const [form, setForm] = useState({
     firma_adi: '',
     project_adi: '',
@@ -103,8 +104,9 @@ export default function RafInspectionFormPage() {
       try {
         const res = await axios.get(`${API}/${id}`, { headers });
         setForm({ ...res.data, entries: res.data.entries?.length ? res.data.entries : [emptyEntry()] });
-        if (res.data.technical_specs?.layout_sketch_data && sketchRef.current) {
-          // react-sketch-canvas doesn't support loading base64 PNG directly, show preview only
+        const sk = res.data.technical_specs?.layout_sketch_data;
+        if (sk && typeof sk === 'string' && sk.startsWith('data:image/')) {
+          setExistingSketch(sk);
         }
       } catch (e) {
         toast.error('Kayıt yüklenemedi');
@@ -136,12 +138,55 @@ export default function RafInspectionFormPage() {
   const removeRow = (idx) => setForm((f) => ({ ...f, entries: f.entries.filter((_, i) => i !== idx) }));
 
   const captureSketch = async () => {
-    if (!sketchRef.current) return null;
+    if (!sketchRef.current) return existingSketch || null;
     try {
-      const data = await sketchRef.current.exportImage('png');
-      return data; // base64 data URL
+      let paths = [];
+      try { paths = await sketchRef.current.exportPaths(); } catch (_e) { /* ignore */ }
+      const hasNewStrokes = Array.isArray(paths) && paths.length > 0;
+
+      // Hiç yeni çizim yok → mevcut krokiyi koru
+      if (!hasNewStrokes) return existingSketch || null;
+
+      // Yeni çizim var → export
+      const newData = await sketchRef.current.exportImage('png');
+      if (!newData) return existingSketch || null;
+
+      // Mevcut kroki yoksa doğrudan dönebiliriz
+      if (!existingSketch) return newData;
+
+      // Mevcut + yeni → off-screen canvas'ta birleştir
+      try {
+        const merged = await new Promise((resolve, reject) => {
+          const bg = new Image();
+          bg.crossOrigin = 'anonymous';
+          bg.onload = () => {
+            const fg = new Image();
+            fg.onload = () => {
+              const w = Math.max(bg.naturalWidth, fg.naturalWidth) || 1000;
+              const h = Math.max(bg.naturalHeight, fg.naturalHeight) || 460;
+              const c = document.createElement('canvas');
+              c.width = w;
+              c.height = h;
+              const ctx = c.getContext('2d');
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(bg, 0, 0, w, h);
+              ctx.drawImage(fg, 0, 0, w, h);
+              resolve(c.toDataURL('image/png'));
+            };
+            fg.onerror = reject;
+            fg.src = newData;
+          };
+          bg.onerror = reject;
+          bg.src = existingSketch;
+        });
+        return merged;
+      } catch (_mergeErr) {
+        // Birleştirme başarısızsa yeni çizimi tek başına döndür
+        return newData;
+      }
     } catch (_e) {
-      return null;
+      return existingSketch || null;
     }
   };
 
@@ -273,16 +318,35 @@ export default function RafInspectionFormPage() {
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-3">
-                  <div className="border-2 border-gray-300 rounded relative" style={{ height: 460 }} data-testid="raf-canvas-wrap">
-                    <ReactSketchCanvas
-                      ref={sketchRef}
-                      strokeWidth={3}
-                      strokeColor="#ef4444"
-                      canvasColor="#ffffff"
-                      width="100%"
-                      height="100%"
-                      allowOnlyPointerType="all"
-                    />
+                  <div className="border-2 border-gray-300 rounded relative overflow-hidden" style={{ height: 460 }} data-testid="raf-canvas-wrap">
+                    {existingSketch && (
+                      <img
+                        src={existingSketch}
+                        alt="Kaydedilmiş kroki"
+                        className="absolute inset-0 w-full h-full object-contain pointer-events-none z-0"
+                      />
+                    )}
+                    <div className="absolute inset-0 z-10">
+                      <ReactSketchCanvas
+                        ref={sketchRef}
+                        strokeWidth={3}
+                        strokeColor="#ef4444"
+                        canvasColor="transparent"
+                        width="100%"
+                        height="100%"
+                        allowOnlyPointerType="all"
+                      />
+                    </div>
+                    {existingSketch && (
+                      <button
+                        type="button"
+                        onClick={() => { setExistingSketch(''); sketchRef.current?.clearCanvas(); }}
+                        className="absolute top-2 right-2 z-20 bg-white/90 border rounded px-2 py-1 text-xs hover:bg-white shadow"
+                        data-testid="clear-saved-sketch-btn"
+                      >
+                        Kaydedilmiş krokiyi temizle
+                      </button>
+                    )}
                   </div>
 
                   {/* Lejant (Kusur İşaretleri) */}
