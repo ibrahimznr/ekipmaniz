@@ -19,6 +19,8 @@ import UserPermissionsPage from '@/pages/UserPermissionsPage';
 import SocialLinksAdminPage from '@/pages/SocialLinksAdminPage';
 import SystemLogoAdminPage from '@/pages/SystemLogoAdminPage';
 import BackupCenterPage from '@/pages/BackupCenterPage';
+import RafInspectionsPage from '@/pages/RafInspectionsPage';
+import RafInspectionFormPage from '@/pages/RafInspectionFormPage';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import OfflineBanner from '@/components/OfflineBanner';
 import { Toaster } from '@/components/ui/sonner';
@@ -205,6 +207,9 @@ function App() {
                 </AdminRoute>
               }
             />
+            <Route path="/raf-kontrol" element={<RafInspectionsPage />} />
+            <Route path="/raf-kontrol/yeni" element={<RafInspectionFormPage />} />
+            <Route path="/raf-kontrol/:id" element={<RafInspectionFormPage />} />
             <Route
               path="/ayarlar"
               element={

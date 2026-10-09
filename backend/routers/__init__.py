@@ -25,6 +25,7 @@ from .ziyaretci_mesajlari import router as ziyaretci_mesajlari_router
 from .trash import router as trash_router
 from .backup import router as backup_router
 from .sync import router as sync_router
+from .raf_inspection import router as raf_inspection_router
 
 __all__ = [
     'auth_router',
@@ -53,5 +54,6 @@ __all__ = [
     'ziyaretci_mesajlari_router',
     'trash_router',
     'backup_router',
-    'sync_router'
+    'sync_router',
+    'raf_inspection_router'
 ]

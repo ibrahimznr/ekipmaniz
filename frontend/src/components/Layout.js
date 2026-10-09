@@ -19,7 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LayoutDashboard, FileText, Shield, ShieldCheck, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, UserCheck, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil, Megaphone, Share2, Image as ImageIcon, HardDrive } from 'lucide-react';
+import { LayoutDashboard, FileText, Shield, ShieldCheck, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, UserCheck, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil, Megaphone, Share2, Image as ImageIcon, HardDrive, Package } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/utils/api';
 import axios from 'axios';
@@ -257,6 +257,8 @@ const Layout = ({ children }) => {
   if (user.role === 'admin' || user.role === 'inspector') {
     navItems.push({ path: '/cephe-iskeleleri', label: t('nav.facadeScaffolding'), shortLabel: 'Cephe', icon: Building2 });
   }
+  // Endüstriyel Raf Kontrol — tüm kullanıcılar (firma izolasyonu backend'de)
+  navItems.push({ path: '/raf-kontrol', label: 'Raf Kontrol', shortLabel: 'Raf', icon: Package });
 
   // Admin panel only for admin
   if (user.role === 'admin') {
