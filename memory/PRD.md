@@ -502,9 +502,59 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
 - P1: Saha kullanıcıları için offline taslak / yükleme kuyruğu
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
 - P1: Mekanik Tesisat — PDF'e medya/fotoğraf eki, kategori özet dashboard widget'ı, offline sync desteği, Trash router entegrasyonu
+- P1: **Faz 2 (Mekanik Tesisat)** — İmalat kalemleri (sıhhi/ısıtma/havalandırma/yangın borusu, armatür, ekipman) blok/kat/daire bazlı tanımlama, metraj, ilerleme takibi.
+- P1: **Faz 3** — Mahal tutanakları: inspection iş akışı, fotoğraflı eksik/kusur, imza, tarih; blok+daire bazlı.
+- P1: **Faz 4** — Metraj modülü: paftadan/elle metraj girişi, birim/miktar, PDF export, imalat ile karşılaştırma.
+- P1: **Faz 5** — DXF/DWG inline preview (web viewer), paftaya pin ile metraj noktası bağlama.
 - P2: Object storage öncesi kayıp lokal medya için toplu migration/re-upload aracı
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
 - P2: `IskeleBileseniModal` form alanlarına data-testid eklenmesi (test kolaylığı)
+
+## 13 Kasım 2026 — Faz 1 (Blok/Kat & Paftalar Merkezi)
+### Kapsam
+Mekanik Tesisat'ın temeli: blokları/katları/daireleri modellemek, mekanik tesisat paftalarını (PDF/DWG/DXF) blok ve disiplin bazlı revizyonlu depolamak, sahada telefondan açmak, PDF üstüne fotoğraflı saha pin notları eklemek.
+
+### Backend
+- **Koleksiyonlar**:
+  - `mek_bloklar` (proje_id, blok_adi, blok_tipi, referans_blok_id, katlar[], daireler[], akslar{dikey,yatay}, firma_adi, soft-delete)
+  - `mek_paftalar` (proje_id, blok_idleri[], disiplin, pafta_adi, pafta_no, revizyonlar[], gecerli_rev_no, firma_adi, soft-delete)
+  - `mek_pafta_notlari` (pafta_id, rev_no, sayfa, x/y oran 0-1, baslik, aciklama, fotograflar[], durum Acik/Cozuldu/Bilgi)
+- **Router `/api/mek`** (`routers/mek_pafta.py`):
+  - `POST /bloklar/generate-floors` — bodrum+zemin+normal+kat_yuksekligi → kat listesi önizleme
+  - `/bloklar` CRUD + referans blok seçilince katlar/daireler/akslar otomatik kopyalanır
+  - `/paftalar` CRUD + filtreler (proje/blok/disiplin/arama)
+  - `POST /paftalar/{id}/rev` (multipart upload ≤200MB) — Rev-0/1/2… auto numaralama, Emergent Object Storage'a yazım, `gecerli_rev_no` yeni revizyona geçer
+  - `GET /paftalar/{id}/rev/{rev_no}/dosya` — inline PDF/dosya indir
+  - `/pafta-notlari` CRUD + `POST /pafta-notlari/upload-foto` (foto ≤30MB) + `GET /pafta-notlari/foto?p=…`
+- **9 disiplin** (sihhi/isitma/havalandirma/yangin/dogalgaz/vaziyet/detaylar/mahal/diger) + validation 400.
+- **RBAC**: `mek_blok_view/create`, `mek_pafta_view/create` (default view=True, create=False; admin bypass). Tüm endpoint'ler yetkili.
+- **Firma izolasyonu**: non-admin kullanıcı `firma_adi` eşleşmesiyle sınırlı.
+
+### Frontend (React + Tailwind + Shadcn UI, mobil-öncelikli)
+- `pages/MekBlocksPage.js` → `/mek/bloklar`:
+  - Proje seçici, blok kart grid, Yeni/Düzenle/Sil, "Kat Şablonu (hızlı üretim)" formu, kat/daire/aks editörleri, referans blok seçimi — seçildiğinde backend otomatik kopyalar.
+- `pages/MekPaftalarPage.js` → `/mek/paftalar`:
+  - Proje/blok/disiplin/arama filtreleri, pafta kart listesi (geçerli rev rozeti, mevcut revizyon sayısı/boyut/tipi), **"Yeni Rev" yükleme** (progress bar, accept pdf/dwg/dxf/docx/xlsx/jpg/png), İndir, Aç, Sil.
+- `pages/MekPaftaViewerPage.js` → `/mek/paftalar/:id/viewer`:
+  - **react-pdf** (pdf.js worker CDN) ile sayfa navigasyonu (◀ ▶), zoom (± %100), rev seçici (önceki revizyonlarda "önceki revizyon" rozeti).
+  - **Pin modu**: toolbar'dan açılır, canvas üzerine tıklanan konuma (oran) pin konur; notu kaydet → fotoğraf yükle → durum (Açık/Çözüldü/Bilgi). Mevcut pine tıklama düzenleme açar.
+  - Alt şerit: sayfadaki tüm notlar; tıklamak pine götürür.
+  - DWG/DXF için "indir" bilgilendirme kartı (Faz 5'te inline önizleme).
+- Sidebar: "Mek. Bloklar" (Layers ikon) + "Mek. Paftalar" (FileText ikon).
+- `UserPermissionsPage` gruplamasına 2 yeni grup eklendi.
+
+### Kabul kriterleri — doğrulandı
+- ✅ A/A1/B/B1/C blokları eklenebiliyor; B1 "B'nin aynısı" → 7 kat (3B/2B/1B/Z/1K/2K/3K) ve kotlar kopyalandı (curl + pytest).
+- ✅ B blok için Sıhhi Tesisat PDF yüklenip tarayıcıda açılabiliyor, yakınlaştırma çalışıyor; ikinci revizyon yüklenince geçerli rozet Rev-1'e geçti.
+- ✅ Pin notu eklendi, aynı yerde kalıyor, yeniden açılabiliyor; önceki revizyonun notları "önceki revizyondan" etiketiyle görünüyor.
+- ✅ Firma izolasyonu (ayrı firmaya ait kayıt 404), unauth 401/403, geçersiz disiplin 400 — pytest ile kapsandı.
+
+### Test
+- `backend/tests/test_mek_pafta.py` → **5/5 PASS**: generate-floors, reference copy, pafta rev upload+download+auto-numbering, unauth guard, disiplin validation.
+- Frontend smoke (desktop + mobile 390px): blok kart grid, kat şablonu 7 kat üretimi, pafta kartı rev-1 rozeti, viewer toolbar+pdf+pin akışı, mobil wrap.
+
+### Yeni paketler
+- `react-pdf@9.1.1` (+ pdfjs-dist@4.4.168) — PDF viewer için.
 
 ## 13 Kasım 2026 — Bug fix + Mekanik Tesisat Modülü
 ### P0 Bug fixes

@@ -28,6 +28,7 @@ from .sync import router as sync_router
 from .raf_inspection import router as raf_inspection_router
 from .fire_extinguisher import router as fire_extinguisher_router
 from .mekanik_tesisat import router as mekanik_tesisat_router
+from .mek_pafta import router as mek_pafta_router
 
 __all__ = [
     'auth_router',
@@ -59,5 +60,6 @@ __all__ = [
     'sync_router',
     'raf_inspection_router',
     'fire_extinguisher_router',
-    'mekanik_tesisat_router'
+    'mekanik_tesisat_router',
+    'mek_pafta_router'
 ]

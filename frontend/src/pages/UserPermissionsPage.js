@@ -19,6 +19,8 @@ const PERMISSION_GROUPS = [
   { title: 'G-Draft Röleve',   view: 'gdraft_view',  create: 'gdraft_create' },
   { title: 'Duyurular',        view: 'duyuru_view',  create: 'duyuru_create' },
   { title: 'Mekanik Tesisat',  view: 'mekanik_view', create: 'mekanik_create'},
+  { title: 'Mek. Bloklar',     view: 'mek_blok_view', create: 'mek_blok_create'},
+  { title: 'Mek. Paftalar',    view: 'mek_pafta_view', create: 'mek_pafta_create'},
 ];
 
 export default function UserPermissionsPage() {

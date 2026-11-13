@@ -19,7 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LayoutDashboard, FileText, Shield, ShieldCheck, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, UserCheck, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil, Megaphone, Share2, Image as ImageIcon, HardDrive, Package } from 'lucide-react';
+import { LayoutDashboard, FileText, Shield, ShieldCheck, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, UserCheck, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil, Megaphone, Share2, Image as ImageIcon, HardDrive, Package, Layers } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/utils/api';
 import axios from 'axios';
@@ -257,6 +257,10 @@ const Layout = ({ children }) => {
   if (user.role === 'admin' || user.role === 'inspector') {
     navItems.push({ path: '/cephe-iskeleleri', label: t('nav.facadeScaffolding'), shortLabel: 'Cephe', icon: Building2 });
   }
+
+  // Mekanik Tesisat — Blok ve Paftalar
+  navItems.push({ path: '/mek/bloklar', label: 'Mek. Bloklar', shortLabel: 'Bloklar', icon: Layers });
+  navItems.push({ path: '/mek/paftalar', label: 'Mek. Paftalar', shortLabel: 'Paftalar', icon: FileText });
 
   // Admin panel only for admin
   if (user.role === 'admin') {

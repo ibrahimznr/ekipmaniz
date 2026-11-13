@@ -25,6 +25,9 @@ import FireExtinguishersPage from '@/pages/FireExtinguishersPage';
 import FireExtinguisherFormPage from '@/pages/FireExtinguisherFormPage';
 import MekanikTesisatPage from '@/pages/MekanikTesisatPage';
 import MekanikTesisatFormPage from '@/pages/MekanikTesisatFormPage';
+import MekBlocksPage from '@/pages/MekBlocksPage';
+import MekPaftalarPage from '@/pages/MekPaftalarPage';
+import MekPaftaViewerPage from '@/pages/MekPaftaViewerPage';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import OfflineBanner from '@/components/OfflineBanner';
 import { Toaster } from '@/components/ui/sonner';
@@ -220,6 +223,9 @@ function App() {
             <Route path="/mekanik-tesisat" element={<MekanikTesisatPage />} />
             <Route path="/mekanik-tesisat/yeni" element={<MekanikTesisatFormPage />} />
             <Route path="/mekanik-tesisat/:id" element={<MekanikTesisatFormPage />} />
+            <Route path="/mek/bloklar" element={<MekBlocksPage />} />
+            <Route path="/mek/paftalar" element={<MekPaftalarPage />} />
+            <Route path="/mek/paftalar/:id/viewer" element={<MekPaftaViewerPage />} />
             <Route
               path="/ayarlar"
               element={

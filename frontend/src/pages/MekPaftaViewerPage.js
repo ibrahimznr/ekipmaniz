@@ -1,0 +1,331 @@
+import React, { useEffect, useState, useRef, useCallback } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import Layout from '@/components/Layout';
+import axios from 'axios';
+import { Document, Page, pdfjs } from 'react-pdf';
+import 'react-pdf/dist/Page/TextLayer.css';
+import 'react-pdf/dist/Page/AnnotationLayer.css';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { toast } from 'sonner';
+import { ArrowLeft, ChevronLeft, ChevronRight, Pin, Trash2, Camera, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
+
+// Configure pdf.js worker — use CDN matching the version bundled
+pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.mjs`;
+
+const API = process.env.REACT_APP_BACKEND_URL;
+
+const authHeader = () => {
+  const t = localStorage.getItem('token');
+  return t ? { Authorization: `Bearer ${t}` } : {};
+};
+
+const DURUM_COLORS = {
+  Acik: 'bg-amber-500',
+  Cozuldu: 'bg-emerald-600',
+  Bilgi: 'bg-sky-600',
+};
+
+export default function MekPaftaViewerPage() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const [pafta, setPafta] = useState(null);
+  const [selectedRev, setSelectedRev] = useState('');
+  const [pdfBlobUrl, setPdfBlobUrl] = useState(null);
+  const [numPages, setNumPages] = useState(0);
+  const [pageNum, setPageNum] = useState(1);
+  const [scale, setScale] = useState(1.0);
+  const [notes, setNotes] = useState([]);
+  const [pinMode, setPinMode] = useState(false);
+  const [pageSize, setPageSize] = useState({ w: 0, h: 0 });
+
+  // New / edit note dialog
+  const [noteDialog, setNoteDialog] = useState(null); // {x,y,sayfa, _existingId}
+  const [noteForm, setNoteForm] = useState({ baslik: '', aciklama: '', durum: 'Acik', fotograflar: [] });
+
+  const pageRef = useRef(null);
+  const containerRef = useRef(null);
+
+  // Load pafta
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await axios.get(`${API}/api/mek/paftalar/${id}`, { headers: authHeader() });
+        setPafta(r.data);
+        const rev = r.data?.gecerli_rev_no || r.data?.revizyonlar?.[0]?.rev_no || '';
+        setSelectedRev(rev);
+      } catch (e) {
+        toast.error('Pafta yüklenemedi');
+        nav(-1);
+      }
+    })();
+  }, [id, nav]);
+
+  // Load file as blob when rev changes
+  useEffect(() => {
+    if (!pafta || !selectedRev) return;
+    const rev = pafta.revizyonlar.find(r => r.rev_no === selectedRev);
+    if (!rev) return;
+    if (rev.dosya_turu !== 'pdf') {
+      // Non-pdf: don't try to render; the user can download from list page
+      setPdfBlobUrl(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const r = await fetch(`${API}/api/mek/paftalar/${id}/rev/${encodeURIComponent(selectedRev)}/dosya`, { headers: authHeader() });
+        if (!r.ok) throw new Error('indirilemedi');
+        const b = await r.blob();
+        if (cancelled) return;
+        const u = URL.createObjectURL(b);
+        setPdfBlobUrl(u);
+      } catch (e) {
+        if (!cancelled) toast.error('PDF indirilemedi');
+      }
+    })();
+    return () => { cancelled = true; if (pdfBlobUrl) URL.revokeObjectURL(pdfBlobUrl); };
+  }, [pafta?.id, selectedRev]);
+
+  // Load notes for selected rev
+  const loadNotes = useCallback(async () => {
+    if (!pafta || !selectedRev) return;
+    try {
+      const r = await axios.get(`${API}/api/mek/pafta-notlari`, {
+        params: { pafta_id: pafta.id },
+        headers: authHeader(),
+      });
+      setNotes(r.data || []);
+    } catch (e) { /* silent */ }
+  }, [pafta, selectedRev]);
+  useEffect(() => { loadNotes(); }, [loadNotes]);
+
+  const onDocLoad = ({ numPages }) => {
+    setNumPages(numPages);
+    setPageNum(1);
+  };
+
+  const onPageLoad = (p) => {
+    // store page CSS size for pin positioning
+    const vp = p.view ? { w: p.view[2] - p.view[0], h: p.view[3] - p.view[1] } : null;
+    if (vp) setPageSize(vp);
+  };
+
+  const handlePageClick = (e) => {
+    if (!pinMode || !pageRef.current) return;
+    const rect = pageRef.current.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+    if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    setNoteDialog({ x, y, sayfa: pageNum });
+    setNoteForm({ baslik: '', aciklama: '', durum: 'Acik', fotograflar: [] });
+  };
+
+  const openExistingNote = (n) => {
+    setNoteDialog({ x: n.x, y: n.y, sayfa: n.sayfa, _existingId: n.id });
+    setNoteForm({
+      baslik: n.baslik || '',
+      aciklama: n.aciklama || '',
+      durum: n.durum || 'Acik',
+      fotograflar: n.fotograflar || [],
+    });
+  };
+
+  const saveNote = async () => {
+    if (!noteDialog) return;
+    const payload = {
+      pafta_id: pafta.id,
+      rev_no: selectedRev,
+      sayfa: noteDialog.sayfa,
+      x: noteDialog.x,
+      y: noteDialog.y,
+      baslik: noteForm.baslik,
+      aciklama: noteForm.aciklama,
+      durum: noteForm.durum,
+      fotograflar: noteForm.fotograflar,
+    };
+    try {
+      if (noteDialog._existingId) {
+        await axios.put(`${API}/api/mek/pafta-notlari/${noteDialog._existingId}`, {
+          baslik: payload.baslik, aciklama: payload.aciklama, durum: payload.durum,
+          fotograflar: payload.fotograflar,
+        }, { headers: authHeader() });
+      } else {
+        await axios.post(`${API}/api/mek/pafta-notlari`, payload, { headers: authHeader() });
+      }
+      toast.success('Not kaydedildi');
+      setNoteDialog(null);
+      setPinMode(false);
+      loadNotes();
+    } catch (e) { toast.error(e.response?.data?.detail || 'Kaydedilemedi'); }
+  };
+
+  const deleteNote = async () => {
+    if (!noteDialog?._existingId) return;
+    if (!window.confirm('Not silinsin mi?')) return;
+    try {
+      await axios.delete(`${API}/api/mek/pafta-notlari/${noteDialog._existingId}`, { headers: authHeader() });
+      toast.success('Silindi');
+      setNoteDialog(null);
+      loadNotes();
+    } catch (e) { toast.error('Silinemedi'); }
+  };
+
+  const uploadPhoto = async (file) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    try {
+      const r = await axios.post(`${API}/api/mek/pafta-notlari/upload-foto`, fd, {
+        headers: { ...authHeader(), 'Content-Type': 'multipart/form-data' },
+      });
+      setNoteForm(f => ({ ...f, fotograflar: [...(f.fotograflar || []), r.data] }));
+    } catch (e) { toast.error('Fotoğraf yüklenemedi'); }
+  };
+
+  const currentRev = pafta?.revizyonlar?.find(r => r.rev_no === selectedRev);
+  const pageNotes = notes.filter(n => n.sayfa === pageNum);
+  const isCurrentRev = currentRev && pafta?.gecerli_rev_no === selectedRev;
+
+  if (!pafta) return <Layout><div className="p-6">Yükleniyor…</div></Layout>;
+
+  const isPdf = currentRev?.dosya_turu === 'pdf';
+
+  return (
+    <Layout>
+      <div className="flex flex-col h-[calc(100vh-64px)]" data-testid="pafta-viewer-page">
+        {/* Toolbar */}
+        <div className="border-b bg-white px-3 py-2 flex flex-wrap items-center gap-2 text-sm">
+          <Button variant="ghost" size="sm" onClick={() => nav(-1)} data-testid="viewer-back"><ArrowLeft className="h-4 w-4 mr-1" />Geri</Button>
+          <div className="font-semibold truncate max-w-xs">{pafta.pafta_adi}</div>
+          <Badge variant="outline">{pafta.pafta_no || '—'}</Badge>
+          <Select value={selectedRev} onValueChange={setSelectedRev}>
+            <SelectTrigger className="w-32 h-8" data-testid="viewer-rev-select"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {(pafta.revizyonlar || []).map(r => (
+                <SelectItem key={r.rev_no} value={r.rev_no}>
+                  {r.rev_no}{r.rev_no === pafta.gecerli_rev_no ? ' (geçerli)' : ''}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {!isCurrentRev && <Badge className="bg-amber-100 text-amber-900 text-xs">önceki revizyon</Badge>}
+
+          <div className="flex-1" />
+
+          {isPdf && numPages > 0 && (
+            <>
+              <Button variant="ghost" size="sm" onClick={() => setPageNum(p => Math.max(1, p - 1))} data-testid="viewer-prev-page"><ChevronLeft className="h-4 w-4" /></Button>
+              <span className="text-xs min-w-[64px] text-center">{pageNum} / {numPages}</span>
+              <Button variant="ghost" size="sm" onClick={() => setPageNum(p => Math.min(numPages, p + 1))} data-testid="viewer-next-page"><ChevronRight className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="sm" onClick={() => setScale(s => Math.max(0.3, s - 0.2))} data-testid="viewer-zoom-out"><ZoomOut className="h-4 w-4" /></Button>
+              <span className="text-xs">{Math.round(scale * 100)}%</span>
+              <Button variant="ghost" size="sm" onClick={() => setScale(s => Math.min(3, s + 0.2))} data-testid="viewer-zoom-in"><ZoomIn className="h-4 w-4" /></Button>
+              <Button variant={pinMode ? 'default' : 'outline'} size="sm" onClick={() => setPinMode(v => !v)} data-testid="viewer-pin-mode">
+                <Pin className="h-4 w-4 mr-1" />{pinMode ? 'Pin Modu AÇIK' : 'Not Ekle'}
+              </Button>
+            </>
+          )}
+        </div>
+
+        <div ref={containerRef} className="flex-1 overflow-auto bg-slate-200 flex items-start justify-center p-2" data-testid="viewer-canvas-container">
+          {!isPdf && (
+            <div className="bg-white rounded p-6 mt-10 max-w-md shadow">
+              <p className="text-sm">
+                Bu revizyon {currentRev?.dosya_turu?.toUpperCase()} formatındadır. Tarayıcı içinde önizleme desteklenmiyor;
+                dosyayı Paftalar listesinden indirerek açabilirsiniz.
+              </p>
+              <p className="text-xs text-slate-500 mt-2">{currentRev?.dosya_adi}</p>
+            </div>
+          )}
+          {isPdf && pdfBlobUrl && (
+            <div className="relative inline-block" ref={pageRef} onClick={handlePageClick} style={{ cursor: pinMode ? 'crosshair' : 'default' }}>
+              <Document file={pdfBlobUrl} onLoadSuccess={onDocLoad} loading={<div className="p-10">PDF yükleniyor…</div>} error={<div className="p-10 text-red-600">PDF açılamadı</div>}>
+                <Page pageNumber={pageNum} scale={scale} onLoadSuccess={onPageLoad} renderTextLayer={false} renderAnnotationLayer={false} />
+              </Document>
+              {/* Pin overlay */}
+              {pageNotes.map(n => (
+                <button
+                  key={n.id}
+                  onClick={(e) => { e.stopPropagation(); openExistingNote(n); }}
+                  style={{ left: `${n.x * 100}%`, top: `${n.y * 100}%` }}
+                  className={`absolute -translate-x-1/2 -translate-y-full ${DURUM_COLORS[n.durum] || 'bg-slate-600'} hover:scale-110 transition text-white rounded-full p-1.5 shadow-lg ring-2 ring-white`}
+                  title={n.baslik || n.aciklama || ''}
+                  data-testid={`pin-${n.id}`}
+                >
+                  <Pin className="h-3 w-3" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Notes side list (below on mobile) */}
+        {notes.length > 0 && (
+          <div className="border-t bg-white px-3 py-2 overflow-x-auto flex gap-2">
+            {notes.map(n => (
+              <button key={n.id} onClick={() => { setPageNum(n.sayfa); openExistingNote(n); }} className="text-xs border rounded px-2 py-1 shrink-0 bg-slate-50 hover:bg-slate-100">
+                <span className={`inline-block w-2 h-2 rounded-full mr-1 align-middle ${DURUM_COLORS[n.durum] || 'bg-slate-500'}`} />
+                s.{n.sayfa} — {n.baslik || n.aciklama?.slice(0, 40) || '(notsuz)'}
+                {n.rev_no !== pafta.gecerli_rev_no && <span className="ml-1 text-amber-700">(önceki rev.)</span>}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Note dialog */}
+        <Dialog open={!!noteDialog} onOpenChange={(v) => { if (!v) setNoteDialog(null); }}>
+          <DialogContent data-testid="note-dialog">
+            <DialogHeader><DialogTitle>{noteDialog?._existingId ? 'Not Düzenle' : 'Yeni Saha Notu'}</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              <div className="text-xs text-slate-500">Konum: sayfa {noteDialog?.sayfa} • ({noteDialog?.x?.toFixed(3)}, {noteDialog?.y?.toFixed(3)})</div>
+              <div><Label>Başlık</Label><Input value={noteForm.baslik} onChange={e => setNoteForm(f => ({ ...f, baslik: e.target.value }))} data-testid="note-baslik" /></div>
+              <div>
+                <Label>Açıklama</Label>
+                <Textarea rows={3} value={noteForm.aciklama} onChange={e => setNoteForm(f => ({ ...f, aciklama: e.target.value }))} placeholder="Ör: B ve B1 Blok mutfak gider inişleri kat holü yerine balkon tarafına alındı." data-testid="note-aciklama" />
+              </div>
+              <div>
+                <Label>Durum</Label>
+                <Select value={noteForm.durum} onValueChange={v => setNoteForm(f => ({ ...f, durum: v }))}>
+                  <SelectTrigger data-testid="note-durum"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Acik">Açık</SelectItem>
+                    <SelectItem value="Cozuldu">Çözüldü</SelectItem>
+                    <SelectItem value="Bilgi">Bilgi</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="flex items-center gap-2"><Camera className="h-4 w-4" />Fotoğraflar</Label>
+                <Input type="file" accept="image/*" capture="environment" onChange={e => { if (e.target.files?.[0]) uploadPhoto(e.target.files[0]); e.target.value = ''; }} data-testid="note-foto-input" />
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(noteForm.fotograflar || []).map((f, i) => {
+                    const src = `${API}${f.url}`;
+                    const T = localStorage.getItem('token');
+                    return (
+                      <div key={i} className="relative">
+                        {/* Blob fetch for auth header: use <img> with cookie-less endpoint — endpoint requires token so we show placeholder tile */}
+                        <div className="w-16 h-16 rounded border bg-slate-100 text-[10px] flex items-center justify-center text-slate-500">foto {i + 1}</div>
+                        <Button variant="ghost" size="sm" className="absolute -top-2 -right-2" onClick={() => setNoteForm(nf => ({ ...nf, fotograflar: nf.fotograflar.filter((_, idx) => idx !== i) }))}><Trash2 className="h-3 w-3 text-red-600" /></Button>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1">{(noteForm.fotograflar || []).length} fotoğraf eklendi (depolandı).</p>
+              </div>
+            </div>
+            <DialogFooter>
+              {noteDialog?._existingId && <Button variant="outline" onClick={deleteNote} className="mr-auto text-red-600" data-testid="note-delete"><Trash2 className="h-4 w-4 mr-1" />Sil</Button>}
+              <Button variant="outline" onClick={() => setNoteDialog(null)}>İptal</Button>
+              <Button onClick={saveNote} data-testid="note-save">Kaydet</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </Layout>
+  );
+}
