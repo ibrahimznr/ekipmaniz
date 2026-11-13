@@ -30,7 +30,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { Plus, Search, Download, Upload, Eye, Edit, Trash2, FileText, AlertCircle, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronDown, Building2, Archive, Loader2, CheckSquare, Square, XSquare, FileDown, Copy, Package, Flame, Wrench } from 'lucide-react';
+import { Plus, Search, Download, Upload, Eye, Edit, Trash2, FileText, AlertCircle, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronDown, Building2, Archive, Loader2, CheckSquare, Square, XSquare, FileDown, Copy, Package, Flame, Wrench, Truck } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -751,15 +751,6 @@ const Raporlar = () => {
               <span className="hidden sm:inline">Excel </span>İndir
             </Button>
             <Button
-              onClick={() => navigate('/iskele-bilesenleri')}
-              variant="outline"
-              className="border-blue-600 text-blue-700 hover:bg-blue-50 text-sm sm:text-base"
-            >
-              <Building2 className="h-4 w-4 mr-1 sm:mr-2" />
-              <span className="hidden xs:inline">İskele Bileşenleri</span>
-              <span className="xs:hidden">Bileşenler</span>
-            </Button>
-            <Button
               onClick={() => navigate('/raf-kontrol')}
               variant="outline"
               className="border-orange-500 text-orange-700 hover:bg-orange-50 text-sm sm:text-base"
@@ -791,6 +782,53 @@ const Raporlar = () => {
             </Button>
           </div>
         </div>
+
+        {/* Alt Dashboard: Ekipman Kategorileri — sidebar'dan kaldırıldı */}
+        {(canEdit) && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" data-testid="ekipman-kategori-dashboard">
+            <button
+              type="button"
+              onClick={() => navigate('/iskele-bilesenleri')}
+              className="group text-left p-4 rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50 to-blue-100/50 hover:border-blue-400 hover:shadow-md transition-all"
+              data-testid="kategori-iskele-card"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <div className="p-2 rounded-lg bg-blue-600/10"><Building2 className="h-5 w-5 text-blue-700" /></div>
+                <ChevronRight className="h-4 w-4 text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity" />
+              </div>
+              <h3 className="font-semibold text-gray-800">İskele Bileşenleri</h3>
+              <p className="text-xs text-gray-600 mt-1">Dikme, yatay, köşe, krikot, tabla, ara tabla envanteri</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/makineler')}
+              className="group text-left p-4 rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-amber-100/50 hover:border-amber-400 hover:shadow-md transition-all"
+              data-testid="kategori-makine-card"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <div className="p-2 rounded-lg bg-amber-600/10"><Truck className="h-5 w-5 text-amber-700" /></div>
+                <ChevronRight className="h-4 w-4 text-amber-600 opacity-0 group-hover:opacity-100 transition-opacity" />
+              </div>
+              <h3 className="font-semibold text-gray-800">Makineler</h3>
+              <p className="text-xs text-gray-600 mt-1">Vinç, forklift, iş makinesi takip ve bakım</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/cephe-iskeleleri')}
+              className="group text-left p-4 rounded-xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-indigo-100/50 hover:border-indigo-400 hover:shadow-md transition-all"
+              data-testid="kategori-cephe-card"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <div className="p-2 rounded-lg bg-indigo-600/10"><Building2 className="h-5 w-5 text-indigo-700" /></div>
+                <ChevronRight className="h-4 w-4 text-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity" />
+              </div>
+              <h3 className="font-semibold text-gray-800">Cephe İskeleleri</h3>
+              <p className="text-xs text-gray-600 mt-1">Proje-blok bazlı cephe iskelesi kontrolleri</p>
+            </button>
+          </div>
+        )}
 
         {/* Search and Filter */}
         <Card className="shadow-md">

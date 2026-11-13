@@ -243,20 +243,8 @@ const Layout = ({ children }) => {
   // Raporlar for everyone (UI: "Ekipmanlar")
   navItems.push({ path: '/raporlar', label: t('nav.reports'), shortLabel: 'Ekipmanlar', icon: FileText });
 
-  // İskele Bileşenleri - admin and inspector
-  if (user.role === 'admin' || user.role === 'inspector') {
-    navItems.push({ path: '/iskele-bilesenleri', label: t('nav.scaffoldComponents'), shortLabel: 'İskele', icon: Building2 });
-  }
-
-  // Makineler - admin and inspector
-  if (user.role === 'admin' || user.role === 'inspector') {
-    navItems.push({ path: '/makineler', label: t('nav.machines'), shortLabel: 'Makineler', icon: Truck });
-  }
-
-  // Cephe İskeleleri - admin and inspector
-  if (user.role === 'admin' || user.role === 'inspector') {
-    navItems.push({ path: '/cephe-iskeleleri', label: t('nav.facadeScaffolding'), shortLabel: 'Cephe', icon: Building2 });
-  }
+  // İskele Bileşenleri, Makineler, Cephe İskeleleri — Ekipmanlar sayfası içinde alt-dashboard olarak gösterilir;
+  // sidebar'da ayrı menü öğeleri bulunmaz.
 
   // Mekanik Tesisat — Blok ve Paftalar
   navItems.push({ path: '/mek/bloklar', label: 'Mek. Bloklar', shortLabel: 'Bloklar', icon: Layers });
@@ -984,36 +972,17 @@ const Layout = ({ children }) => {
             <div className="flex-1" />
           )}
 
-          {/* 4. Kategoriler - Açılır Menü */}
+          {/* 4. Mek. İmalat — saha-kullanım için hızlı erişim */}
           {(user.role === 'admin' || user.role === 'inspector') ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  className={`flex flex-col items-center justify-center flex-1 h-full py-2 transition-colors relative ${(isActive('/iskele-bilesenleri') || isActive('/makineler') || isActive('/cephe-iskeleleri')) ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
-                  data-testid="mobile-nav-ekipmanlar"
-                >
-                  <Building2 className={`h-5 w-5 ${(isActive('/iskele-bilesenleri') || isActive('/makineler') || isActive('/cephe-iskeleleri')) ? 'text-blue-600' : ''}`} />
-                  <span className={`text-xs mt-1 ${(isActive('/iskele-bilesenleri') || isActive('/makineler') || isActive('/cephe-iskeleleri')) ? 'font-medium' : ''}`}>Kategoriler</span>
-                  {(isActive('/iskele-bilesenleri') || isActive('/makineler') || isActive('/cephe-iskeleleri')) && (
-                    <div className="absolute bottom-0 w-8 h-1 bg-blue-600 rounded-t-full" />
-                  )}
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="center" sideOffset={8} className="w-52 mb-2">
-                <DropdownMenuItem className="cursor-pointer" onClick={() => navigate('/iskele-bilesenleri')} data-testid="mobile-nav-iskele">
-                  <Building2 className="h-4 w-4 mr-2 text-blue-600" />
-                  İskele Bileşenleri
-                </DropdownMenuItem>
-                <DropdownMenuItem className="cursor-pointer" onClick={() => navigate('/makineler')} data-testid="mobile-nav-makineler">
-                  <Truck className="h-4 w-4 mr-2 text-blue-600" />
-                  Makineler
-                </DropdownMenuItem>
-                <DropdownMenuItem className="cursor-pointer" onClick={() => navigate('/cephe-iskeleleri')} data-testid="mobile-nav-cephe">
-                  <Building2 className="h-4 w-4 mr-2 text-blue-600" />
-                  Cephe İskelesi
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <button
+              onClick={() => navigate('/mek/imalat')}
+              className={`flex flex-col items-center justify-center flex-1 h-full py-2 transition-colors relative ${isActive('/mek/imalat') ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
+              data-testid="mobile-nav-mek-imalat"
+            >
+              <Factory className={`h-5 w-5 ${isActive('/mek/imalat') ? 'text-blue-600' : ''}`} />
+              <span className={`text-xs mt-1 ${isActive('/mek/imalat') ? 'font-medium' : ''}`}>İmalat</span>
+              {isActive('/mek/imalat') && <div className="absolute bottom-0 w-8 h-1 bg-blue-600 rounded-t-full" />}
+            </button>
           ) : (
             <div className="flex-1" />
           )}
