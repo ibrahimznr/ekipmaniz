@@ -10,13 +10,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
-from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from database import db
 from models.fire_extinguisher import FireExtInspectionCreate, FireExtInspectionUpdate
 from routers.auth import get_current_user
+from services.rapor_pdf import _register_unicode_font
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/fire-extinguishers", tags=["Fire Extinguisher"])
@@ -119,13 +120,16 @@ CHECK_COLS = [
 
 
 def _build_pdf(doc: dict) -> bytes:
+    font_name, bold_font = _register_unicode_font()
     buf = io.BytesIO()
     pdf = SimpleDocTemplate(buf, pagesize=landscape(A4),
                             leftMargin=10 * mm, rightMargin=10 * mm,
                             topMargin=12 * mm, bottomMargin=12 * mm)
-    styles = getSampleStyleSheet()
+    base = getSampleStyleSheet()
+    title_style = ParagraphStyle("Ti", parent=base["Title"], fontName=bold_font, fontSize=15)
+    normal_style = ParagraphStyle("No", parent=base["Normal"], fontName=font_name, fontSize=9)
     story = []
-    story.append(Paragraph("YANGIN SÖNDÜRME CİHAZLARI PERİYODİK KONTROL RAPORU", styles["Title"]))
+    story.append(Paragraph("YANGIN SÖNDÜRME CİHAZLARI PERİYODİK KONTROL RAPORU", title_style))
 
     meta = Table([
         ["Firma:", doc.get("firma_adi") or "-", "Proje:", doc.get("project_adi") or "-"],
@@ -137,6 +141,7 @@ def _build_pdf(doc: dict) -> bytes:
         ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#e5e7eb")),
         ("BACKGROUND", (2, 0), (2, -1), colors.HexColor("#e5e7eb")),
         ("FONTSIZE", (0, 0), (-1, -1), 9),
+        ("FONTNAME", (0, 0), (-1, -1), font_name),
     ]))
     story.append(Spacer(1, 4 * mm))
     story.append(meta)
@@ -170,7 +175,8 @@ def _build_pdf(doc: dict) -> bytes:
         ("ALIGN", (0, 0), (-1, -1), "CENTER"),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("FONTSIZE", (0, 0), (-1, -1), 7),
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTNAME", (0, 0), (-1, -1), font_name),
+        ("FONTNAME", (0, 0), (-1, 0), bold_font),
     ]
     for r_idx, it in enumerate(doc.get("items", []), 1):
         if (it.get("genel_sonuc") or "U") == "UD":
@@ -182,7 +188,7 @@ def _build_pdf(doc: dict) -> bytes:
     tbl.setStyle(TableStyle(cmds))
     story.append(tbl)
     story.append(Spacer(1, 10 * mm))
-    story.append(Paragraph("Kontrolör İmzası: ______________________", styles["Normal"]))
+    story.append(Paragraph("Kontrolör İmzası: ______________________", normal_style))
 
     pdf.build(story)
     buf.seek(0)

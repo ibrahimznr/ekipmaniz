@@ -12,6 +12,7 @@ PERMISSION_KEYS = [
     "metraj_view",     "metraj_create",
     "gdraft_view",     "gdraft_create",
     "duyuru_view",     "duyuru_create",
+    "mekanik_view",    "mekanik_create",
 ]
 
 PERMISSION_LABELS = {
@@ -27,6 +28,8 @@ PERMISSION_LABELS = {
     "gdraft_create":  "G-Draft Röleve Ekleme",
     "duyuru_view":    "Duyurular Görüntüleme",
     "duyuru_create":  "Duyurular Ekleme",
+    "mekanik_view":   "Mekanik Tesisat Görüntüleme",
+    "mekanik_create": "Mekanik Tesisat Ekleme",
 }
 
 # Yeni kullanıcı için güvenli varsayılanlar
@@ -35,9 +38,11 @@ def default_permissions() -> dict:
         # Görüntüleme varsayılan True
         "rapor_view": True, "iskele_view": True, "cephe_view": True,
         "metraj_view": True, "gdraft_view": True, "duyuru_view": True,
+        "mekanik_view": True,
         # Oluşturma varsayılan False (admin açar)
         "rapor_create": False, "iskele_create": False, "cephe_create": False,
         "metraj_create": False, "gdraft_create": False, "duyuru_create": False,
+        "mekanik_create": False,
     }
 
 

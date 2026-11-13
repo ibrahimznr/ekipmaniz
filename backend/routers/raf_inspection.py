@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
-from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import (
     Image as RLImage,
@@ -26,6 +26,7 @@ from reportlab.platypus import (
 from database import db
 from models.raf_inspection import RafInspectionCreate, RafInspectionUpdate
 from routers.auth import get_current_user
+from services.rapor_pdf import _register_unicode_font
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/raf-inspections", tags=["Raf Inspection"])
@@ -139,15 +140,17 @@ async def soft_delete_inspection(inspection_id: str, current_user: dict = Depend
 
 def _build_pdf(doc: dict) -> bytes:
     """Tek bir muayene raporu için A4 landscape PDF üretir."""
+    font_name, bold_font = _register_unicode_font()
     buf = io.BytesIO()
     pdf = SimpleDocTemplate(buf, pagesize=landscape(A4),
                             leftMargin=10 * mm, rightMargin=10 * mm,
                             topMargin=12 * mm, bottomMargin=12 * mm)
-    styles = getSampleStyleSheet()
+    base = getSampleStyleSheet()
+    title_style = ParagraphStyle("Ti", parent=base["Title"], fontName=bold_font, fontSize=15)
+    h3_style = ParagraphStyle("H3", parent=base["Heading3"], fontName=bold_font, fontSize=11)
     story: List = []
 
     # Başlık
-    title_style = styles["Title"]
     story.append(Paragraph("16. ENDÜSTRİYEL RAF SİSTEMLERİ PERİYODİK KONTROL RAPORU EK-01", title_style))
 
     meta_rows = [
@@ -161,6 +164,7 @@ def _build_pdf(doc: dict) -> bytes:
         ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#e5e7eb")),
         ("BACKGROUND", (2, 0), (2, -1), colors.HexColor("#e5e7eb")),
         ("FONTSIZE", (0, 0), (-1, -1), 9),
+        ("FONTNAME", (0, 0), (-1, -1), font_name),
     ]))
     story.append(Spacer(1, 4 * mm))
     story.append(meta_tbl)
@@ -182,8 +186,9 @@ def _build_pdf(doc: dict) -> bytes:
         ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f3f4f6")),
         ("BACKGROUND", (2, 0), (2, -1), colors.HexColor("#f3f4f6")),
         ("FONTSIZE", (0, 0), (-1, -1), 9),
+        ("FONTNAME", (0, 0), (-1, -1), font_name),
     ]))
-    story.append(Paragraph("<b>Teknik Özellikler</b>", styles["Heading3"]))
+    story.append(Paragraph("<b>Teknik Özellikler</b>", h3_style))
     story.append(tech_tbl)
     story.append(Spacer(1, 4 * mm))
 
@@ -194,14 +199,14 @@ def _build_pdf(doc: dict) -> bytes:
             b64 = sketch.split(",", 1)[1]
             img_bytes = base64.b64decode(b64)
             img_buf = io.BytesIO(img_bytes)
-            story.append(Paragraph("<b>Yerleşim Şeması</b>", styles["Heading3"]))
+            story.append(Paragraph("<b>Yerleşim Şeması</b>", h3_style))
             story.append(RLImage(img_buf, width=250 * mm, height=90 * mm))
             story.append(Spacer(1, 4 * mm))
         except Exception as e:
             logger.warning(f"Sketch decode failed: {e}")
 
     # Kontrol Listesi
-    story.append(Paragraph("<b>Periyodik Kontrol Listesi</b>", styles["Heading3"]))
+    story.append(Paragraph("<b>Periyodik Kontrol Listesi</b>", h3_style))
     headers = ["Bölüm", "Raf No", "Kolon Def.", "Travers Sehim", "Travers Def.", "Yatay Kuşak", "Çapraz Kuşak", "Güv. Pimi", "Risk", "Açıklama"]
     data = [headers]
     ts_section = (doc.get("technical_specs") or {}).get("section") or ""
@@ -231,7 +236,8 @@ def _build_pdf(doc: dict) -> bytes:
         ("ALIGN", (0, 0), (-1, -1), "CENTER"),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("FONTSIZE", (0, 0), (-1, -1), 8),
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTNAME", (0, 0), (-1, -1), font_name),
+        ("FONTNAME", (0, 0), (-1, 0), bold_font),
     ]
     # Risk sütununu renklendir
     for row_idx, e in enumerate(doc.get("entries", []), start=1):

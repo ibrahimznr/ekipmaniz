@@ -168,7 +168,7 @@ export default function FireExtinguisherFormPage() {
                     <th className="border p-1 min-w-[100px]">Bölüm</th>
                     <th className="border p-1 w-[90px]">YSC Tipi</th>
                     <th className="border p-1 min-w-[90px]">İmalatçı</th>
-                    <th className="border p-1 w-14">Kg</th>
+                    <th className="border p-1 min-w-[80px]">Ağırlık (kg)</th>
                     {CHECK_KEYS.map(([k, label]) => (
                       <th key={k} className="border p-1 whitespace-pre text-[10px]">{label}</th>
                     ))}
@@ -190,7 +190,7 @@ export default function FireExtinguisherFormPage() {
                         </Select>
                       </td>
                       <td className="border p-1"><Input className="h-7 text-xs" value={it.imalatci || ''} onChange={(e) => updateItem(idx, { imalatci: e.target.value })} /></td>
-                      <td className="border p-1"><Input className="h-7 text-xs" type="number" step="0.1" value={it.agirlik_kg ?? ''} onChange={(e) => updateItem(idx, { agirlik_kg: e.target.value })} /></td>
+                      <td className="border p-1"><Input className="h-7 text-xs min-w-[72px]" type="number" step="0.1" value={it.agirlik_kg ?? ''} onChange={(e) => updateItem(idx, { agirlik_kg: e.target.value })} data-testid={`item-${idx}-agirlik`} /></td>
                       {CHECK_KEYS.map(([k]) => (
                         <td key={k} className="border p-1 text-center">
                           <Checkbox checked={!!it[k]} onCheckedChange={(v) => updateItem(idx, { [k]: !!v })} data-testid={`item-${idx}-${k}`} />

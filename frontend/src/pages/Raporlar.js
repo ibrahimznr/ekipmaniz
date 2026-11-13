@@ -30,7 +30,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { Plus, Search, Download, Upload, Eye, Edit, Trash2, FileText, AlertCircle, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronDown, Building2, Archive, Loader2, CheckSquare, Square, XSquare, FileDown, Copy, Package, Flame } from 'lucide-react';
+import { Plus, Search, Download, Upload, Eye, Edit, Trash2, FileText, AlertCircle, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, ChevronDown, Building2, Archive, Loader2, CheckSquare, Square, XSquare, FileDown, Copy, Package, Flame, Wrench } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -778,6 +778,16 @@ const Raporlar = () => {
               <Flame className="h-4 w-4 mr-1 sm:mr-2" />
               <span className="hidden xs:inline">Yangın Tüpleri Kontrolü</span>
               <span className="xs:hidden">Yangın</span>
+            </Button>
+            <Button
+              onClick={() => navigate('/mekanik-tesisat')}
+              variant="outline"
+              className="border-cyan-700 text-cyan-800 hover:bg-cyan-50 text-sm sm:text-base"
+              data-testid="mekanik-tesisat-shortcut-btn"
+            >
+              <Wrench className="h-4 w-4 mr-1 sm:mr-2" />
+              <span className="hidden xs:inline">Mekanik Tesisat</span>
+              <span className="xs:hidden">Mekanik</span>
             </Button>
           </div>
         </div>

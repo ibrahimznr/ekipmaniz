@@ -501,9 +501,34 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
 - P1: QR yönetim paneli (QR'ların hangi hedeflere yönlendirildiği, arama, binding geçmişi)
 - P1: Saha kullanıcıları için offline taslak / yükleme kuyruğu
 - P1: ZIP export background job için S3/Cloud Storage entegrasyonu (`_component_to_zip_entries` blob streaming)
+- P1: Mekanik Tesisat — PDF'e medya/fotoğraf eki, kategori özet dashboard widget'ı, offline sync desteği, Trash router entegrasyonu
 - P2: Object storage öncesi kayıp lokal medya için toplu migration/re-upload aracı
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
 - P2: `IskeleBileseniModal` form alanlarına data-testid eklenmesi (test kolaylığı)
+
+## 13 Kasım 2026 — Bug fix + Mekanik Tesisat Modülü
+### P0 Bug fixes
+- **Yangın Tüpü formu "Ağırlık (kg)" alanı** (`FireExtinguisherFormPage.js`): Sütun `w-14 (56px)` → `min-w-[80px]`, başlık "Kg" → "Ağırlık (kg)", input'a `min-w-[72px]` + `data-testid=item-{idx}-agirlik` eklendi. 390px mobil görünümde test edildi, "6.5" değeri sorunsuz girilip korundu.
+- **Türkçe karakter PDF sorunu** (`fire_extinguisher.py` + `raf_inspection.py`): Her iki PDF üreticide default Helvetica yerine `services.rapor_pdf._register_unicode_font()` (DejaVu/Liberation) kullanılıyor. `ParagraphStyle` title/normal/h3 ve tüm `TableStyle` (FONTNAME) komutlarına yeni font yönlendirildi. pypdf ile extract edilen metinlerde `Şİı ÖÜÇ şğöüç` karakterleri doğru render ediliyor.
+
+### Mekanik Tesisat Modülü (TOKİ)
+- Kullanıcı seçimleri: 4 bölüm (Sıhhi, Isıtma/Kazan, Havalandırma/Klima, Yangın Tesisatı); hazır checklist + serbest eksik/kusur; Proje > Blok > Daire hiyerarşisi.
+- **Backend**:
+  - `models/mekanik_tesisat.py`: `MekanikTesisatInspection/Create/Update`, `MekanikChecklistItem`, `MekanikDefect`; `SECTION_KEYS` = {sihhi, isitma, havalandirma, yangin}.
+  - `routers/mekanik_tesisat.py` (`/api/mekanik-tesisat`): `GET /checklist/defaults` (4 bölüm × 6-9 madde = 34 varsayılan), `POST` (ilk oluşturmada boş items geldiyse defaults enjekte eder), `GET` list (q=proje/blok/daire/kontrolör, firma-scoped), `GET/:id`, `PUT/:id`, `DELETE/:id` (soft), `GET/:id/pdf` (Türkçe font + bölüm bazlı tablolar + defect listesi + notlar).
+  - Firma izolasyonu: non-admin kullanıcı kendi `firma_adi`'na bağlanır; cross-firma erişim 404.
+  - RBAC: `services/permissions.py`'a `mekanik_view`/`mekanik_create` eklendi (default view=True, create=False, admin bypass). CRUD endpoint'leri `require_permission` guard'lı.
+- **Frontend**:
+  - `pages/MekanikTesisatPage.js`: liste (`mekanik-tesisat-page`), arama, badge'li durum sütunu, PDF/Sil/Görüntüle aksiyonları.
+  - `pages/MekanikTesisatFormPage.js`: proje seçici (dropdown projeler varsa, yoksa input), blok/daire/kontrolör/firma/tarih, 4 bölüm × madde tablosu (Kod/Metin/Sonuç U-UD-NA/Açıklama renk-kodlu butonlar), serbest "Eksik Ekle" (bölüm + önem düşük/orta/yüksek + açıklama), genel notlar, "Taslak Kaydet" ve "Tamamla ve Kaydet" butonları.
+  - Her etkileşimli öge için data-testid eklendi (`mek-section-*`, `mek-item-{code}-{U|UD|NA}`, `mek-defect-*`, `new-mek-btn`, `mek-search` vb.).
+  - `App.js`: 3 route eklendi — `/mekanik-tesisat`, `/mekanik-tesisat/yeni`, `/mekanik-tesisat/:id`.
+  - `Raporlar.js`: yangın tüpü shortcut yanına "Mekanik Tesisat" kısayol butonu (Wrench ikonu, cyan border).
+  - `UserPermissionsPage.js`: `PERMISSION_GROUPS` sonuna "Mekanik Tesisat" grubu eklendi.
+- **Test**:
+  - `backend/tests/test_mekanik_tesisat.py` (5 test) → **5/5 PASS**: unauth guard, defaults 4 bölüm × 24+ madde, CRUD cycle (create auto-loads defaults, update UD+aciklama, PDF %PDF + 5KB+), firma-scope (admin→other firma kaydı, inspector 404 + liste exclude), RBAC (mekanik_view=false → 403).
+  - Frontend smoke: Playwright ile tüm 4 bölüm ve SH-01 madde render edildi, UD sonuç butonu tıklandı, "Eksik Ekle" formu açıldı.
+- **Backlog devam**: PDF'e görsel/foto eki, Mekanik widget dashboard, offline sync, trash entegrasyonu.
 
 ## Notlar
 - Production ortamı kullanıcı tarafından deploy edildi; hatalarda önce "preview mı production mı?" sorulmalı.
