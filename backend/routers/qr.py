@@ -25,7 +25,7 @@ router = APIRouter(prefix="/qr", tags=["QR"])
 
 
 ALLOWED_HEDEF_TIPLERI = {
-    "rapor", "iskele", "makine", "operator", "gdraft", "cephe_iskelesi"
+    "rapor", "iskele", "makine", "operator", "gdraft", "cephe_iskelesi", "mek_konum"
 }
 
 
@@ -38,6 +38,7 @@ def _hedef_frontend_path(hedef_tipi: str, hedef_id: str) -> str:
         "operator": f"/operatorler?id={hedef_id}",
         "gdraft": f"/gdraft?id={hedef_id}",
         "cephe_iskelesi": f"/cephe-iskeleleri?id={hedef_id}",
+        "mek_konum": f"/mek/imalat?konum={hedef_id}",
     }
     return mapping.get(hedef_tipi, f"/rapor/{hedef_id}")
 

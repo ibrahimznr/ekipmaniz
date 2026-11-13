@@ -15,6 +15,7 @@ PERMISSION_KEYS = [
     "mekanik_view",    "mekanik_create",
     "mek_blok_view",   "mek_blok_create",
     "mek_pafta_view",  "mek_pafta_create",
+    "mek_imalat_view", "mek_imalat_create",
 ]
 
 PERMISSION_LABELS = {
@@ -36,6 +37,8 @@ PERMISSION_LABELS = {
     "mek_blok_create":"Mek. Blok/Kat Ekleme",
     "mek_pafta_view": "Mek. Pafta Görüntüleme",
     "mek_pafta_create":"Mek. Pafta Ekleme",
+    "mek_imalat_view":"Mek. İmalat Görüntüleme",
+    "mek_imalat_create":"Mek. İmalat Ekleme",
 }
 
 # Yeni kullanıcı için güvenli varsayılanlar
@@ -45,10 +48,12 @@ def default_permissions() -> dict:
         "rapor_view": True, "iskele_view": True, "cephe_view": True,
         "metraj_view": True, "gdraft_view": True, "duyuru_view": True,
         "mekanik_view": True, "mek_blok_view": True, "mek_pafta_view": True,
+        "mek_imalat_view": True,
         # Oluşturma varsayılan False (admin açar)
         "rapor_create": False, "iskele_create": False, "cephe_create": False,
         "metraj_create": False, "gdraft_create": False, "duyuru_create": False,
         "mekanik_create": False, "mek_blok_create": False, "mek_pafta_create": False,
+        "mek_imalat_create": False,
     }
 
 

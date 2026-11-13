@@ -21,6 +21,7 @@ const PERMISSION_GROUPS = [
   { title: 'Mekanik Tesisat',  view: 'mekanik_view', create: 'mekanik_create'},
   { title: 'Mek. Bloklar',     view: 'mek_blok_view', create: 'mek_blok_create'},
   { title: 'Mek. Paftalar',    view: 'mek_pafta_view', create: 'mek_pafta_create'},
+  { title: 'Mek. İmalat',      view: 'mek_imalat_view', create: 'mek_imalat_create'},
 ];
 
 export default function UserPermissionsPage() {

@@ -18,6 +18,7 @@ import EkipmanOzetWidget from '@/components/dashboard/widgets/EkipmanOzetWidget'
 import MetrajGDraftWidget from '@/components/dashboard/widgets/MetrajGDraftWidget';
 import IskeleWidget from '@/components/dashboard/widgets/IskeleWidget';
 import MakineWidget from '@/components/dashboard/widgets/MakineWidget';
+import MekImalatWidget from '@/components/dashboard/widgets/MekImalatWidget';
 import VocabularyWidget from '@/components/dashboard/widgets/VocabularyWidget';
 import CekilisKombinasyonWidget from '@/components/dashboard/widgets/CekilisKombinasyonWidget';
 import HafizaOyunuWidget from '@/components/dashboard/widgets/HafizaOyunuWidget';
@@ -32,6 +33,7 @@ const TECHNICAL_WIDGETS = [
   { key: 'metrajGDraft', label: 'Metraj & G-Draft', color: 'bg-emerald-500' },
   { key: 'iskele', label: 'İskele Modülleri', color: 'bg-indigo-500' },
   { key: 'makine', label: 'Makine Takip', color: 'bg-amber-500' },
+  { key: 'mekImalat', label: 'Mekanik İmalat İlerlemesi', color: 'bg-cyan-600' },
   { key: 'stokDetay', label: 'Bileşen Stok Detay Tablosu', color: 'bg-cyan-600' },
 ];
 
@@ -131,6 +133,7 @@ const Dashboard = () => {
               {visible.metrajGDraft !== false && <MetrajGDraftWidget />}
               {visible.iskele !== false && <IskeleWidget />}
               {visible.makine !== false && <MakineWidget />}
+              {visible.mekImalat !== false && <MekImalatWidget />}
             </div>
             {/* Bileşen Stok Detay Tablosu - tam genişlik */}
             {visible.stokDetay !== false && (

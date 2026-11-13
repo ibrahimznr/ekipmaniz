@@ -59,6 +59,7 @@ from routers import (
     fire_extinguisher_router,
     mekanik_tesisat_router,
     mek_pafta_router,
+    mek_imalat_router,
 )
 
 ROOT_DIR = Path(__file__).parent
@@ -118,6 +119,7 @@ app.include_router(raf_inspection_router)
 app.include_router(fire_extinguisher_router)
 app.include_router(mekanik_tesisat_router)
 app.include_router(mek_pafta_router)
+app.include_router(mek_imalat_router)
 
 # CORS Middleware
 app.add_middleware(

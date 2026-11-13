@@ -28,6 +28,9 @@ import MekanikTesisatFormPage from '@/pages/MekanikTesisatFormPage';
 import MekBlocksPage from '@/pages/MekBlocksPage';
 import MekPaftalarPage from '@/pages/MekPaftalarPage';
 import MekPaftaViewerPage from '@/pages/MekPaftaViewerPage';
+import MekImalatMatrisPage from '@/pages/MekImalatMatrisPage';
+import MekVaziyetPage from '@/pages/MekVaziyetPage';
+import MekImalatRaporPage from '@/pages/MekImalatRaporPage';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import OfflineBanner from '@/components/OfflineBanner';
 import { Toaster } from '@/components/ui/sonner';
@@ -226,6 +229,9 @@ function App() {
             <Route path="/mek/bloklar" element={<MekBlocksPage />} />
             <Route path="/mek/paftalar" element={<MekPaftalarPage />} />
             <Route path="/mek/paftalar/:id/viewer" element={<MekPaftaViewerPage />} />
+            <Route path="/mek/imalat" element={<MekImalatMatrisPage />} />
+            <Route path="/mek/vaziyet" element={<MekVaziyetPage />} />
+            <Route path="/mek/raporlar" element={<MekImalatRaporPage />} />
             <Route
               path="/ayarlar"
               element={

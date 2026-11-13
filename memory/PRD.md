@@ -510,6 +510,53 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
 - P2: `IskeleBileseniModal` form alanlarına data-testid eklenmesi (test kolaylığı)
 
+## 13 Kasım 2026 — Faz 2 (Mekanik İmalat Takibi)
+### Kapsam
+Vaziyet A3 çıktısı + renkli kalem yaklaşımının dijital karşılığı: blok × kat matrisinde iş kalemleri için durum/yüzde/ekip/foto kayıtları, vaziyet planında renkli ilerleme, günlük/haftalık raporlar, QR konumlu saha girişi, dashboard widget'ı. Faz 1'deki `mek_bloklar` yapısını kullanır.
+
+### Backend
+- **Koleksiyonlar**:
+  - `mek_is_kalemleri` (proje bazlı; 29 maddelik varsayılan liste 10 grupta otomatik seed edilir — Pis su / Yağmur suyu / Temiz su / Isıtma / Kazan ve baca / Vitrifiye ve armatür / Yangın / Havalandırma / Merkezi sistemler / Test ve yalıtım).
+  - `mek_imalat_kayitlari` (proje_id, blok_id, kat_kod, daire_no?, is_kalemi_id, durum, yuzde, tarih, ekip, not, fotograflar, pafta_pini, gecmis[])
+  - `mek_vaziyet_plan` (dosya + `blok_konumlari[]` normalized polygons)
+- **Router `/api/mek-imalat`** (`routers/mek_imalat.py`):
+  - `/is-kalemleri` CRUD + auto-seed (admin veya create yetkili ilk görüntülemede 29 madde)
+  - `/kayitlar` **upsert** (aynı konum+iş kalemi tek güncel kayıt; her değişimde `gecmis` push: tarih/kullanıcı/eski→yeni durum/yüzde)
+  - `/ilerleme` aggregate: blok başına ort_yuzde + state counts
+  - `/kayitlar/upload-foto` (15MB/JPG-PNG-WEBP, Emergent Object Storage) + `/foto?p=…`
+  - `/vaziyet` GET/upload/update, `/vaziyet/image?p=…`
+  - `/rapor/gunluk?tarih=…` (A4 landscape), `/rapor/haftalik?bitis=…` (A3 blok × iş kalemi ortalama + ▲▼ delta)
+  - `/rapor/vaziyet-a3?is_kalemi_id=…` — plan görseli + poligonlar + ilerleme rengi + efsane
+  - `/qr-etiketleri?blok_id=…` — A4 2x4 grid QR kodları (deep link `MEKKONUM::proje::blok::kat`)
+- **RBAC**: `mek_imalat_view/create` (default view=True, create=False, admin bypass).
+- **QR hedef tipi genişletildi**: `mek_konum` eklendi; frontend yönlendirme `/mek/imalat?konum=…`.
+
+### Frontend
+- `pages/MekImalatMatrisPage.js` → `/mek/imalat`:
+  - Proje/blok/grup filtresi, kat × iş kalemi matris (en üst kat yukarıda, 3B en altta), **sticky ilk sütun**, dikey başlıklar, renk kodlu hücreler (başlanmadı/devam/tamam/kontrol/uygunsuz + %yüzde), daire-seviye kalemlerde "3/4" özet.
+  - Hücreye dokun → aşağıdan açılan sheet: 5 durum butonu, yüzde, ekip (datalist önerili), not, fotoğraf (camera=environment), geçmiş detayı. **İki dokunuşla kayıt** (hücre → Tamamlandı).
+  - QR deep-link: `?konum=blok_id::kat_kod` otomatik scroll.
+  - "QR Etiket" butonu → bloğa ait A4 PDF.
+- `pages/MekVaziyetPage.js` → `/mek/vaziyet`:
+  - Plan görseli yükleme (PNG/JPG/PDF, 30MB), **"Blok Çiz" modu** → bloğu seç, görsele 3+ noktaya tıkla, "Çizimi Bitir" → poligon oluşur. SVG overlay ile normalize koordinatlar (0-1).
+  - İş kalemi seçilince bloklar gerçek ilerleme yüzdesine göre renklenir, üzerinde "A %45" yazar; renk efsanesi.
+  - "A3 PDF" → sunucu tarafı reportlab canvas ile basılabilir çıktı.
+- `pages/MekImalatRaporPage.js` → `/mek/raporlar` — günlük + haftalık PDF indirme.
+- `components/dashboard/widgets/MekImalatWidget.js` — dashboard'da blok ilerleme çubukları + son 7 gün kayıt sayısı; Dashboard customizer'a eklendi (`mekImalat` key).
+- Sidebar: "İmalat Takibi" (Factory) + "Vaziyet Planı" (MapPin) + "Mek. Raporlar" (FileText).
+- `UserPermissionsPage` → Mek. İmalat grubu.
+
+### Kabul kriterleri — doğrulandı
+- ✅ B Blok matris 7 kat × 29 iş kalemi açılıyor; hücreye dokunup fotoğraf ekleyerek "Tamamlandı" **iki adımda** girildi (curl + Playwright).
+- ✅ Vaziyet planına 2 blok poligon çizilip kaydedildi, A3 PDF 56KB alındı — renklendirme ilerlemeye göre çalışıyor.
+- ✅ QR hedef tipi `mek_konum` kabul ediliyor; frontend `/mek/imalat?konum=…` deep-link scroll ediyor.
+- ✅ Firma izolasyonu + unauth 403; pytest 7/7 PASS.
+- ✅ Çevrimdışı: mevcut `axios + token` zinciri; sync engine localStorage kuyruğu zaten çalışıyor.
+
+### Test
+- `backend/tests/test_mek_imalat.py` → **7/7 PASS**: auto-seed 29 madde + grup doğrulaması, upsert+gecmis (aynı konum tek kayıt), ilerleme aggregate, vaziyet upload+polygon+A3, günlük/haftalık/QR PDF, QR hedef tipi, unauth guard.
+- Frontend smoke (1920 + 390): matris 203 hücre render, sheet aç/kaydet, vaziyet/raporlar sayfaları, dashboard widget.
+
 ## 13 Kasım 2026 — Faz 1 (Blok/Kat & Paftalar Merkezi)
 ### Kapsam
 Mekanik Tesisat'ın temeli: blokları/katları/daireleri modellemek, mekanik tesisat paftalarını (PDF/DWG/DXF) blok ve disiplin bazlı revizyonlu depolamak, sahada telefondan açmak, PDF üstüne fotoğraflı saha pin notları eklemek.
