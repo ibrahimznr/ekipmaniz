@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import Layout from '@/components/Layout';
 import QuickActionsBar from '@/components/dashboard/QuickActionsBar';
+import SahaProjeBar from '@/components/dashboard/SahaProjeBar';
 import WidgetCustomizer from '@/components/dashboard/WidgetCustomizer';
 import DashboardProjectSelector from '@/components/dashboard/DashboardProjectSelector';
 import StorageUsageIndicator from '@/components/dashboard/StorageUsageIndicator';
@@ -124,6 +125,9 @@ const Dashboard = () => {
 
           {/* Quick actions */}
           <QuickActionsBar />
+
+          {/* Saha & Proje Birarada — Mekanik Tesisat modülleri hızlı erişim şeridi */}
+          <SahaProjeBar />
 
           {/* Technical & business panels */}
           <section className="mb-6">

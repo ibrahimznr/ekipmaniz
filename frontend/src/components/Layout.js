@@ -243,17 +243,9 @@ const Layout = ({ children }) => {
   // Raporlar for everyone (UI: "Ekipmanlar")
   navItems.push({ path: '/raporlar', label: t('nav.reports'), shortLabel: 'Ekipmanlar', icon: FileText });
 
-  // İskele Bileşenleri, Makineler, Cephe İskeleleri — Ekipmanlar sayfası içinde alt-dashboard olarak gösterilir;
-  // sidebar'da ayrı menü öğeleri bulunmaz.
-
-  // Mekanik Tesisat — Blok ve Paftalar
-  navItems.push({ path: '/mek/bloklar', label: 'Mek. Bloklar', shortLabel: 'Bloklar', icon: Layers });
-  navItems.push({ path: '/mek/paftalar', label: 'Mek. Paftalar', shortLabel: 'Paftalar', icon: FileText });
-  navItems.push({ path: '/mek/imalat', label: 'İmalat Takibi', shortLabel: 'İmalat', icon: Factory });
-  navItems.push({ path: '/mek/vaziyet', label: 'Vaziyet Planı', shortLabel: 'Vaziyet', icon: MapPin });
-  navItems.push({ path: '/mek/uygunsuzluk', label: 'Uygunsuzluklar', shortLabel: 'NCR', icon: AlertCircle });
-  navItems.push({ path: '/mek/testler', label: 'Testler', shortLabel: 'Testler', icon: Gauge });
-  navItems.push({ path: '/mek/raporlar', label: 'Mek. Raporlar', shortLabel: 'Raporlar', icon: FileText });
+  // Cephe İskeleleri, İskele Bileşenleri, Makineler → artık Ekipmanlar sayfasının alt-dashboard'ında.
+  // Mekanik Tesisat modülleri (Bloklar, Paftalar, İmalat, Vaziyet, Uygunsuzluk, Testler, Raporlar)
+  // artık Ana Sayfa'da "Saha & Proje Birarada" yatay barında görünüyor; sidebar sade tutuluyor.
 
   // Admin panel only for admin
   if (user.role === 'admin') {
