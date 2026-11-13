@@ -82,7 +82,13 @@ const OfflineBanner = () => {
   } else if (state.pendingCount > 0) {
     bg = 'bg-blue-500';
     icon = <RefreshCw className="h-4 w-4" />;
-    message = <>{state.pendingCount} işlem senkronizasyon bekliyor.</>;
+    message = (
+      <>
+        <a href="/bekleyen-islemler" className="underline hover:text-blue-100" data-testid="pending-count-link">
+          {state.pendingCount} işlem
+        </a>{' '}senkronizasyon bekliyor.
+      </>
+    );
     action = (
       <button
         onClick={triggerSync}

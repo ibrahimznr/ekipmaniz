@@ -55,6 +55,16 @@ api.interceptors.response.use(
         localStorage.removeItem('token');
         localStorage.removeItem('user');
         
+        // Bekleyen kuyruk varsa kullanıcıya bildir — IDB'deki op'lara DOKUNMA
+        try {
+          import('@/services/offlineDB').then(async ({ countPendingOps }) => {
+            try {
+              const n = await countPendingOps();
+              if (n > 0) toast.info(`${n} bekleyen işlem için tekrar giriş yapın.`, { duration: 5000 });
+            } catch {}
+          });
+        } catch {}
+
         toast.error('Oturum süresi doldu. Lütfen tekrar giriş yapın.', {
           duration: 3000,
         });
