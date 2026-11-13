@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "@/index.css";
 import App from "@/App";
+import * as serviceWorkerRegistration from "@/serviceWorkerRegistration";
 
 // Comprehensive ResizeObserver error suppression
 // This is a known issue with React 18 + Radix UI (Shadcn)
@@ -64,3 +65,19 @@ root.render(
     <App />
   </React.StrictMode>,
 );
+
+// PWA: Service Worker kaydı. onUpdate → window.dispatchEvent('ekipmaniz:sw-update')
+// böylece React bileşenleri "Yeni sürüm hazır – Yenile" barını gösterebilir.
+serviceWorkerRegistration.register({
+  onSuccess: () => {
+    try {
+      window.dispatchEvent(new CustomEvent('ekipmaniz:sw-ready'));
+    } catch (_) {}
+  },
+  onUpdate: (registration) => {
+    try {
+      window.__EKIPMANIZ_WAITING_SW = registration.waiting;
+      window.dispatchEvent(new CustomEvent('ekipmaniz:sw-update'));
+    } catch (_) {}
+  },
+});

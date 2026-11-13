@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Layout from '@/components/Layout';
 import { toast } from 'sonner';
 import { User, Lock, Settings, Save, Eye, EyeOff, Mail, MapPin, Calendar, Building2, Phone, Shield, UserCheck, ShieldCheck, Share2, Image as ImageIcon, HardDrive, ChevronRight } from 'lucide-react';
+import DeviceOfflineSection from '@/components/DeviceOfflineSection';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -454,6 +455,11 @@ const Ayarlar = () => {
                     </TabsContent>
                     )}
                 </Tabs>
+
+                {/* Cihaz ve Çevrimdışı — tüm sekmelerin altında */}
+                <div className="mt-6">
+                  <DeviceOfflineSection user={user} />
+                </div>
             </div>
         </Layout>
     );

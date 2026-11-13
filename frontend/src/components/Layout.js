@@ -52,14 +52,16 @@ const Layout = ({ children }) => {
   const [sendingFeedback, setSendingFeedback] = React.useState(false);
 
   // System logo (admin tarafından yayınlanmış özel logo, yoksa varsayılan)
-  const [systemLogo, setSystemLogo] = React.useState('');
+  const [systemLogo, setSystemLogo] = React.useState(() => localStorage.getItem('cache_system_logo') || '');
   React.useEffect(() => {
     const load = async () => {
       try {
         const res = await axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/ayarlar/system-logo`);
-        setSystemLogo(res.data?.logo_data_url || '');
+        const url = res.data?.logo_data_url || '';
+        setSystemLogo(url);
+        try { localStorage.setItem('cache_system_logo', url); } catch {}
       } catch (_e) {
-        // sessiz geç
+        // çevrimdışı: son başarılı değer localStorage'dan zaten yüklü
       }
     };
     load();
@@ -68,7 +70,7 @@ const Layout = ({ children }) => {
     return () => window.removeEventListener('system-logo-updated', onUpdate);
   }, []);
 
-  // Fetch notifications
+  // Fetch notifications (çevrimdışıyken sessiz; son başarılı değerler cache'ten gösterilir)
   const fetchNotifications = React.useCallback(async () => {
     try {
       const [notifResponse, countResponse] = await Promise.all([
@@ -77,22 +79,33 @@ const Layout = ({ children }) => {
       ]);
       setNotifications(notifResponse.data);
       setUnreadCount(countResponse.data.count);
-    } catch (error) {
-      console.error('Failed to fetch notifications:', error);
+      try {
+        localStorage.setItem('cache_notifications', JSON.stringify(notifResponse.data).slice(0, 50_000));
+        localStorage.setItem('cache_unread_count', String(countResponse.data.count || 0));
+      } catch {}
+    } catch (_error) {
+      // Offline veya ağ hatası: cache'ten göster, toast gösterme
+      try {
+        const cachedN = JSON.parse(localStorage.getItem('cache_notifications') || '[]');
+        setNotifications(cachedN);
+        setUnreadCount(parseInt(localStorage.getItem('cache_unread_count') || '0', 10));
+      } catch {}
     }
     // Ziyaretçi mesajları unread count (admin only)
     if (user?.role === 'admin') {
       try {
         const r = await api.get('/admin/mesajlar/unread-count');
         setZiyaretciUnread(r.data?.count || 0);
+        try { localStorage.setItem('cache_visitor_unread', String(r.data?.count || 0)); } catch {}
       } catch {
-        setZiyaretciUnread(0);
+        setZiyaretciUnread(parseInt(localStorage.getItem('cache_visitor_unread') || '0', 10));
       }
       try {
         const r = await api.get('/auth/admin/pending-users/count');
         setPendingUsersCount(r.data?.count || 0);
+        try { localStorage.setItem('cache_pending_users', String(r.data?.count || 0)); } catch {}
       } catch {
-        setPendingUsersCount(0);
+        setPendingUsersCount(parseInt(localStorage.getItem('cache_pending_users') || '0', 10));
       }
     }
   }, [user?.role]);

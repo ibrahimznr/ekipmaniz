@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import NewVersionBar from '@/components/NewVersionBar';
+import StoragePermissionDialog from '@/components/StoragePermissionDialog';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import '@/App.css';
 import '@/i18n';
@@ -108,6 +110,8 @@ function App() {
     <ErrorBoundary>
       <div className="App">
         <OfflineBanner />
+        <NewVersionBar />
+        <StoragePermissionDialog user={JSON.parse(localStorage.getItem('user') || 'null')} />
         <BrowserRouter>
           <Routes>
             {/* Public Routes */}

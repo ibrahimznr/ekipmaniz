@@ -39,10 +39,23 @@ const OfflineBanner = () => {
   if (!state.online) {
     bg = 'bg-amber-500';
     icon = <WifiOff className="h-4 w-4" />;
+    // Consent kapalıysa ek uyarı göster
+    let consentWarn = null;
+    try {
+      const user = JSON.parse(localStorage.getItem('user') || 'null');
+      const raw = user?.id && localStorage.getItem(`storage_consent_${user.id}`);
+      if (raw) {
+        const c = JSON.parse(raw);
+        if (c?.decision === 'declined' || c?.persisted === false) {
+          consentWarn = ' • Kalıcı depolama kapalı — tarayıcı yer darlığında kayıtları silebilir.';
+        }
+      }
+    } catch { /* noop */ }
     message = (
       <>
         <strong>Çevrimdışı Mod</strong> — Veriler cihazda saklanıyor.
         {state.pendingCount > 0 && ` ${state.pendingCount} işlem bekliyor.`}
+        {consentWarn}
       </>
     );
   } else if (state.syncing) {
