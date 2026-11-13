@@ -510,6 +510,40 @@ Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çiziml
 - P2: Görsellerin base64 yerine disk/S3'e taşınması (DB şişmesini önlemek için)
 - P2: `IskeleBileseniModal` form alanlarına data-testid eklenmesi (test kolaylığı)
 
+## 13 Kasım 2026 — Faz 3 (Uygunsuzluklar + Test Tutanakları)
+### Kapsam
+Sahada görülen hataları fotoğraf, konum ve dayanak maddesiyle NCR olarak kaydetmek, PDF tutanağı + kapanış PDF'i üretmek; basınç/sızdırmazlık/baca testlerini şablonlu formlarla kayda almak, "Uygun değil" testi tek tıkla uygunsuzluğa dönüştürmek, Faz 2 matrisini otomatik güncellemek.
+
+### Backend
+- **Koleksiyonlar**:
+  - `mek_uygunsuzluklar`: `MEK-NCR-{yyyy}-{seq}` otomatik numarası (proje bazlı), konum (blok/kat/daire/pafta_pini/is_kalemi), dayanak (mahal/şartname/proje/yönetmelik/diğer + madde + alıntı), önem (Düşük/Orta/Yüksek/İş Güvenliği), termin, durum (Acik/Duzeltiliyor/KontrolBekliyor/Kapandi), tespit + kapanış fotoğrafları, gecmis[] (durum değişimi loglu).
+  - `mek_test_sablonlari`: yönetici düzenleyebilir; 5 varsayılan şablon auto-seed (Temiz su / Isıtma / Pis su / Baca / Yangın) kontrol listesi maddeleriyle.
+  - `mek_testler`: proje+şablon+konum+basınç/süre/başlangıç-bitiş+manometre bilgisi+akışkan+cevaplar[]+sonuc+fotograflar.
+- **Router `/api/mek-ncr` + `/api/mek-test`** (`routers/mek_ncr_test.py`):
+  - NCR CRUD + PDF (`?closure=true` ile önce-sonra karşılaştırmalı kapanış tutanağı) + 15MB foto upload + toplu PDF (pypdf merge) + toplu Excel (openpyxl) + `/stats/summary`.
+  - Test şablon CRUD, test kayıt CRUD + PDF + blok-pdf (bloğun tüm testleri tek PDF) + `/bulk-floor` (kattaki daireler için toplu kayıt) + `/to-ncr` (UygunDegil testi NCR'a dönüştürür, ref_test_id'le izi kalır).
+  - **Otomatik**: test sonucu değişince Faz 2 `mek_imalat_kayitlari`'nda "Basınç testleri" kalemi için upsert — Uygun→Kontrol edildi/%100, UygunDegil→Uygunsuz/%0.
+- **RBAC**: `mek_ncr_view/create`, `mek_test_view/create` (default view=True). Firma izolasyonu + soft-delete.
+
+### Frontend
+- `pages/MekNcrListPage.js` → `/mek/uygunsuzluk`: proje/blok/durum/önem filtreleri, kart/tablo listesi, **termini geçenler kırmızı highlight + AlertCircle**, satırdan PDF/Düzenle; checkbox ile seçip "Toplu PDF" ve "Excel" indir.
+- `pages/MekNcrFormPage.js` → `/mek/uygunsuzluk/yeni` + `:id`: Genel/Konum/Dayanak/Sorumlu-Termin/Tespit fotoğrafları + Durum-Kapanış kart yapısı; fotoğraf kamerasıyla çek (capture="environment"); "Uygunsuzluğu Kapat" butonuyla kapanış akışı; "Tutanak PDF" + "Kapanış PDF" indirme.
+- `pages/MekTestlerPage.js` → `/mek/testler`: filtreler + "Toplu (Kat)" dialog (şablon/blok/kat/daire sayısı/basınç) + "Blok Tutanak PDF" indir; UygunDegil satırda **"NCR" dönüştürme butonu**.
+- `pages/MekTestFormPage.js` → `/mek/test/yeni` + `:id`: Şablon seçince kontrol listesi otomatik Evet/Hayır ile render; **Manometre ekipman selector** → `/api/raporlar`'dan ekipman çek; kalibrasyon tarihi geçmişse toast error uyarısı; sonuç UygunDegil ise "Uygunsuzluk Aç" butonu belirir.
+- Sidebar: "Uygunsuzluklar" (AlertCircle) + "Testler" (Gauge).
+- `UserPermissionsPage` → 2 yeni grup (Mek. Uygunsuzluk + Mek. Testler).
+- Dashboard: `MekNcrWidget` — açık NCR + termini geçen counter (customizer'da `mekNcr` key).
+
+### Kabul kriterleri — doğrulandı
+- ✅ Telefonda NCR oluşturuldu (test uygunsuzluk + Türkçe karakter Ş ı ğ ö), PDF tutanağı 53KB indirildi, "Kapandi"ya geçince kapanış tarihi + kapatan otomatik doldu, kapanış PDF (önce-sonra foto grid) 54KB.
+- ✅ B Blok 1K katında 4 daire için Temiz su basınç testi toplu girildi; blok tutanak PDF'i 213KB, 4 test tek dosyada.
+- ✅ D1 testi "UygunDegil" işaretlenip → NCR'a dönüştürüldü (MEK-NCR-2026-002, ref_test_id izlenebilir). Faz 2 matrisinde ilgili hücre otomatik "Uygunsuz / %0" oldu.
+- ✅ Dashboard widget: total=2, acik=1, termin_gecen=1.
+
+### Test
+- `backend/tests/test_mek_ncr_test.py` → **4/4 PASS**: NCR CRUD+PDF+kapanış+stats+gecmis log, test seed (≥5)+bulk-floor (3 daire)+PUT+PDF+to-ncr+Faz 2 otomatik güncelleme+blok PDF, toplu PDF+Excel, unauth guard.
+- Playwright smoke: 5 sayfa (list/form/tests/test-form/mobile) render, 2 NCR + 4 test + 1 NCR dönüştürme butonu.
+
 ## 13 Kasım 2026 — Faz 2 (Mekanik İmalat Takibi)
 ### Kapsam
 Vaziyet A3 çıktısı + renkli kalem yaklaşımının dijital karşılığı: blok × kat matrisinde iş kalemleri için durum/yüzde/ekip/foto kayıtları, vaziyet planında renkli ilerleme, günlük/haftalık raporlar, QR konumlu saha girişi, dashboard widget'ı. Faz 1'deki `mek_bloklar` yapısını kullanır.

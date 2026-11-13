@@ -22,6 +22,8 @@ const PERMISSION_GROUPS = [
   { title: 'Mek. Bloklar',     view: 'mek_blok_view', create: 'mek_blok_create'},
   { title: 'Mek. Paftalar',    view: 'mek_pafta_view', create: 'mek_pafta_create'},
   { title: 'Mek. İmalat',      view: 'mek_imalat_view', create: 'mek_imalat_create'},
+  { title: 'Mek. Uygunsuzluk',  view: 'mek_ncr_view', create: 'mek_ncr_create'},
+  { title: 'Mek. Testler',     view: 'mek_test_view', create: 'mek_test_create'},
 ];
 
 export default function UserPermissionsPage() {

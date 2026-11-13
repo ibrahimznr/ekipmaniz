@@ -19,7 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LayoutDashboard, FileText, Shield, ShieldCheck, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, UserCheck, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil, Megaphone, Share2, Image as ImageIcon, HardDrive, Package, Layers, Factory, MapPin } from 'lucide-react';
+import { LayoutDashboard, FileText, Shield, ShieldCheck, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, UserCheck, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil, Megaphone, Share2, Image as ImageIcon, HardDrive, Package, Layers, Factory, MapPin, AlertCircle, Gauge } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/utils/api';
 import axios from 'axios';
@@ -263,6 +263,8 @@ const Layout = ({ children }) => {
   navItems.push({ path: '/mek/paftalar', label: 'Mek. Paftalar', shortLabel: 'Paftalar', icon: FileText });
   navItems.push({ path: '/mek/imalat', label: 'İmalat Takibi', shortLabel: 'İmalat', icon: Factory });
   navItems.push({ path: '/mek/vaziyet', label: 'Vaziyet Planı', shortLabel: 'Vaziyet', icon: MapPin });
+  navItems.push({ path: '/mek/uygunsuzluk', label: 'Uygunsuzluklar', shortLabel: 'NCR', icon: AlertCircle });
+  navItems.push({ path: '/mek/testler', label: 'Testler', shortLabel: 'Testler', icon: Gauge });
   navItems.push({ path: '/mek/raporlar', label: 'Mek. Raporlar', shortLabel: 'Raporlar', icon: FileText });
 
   // Admin panel only for admin

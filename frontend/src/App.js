@@ -31,6 +31,10 @@ import MekPaftaViewerPage from '@/pages/MekPaftaViewerPage';
 import MekImalatMatrisPage from '@/pages/MekImalatMatrisPage';
 import MekVaziyetPage from '@/pages/MekVaziyetPage';
 import MekImalatRaporPage from '@/pages/MekImalatRaporPage';
+import MekNcrListPage from '@/pages/MekNcrListPage';
+import MekNcrFormPage from '@/pages/MekNcrFormPage';
+import MekTestlerPage from '@/pages/MekTestlerPage';
+import MekTestFormPage from '@/pages/MekTestFormPage';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import OfflineBanner from '@/components/OfflineBanner';
 import { Toaster } from '@/components/ui/sonner';
@@ -232,6 +236,12 @@ function App() {
             <Route path="/mek/imalat" element={<MekImalatMatrisPage />} />
             <Route path="/mek/vaziyet" element={<MekVaziyetPage />} />
             <Route path="/mek/raporlar" element={<MekImalatRaporPage />} />
+            <Route path="/mek/uygunsuzluk" element={<MekNcrListPage />} />
+            <Route path="/mek/uygunsuzluk/yeni" element={<MekNcrFormPage />} />
+            <Route path="/mek/uygunsuzluk/:id" element={<MekNcrFormPage />} />
+            <Route path="/mek/testler" element={<MekTestlerPage />} />
+            <Route path="/mek/test/yeni" element={<MekTestFormPage />} />
+            <Route path="/mek/test/:id" element={<MekTestFormPage />} />
             <Route
               path="/ayarlar"
               element={

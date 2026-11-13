@@ -30,6 +30,7 @@ from .fire_extinguisher import router as fire_extinguisher_router
 from .mekanik_tesisat import router as mekanik_tesisat_router
 from .mek_pafta import router as mek_pafta_router
 from .mek_imalat import router as mek_imalat_router
+from .mek_ncr_test import router as mek_ncr_test_router
 
 __all__ = [
     'auth_router',
@@ -63,5 +64,6 @@ __all__ = [
     'fire_extinguisher_router',
     'mekanik_tesisat_router',
     'mek_pafta_router',
-    'mek_imalat_router'
+    'mek_imalat_router',
+    'mek_ncr_test_router'
 ]
