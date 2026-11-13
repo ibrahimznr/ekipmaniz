@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { cachedGet } from '@/services/offlineReadApi';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -197,10 +198,10 @@ const Duyurular = () => {
 
   const fetchDuyurular = async () => {
     try {
-      const response = await api.get('/duyurular');
-      setDuyurular(response.data);
+      const result = await cachedGet('/api/duyurular');
+      setDuyurular(result.data);
     } catch (error) {
-      toast.error('Duyurular yüklenemedi');
+      // sessiz: cachedGet fallback
     } finally {
       setLoading(false);
     }

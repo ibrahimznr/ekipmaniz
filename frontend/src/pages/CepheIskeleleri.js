@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -72,17 +73,15 @@ const CepheIskeleleri = () => {
                 return;
             }
 
-            const response = await axios.get(`${API}/cephe-iskeleleri`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            setIskeleleri(response.data);
+            const result = await cachedGet('/api/cephe-iskeleleri');
+            setIskeleleri(result.data);
         } catch (error) {
             if (error.response?.status === 401) {
                 localStorage.removeItem('token');
                 localStorage.removeItem('user');
                 navigate('/login');
             } else {
-                toast.error('Cephe iskeleleri yüklenemedi');
+                // sessiz: cachedGet fallback
             }
         } finally {
             setLoading(false);
@@ -91,13 +90,10 @@ const CepheIskeleleri = () => {
 
     const fetchProjeler = async () => {
         try {
-            const token = localStorage.getItem('token');
-            const response = await axios.get(`${API}/projeler`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            setProjeler(response.data);
+            const { data } = await cachedGet('/api/projeler');
+            setProjeler(data);
         } catch (error) {
-            console.error('Projeler yüklenemedi:', error);
+            // sessiz
         }
     };
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -166,13 +167,10 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
 
   const fetchProjeler = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`${API}/projeler`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setProjeler(response.data);
+      const { data } = await cachedGet('/api/projeler');
+      setProjeler(data);
     } catch (error) {
-      toast.error('Projeler yüklenemedi');
+      // sessiz: cachedGet zaten fallback yapıyor
     }
   };
 
@@ -200,24 +198,21 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
 
   const fetchSehirler = async () => {
     try {
-      const response = await axios.get(`${API}/sehirler`);
-      setSehirler(response.data);
+      const { data } = await cachedGet('/api/sehirler');
+      setSehirler(data);
     } catch (error) {
-      toast.error('Şehirler yüklenemedi');
+      // sessiz
     }
   };
 
   const fetchKategoriler = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`${API}/kategoriler`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const { data } = await cachedGet('/api/kategoriler');
       // Get unique kategoriler by isim
       const uniqueKategoriler = [];
       const seenNames = new Set();
       
-      response.data.forEach(kat => {
+      data.forEach(kat => {
         if (!seenNames.has(kat.isim)) {
           seenNames.add(kat.isim);
           uniqueKategoriler.push(kat);
@@ -228,29 +223,23 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
       
       // Build category-subcategory map from kategoriler data
       const categoryMap = {};
-      response.data.forEach(kategori => {
+      data.forEach(kategori => {
         if (kategori.alt_kategoriler && kategori.alt_kategoriler.length > 0) {
           categoryMap[kategori.isim] = kategori.alt_kategoriler;
         }
       });
       setKategoriAltKategoriMap(categoryMap);
     } catch (error) {
-      toast.error('Kategoriler yüklenemedi');
+      // sessiz
     }
   };
 
   const fetchKategoriAltKategoriMap = async () => {
-    // This is now handled in fetchKategoriler
-    // Keep for backward compatibility
     try {
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`${API}/kategori-alt-kategoriler`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      // Merge with existing map
-      setKategoriAltKategoriMap(prev => ({ ...prev, ...response.data }));
+      const { data } = await cachedGet('/api/kategori-alt-kategoriler');
+      setKategoriAltKategoriMap(prev => ({ ...prev, ...data }));
     } catch (error) {
-      console.log('Kategori-alt kategori map API not available, using kategoriler data');
+      // backward compat; no-op
     }
   };
 

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
+import FromCacheNote from '@/components/FromCacheNote';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
@@ -56,6 +58,8 @@ const API = `${BACKEND_URL}/api`;
 const IskeleBilesenleri = () => {
   const navigate = useNavigate();
   const [bilesenleri, setBilesenleri] = useState([]);
+  const [bFromCache, setBFromCache] = useState(false);
+  const [bFetchedAt, setBFetchedAt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [user, setUser] = useState(null);
@@ -101,25 +105,25 @@ const IskeleBilesenleri = () => {
         return;
       }
       
-      const response = await axios.get(`${API}/iskele-bilesenleri`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const result = await cachedGet('/api/iskele-bilesenleri');
       
       // Sort by created_at descending (newest first)
-      const sortedData = response.data.sort((a, b) => {
+      const sortedData = (result.data || []).slice().sort((a, b) => {
         const dateA = new Date(a.created_at);
         const dateB = new Date(b.created_at);
         return dateB - dateA; // Descending order (newest first)
       });
       
       setBilesenleri(sortedData);
+      setBFromCache(!!result.fromCache);
+      setBFetchedAt(result.fetched_at || null);
     } catch (error) {
       if (error.response?.status === 401) {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
         navigate('/login');
       } else {
-        toast.error('İskele bileşenleri yüklenemedi');
+        // sessiz: cachedGet fallback yapıyor
       }
     } finally {
       setLoading(false);
@@ -128,13 +132,10 @@ const IskeleBilesenleri = () => {
 
   const fetchProjeler = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`${API}/projeler`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setProjeler(response.data);
+      const { data } = await cachedGet('/api/projeler');
+      setProjeler(data);
     } catch (error) {
-      console.error('Projeler yüklenemedi:', error);
+      // sessiz
     }
   };
 
@@ -352,6 +353,7 @@ const IskeleBilesenleri = () => {
                 {filteredBilesenleri.length} bileşen bulundu
                 {selectedIds.length > 0 && <span className="ml-2 text-blue-600 font-semibold">({selectedIds.length} seçili)</span>}
               </p>
+              {bFromCache && <FromCacheNote fetchedAt={bFetchedAt} />}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">

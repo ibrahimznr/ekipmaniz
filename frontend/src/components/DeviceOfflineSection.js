@@ -6,9 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
-import { HardDrive, Smartphone, Download, Trash2, RefreshCw, CheckCircle2, AlertTriangle, Database } from 'lucide-react';
+import { HardDrive, Smartphone, Download, Trash2, RefreshCw, CheckCircle2, AlertTriangle, Database, DownloadCloud } from 'lucide-react';
 import usePWAInstall from '@/hooks/usePWAInstall';
 import { getStorageConsent, setStorageConsent } from '@/components/StoragePermissionDialog';
+import { prefetchAll, getPrefetchSummary } from '@/services/prefetchRefData';
 
 function fmtMB(bytes) {
   if (!bytes && bytes !== 0) return '—';
@@ -28,6 +29,9 @@ export default function DeviceOfflineSection({ user }) {
   const [pendingCount, setPendingCount] = useState(0);
   const [lastSync, setLastSync] = useState(null);
   const [consent, setConsent] = useState(null);
+  const [prefetchSummary, setPrefetchSummary] = useState(null);
+  const [prefetching, setPrefetching] = useState(false);
+  const [prefetchLabel, setPrefetchLabel] = useState('');
   const { canInstall, promptInstall, isIOS, isStandalone } = usePWAInstall();
 
   const refresh = useCallback(async () => {
@@ -45,6 +49,7 @@ export default function DeviceOfflineSection({ user }) {
       const { default: offlineDB } = await import('@/services/offlineDB');
       if (offlineDB?.getPendingCount) setPendingCount(await offlineDB.getPendingCount());
     } catch { /* module absent */ }
+    try { setPrefetchSummary(await getPrefetchSummary()); } catch {}
   }, [user?.id]);
 
   useEffect(() => { refresh(); }, [refresh]);
@@ -164,6 +169,53 @@ export default function DeviceOfflineSection({ user }) {
             <b>iPhone/iPad:</b> Safari'de bu sayfada <b>Paylaş</b> ikonuna dokunun → <b>Ana Ekrana Ekle</b>.
           </div>
         )}
+
+        {/* Prefetch (Çevrimdışı için şimdi hazırla) */}
+        <div className="rounded-lg border border-gray-200 bg-white p-3">
+          <div className="flex items-center justify-between mb-2">
+            <div>
+              <div className="text-sm font-medium flex items-center gap-2"><DownloadCloud className="h-4 w-4 text-blue-600" /> Çevrimdışı Hazırlık</div>
+              <div className="text-xs text-gray-500">Proje, kategori, operatör, makine, iskele, cephe ve son raporları indir.</div>
+              {prefetchSummary?.lastAt && (
+                <div className="text-xs text-gray-400 mt-1">Son yenileme: {new Date(prefetchSummary.lastAt).toLocaleString('tr-TR')}</div>
+              )}
+            </div>
+            <Button
+              size="sm"
+              onClick={async () => {
+                setPrefetching(true); setPrefetchLabel('');
+                try {
+                  await prefetchAll({ force: true, onProgress: (p, label) => setPrefetchLabel(label) });
+                  toast.success('Çevrimdışı hazırlık tamamlandı.');
+                  refresh();
+                } catch (e) {
+                  toast.error('Hazırlık sırasında hata: ' + (e.message || e));
+                } finally { setPrefetching(false); }
+              }}
+              disabled={prefetching || !navigator.onLine}
+              data-testid="prefetch-now-btn"
+            >
+              <DownloadCloud className={`h-4 w-4 mr-1 ${prefetching ? 'animate-pulse' : ''}`} />
+              {prefetching ? (prefetchLabel ? `Yükleniyor: ${prefetchLabel}` : 'Hazırlanıyor…') : 'Çevrimdışı İçin Şimdi Hazırla'}
+            </Button>
+          </div>
+          {prefetchSummary?.groups?.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
+              {prefetchSummary.groups.map((g) => (
+                <div key={g.key} className="text-xs rounded border border-gray-100 bg-gray-50 p-2">
+                  <div className="font-medium flex items-center justify-between">
+                    <span>{g.label}</span>
+                    {g.cached ? <CheckCircle2 className="h-3 w-3 text-emerald-500" /> : <AlertTriangle className="h-3 w-3 text-amber-500" />}
+                  </div>
+                  <div className="text-gray-500">
+                    {g.at ? new Date(g.at).toLocaleTimeString('tr-TR') : 'Henüz'}
+                    {g.count !== null && <span className="ml-1">• {g.count} kayıt</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </CardContent>
     </Card>
   );

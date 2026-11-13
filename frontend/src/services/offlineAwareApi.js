@@ -38,7 +38,7 @@ function isNetworkError(err) {
  * @param {'raporlar'|'metraj'|'iskele_bilesenleri'|'makineler'} opts.entity
  * @param {'create'|'update'|'delete'} opts.action
  */
-export async function offlineAwareRequest({ method, url, data, entity, action }) {
+export async function offlineAwareRequest({ method, url, data, entity, action, localId }) {
   const token = localStorage.getItem('token');
   const cfg = {
     method,
@@ -48,9 +48,24 @@ export async function offlineAwareRequest({ method, url, data, entity, action })
     timeout: 15000,
   };
 
+  const writeLocal = async (op_id) => {
+    try {
+      const { upsertLocalRecord } = await import('./offlineDB');
+      const id = localId || data?.id || op_id;
+      await upsertLocalRecord({
+        entity,
+        id,
+        data: action === 'delete' ? { ...data, id, _deleted: true } : { ...data, id },
+        op_id,
+        status: 'pending',
+      });
+    } catch { /* noop */ }
+  };
+
   // Online değilse doğrudan kuyruğa
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     const op = await enqueueOp({ entity, action, data });
+    if (entity && action) await writeLocal(op.op_id);
     await refreshPendingCount();
     return { queued: true, op_id: op.op_id, status: 'queued' };
   }
@@ -62,6 +77,7 @@ export async function offlineAwareRequest({ method, url, data, entity, action })
     if (isNetworkError(err) && entity && action) {
       // Network kesildi → kuyruğa ekle
       const op = await enqueueOp({ entity, action, data });
+      await writeLocal(op.op_id);
       await refreshPendingCount();
       // Arka planda sync dener (belki gerçekte yalnızca kısa kesinti oldu)
       setTimeout(triggerSync, 2000);

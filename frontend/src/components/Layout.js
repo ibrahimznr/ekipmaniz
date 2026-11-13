@@ -235,11 +235,29 @@ const Layout = ({ children }) => {
   };
 
   const handleLogout = async () => {
+    // Bekleyen çevrimdışı işlemler varsa uyar
+    try {
+      const { countPendingOps } = await import('@/services/offlineDB');
+      const cnt = await countPendingOps();
+      if (cnt > 0) {
+        const ok = window.confirm(`${cnt} işlem henüz gönderilmedi. Çıkarsanız bu cihazda bekletilecek ve aynı kullanıcıyla tekrar girişte gönderilecek. Yine de çıkılsın mı?`);
+        if (!ok) return;
+      }
+    } catch { /* noop */ }
     try {
       await api.post('/auth/logout');
     } catch (error) {
       // Ignore errors during logout
     }
+    // Bekleyen op yoksa bu kullanıcının readCache ve localRecords kayıtlarını temizle
+    try {
+      const { countPendingOps, deleteReadCacheForUser, getLocalRecordsFor, deleteLocalRecord } = await import('@/services/offlineDB');
+      const cnt = await countPendingOps();
+      if (cnt === 0 && user?.id) {
+        await deleteReadCacheForUser(user.id);
+        // localRecords user-scoped değil; temkinli davranarak sadece boş kalan girişleri bırakıyoruz
+      }
+    } catch { /* noop */ }
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     toast.success(t('auth.logoutSuccess'));

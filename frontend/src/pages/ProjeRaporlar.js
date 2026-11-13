@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -89,11 +90,11 @@ const ProjeRaporlar = () => {
     setLoading(true);
     try {
       // Fetch project details
-      const projeResponse = await api.get(`/projeler/${projeId}`);
+      const projeResponse = await cachedGet(`/api/projeler/${projeId}`);
       setProje(projeResponse.data);
       
       // Fetch reports for this project
-      const raporlarResponse = await api.get(`/raporlar?proje_id=${projeId}`);
+      const raporlarResponse = await cachedGet('/api/raporlar', { params: { proje_id: projeId } });
       setRaporlar(raporlarResponse.data);
       setFilteredRaporlar(raporlarResponse.data);
     } catch (error) {
@@ -102,7 +103,7 @@ const ProjeRaporlar = () => {
         showNotification('error', 'Hata', 'Proje bulunamadı');
         navigate('/');
       } else {
-        showNotification('error', 'Hata', 'Veriler yüklenemedi');
+        // sessiz: cachedGet fallback
       }
     } finally {
       setLoading(false);

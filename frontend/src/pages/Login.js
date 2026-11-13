@@ -64,6 +64,9 @@ const Login = () => {
       localStorage.setItem('token', response.data.access_token);
       localStorage.setItem('user', JSON.stringify(response.data.user));
 
+      // Prefetch reference data for offline — fire-and-forget
+      try { window.dispatchEvent(new CustomEvent('ekipmaniz:post-login')); } catch {}
+
       toast.success(t('auth.loginSuccess'));
       navigate('/');
     } catch (error) {

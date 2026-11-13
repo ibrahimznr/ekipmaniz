@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
+import FromCacheNote from '@/components/FromCacheNote';
+import useOnlineStatus from '@/hooks/useOnlineStatus';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -50,6 +53,9 @@ const Raporlar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [raporlar, setRaporlar] = useState([]);
+  const [raporlarFromCache, setRaporlarFromCache] = useState(false);
+  const [raporlarFetchedAt, setRaporlarFetchedAt] = useState(null);
+  const online = useOnlineStatus();
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState({
@@ -150,11 +156,28 @@ const Raporlar = () => {
       // Add limit for better performance
       params.append('limit', '500');
       
-      const response = await axios.get(`${API}/raporlar?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${token}` },
-        timeout: 10000, // 10 second timeout
-      });
-      setRaporlar(response.data);
+      const paramsObj = {};
+      for (const [k, v] of params.entries()) paramsObj[k] = v;
+      const result = await cachedGet('/api/raporlar', { params: paramsObj });
+      // Merge with pending local records (çevrimdışı oluşturulanlar listede görünsün)
+      let merged = Array.isArray(result.data) ? [...result.data] : [];
+      try {
+        const { getLocalRecordsFor } = await import('@/services/offlineDB');
+        const locals = await getLocalRecordsFor('rapor');
+        for (const lr of (locals || [])) {
+          if (lr.data?._deleted) {
+            merged = merged.filter((r) => r.id !== lr.id);
+          } else {
+            const idx = merged.findIndex((r) => r.id === lr.id);
+            const stamped = { ...lr.data, id: lr.id, _localStatus: lr.status || 'pending' };
+            if (idx >= 0) merged[idx] = { ...merged[idx], ...stamped };
+            else merged.unshift(stamped);
+          }
+        }
+      } catch { /* noop */ }
+      setRaporlar(merged);
+      setRaporlarFromCache(!!result.fromCache);
+      setRaporlarFetchedAt(result.fetched_at || null);
     } catch (error) {
       if (error.response?.status === 401) {
         localStorage.removeItem('token');
@@ -163,7 +186,7 @@ const Raporlar = () => {
       } else if (retryCount < 2) {
         setTimeout(() => fetchRaporlar(customFilters, retryCount + 1), 1000);
       } else {
-        toast.error('Raporlar yüklenemedi. Lütfen sayfayı yenileyin.');
+        // sessiz: cachedGet zaten fallback yapıyor
       }
     } finally {
       setLoading(false);
@@ -573,6 +596,7 @@ const Raporlar = () => {
                 {raporlar.length} ekipman bulundu 
                 {selectedRaporlar.length > 0 && ` (${selectedRaporlar.length} seçili)`}
               </p>
+              {raporlarFromCache && <FromCacheNote fetchedAt={raporlarFetchedAt} />}
             </div>
           </div>
 
@@ -615,13 +639,13 @@ const Raporlar = () => {
                     
                     {/* Toplu PDF Butonu */}
                     <Button
-                      onClick={handleBulkPdf}
+                      onClick={online ? handleBulkPdf : () => toast.info('Toplu PDF için internet gerekli')}
                       disabled={bulkPdfLoading}
-                      className="bg-gradient-to-r from-teal-600 to-cyan-700 hover:from-teal-700 hover:to-cyan-800 text-white flex-1 sm:flex-none h-10"
+                      className={`bg-gradient-to-r from-teal-600 to-cyan-700 hover:from-teal-700 hover:to-cyan-800 text-white flex-1 sm:flex-none h-10 ${!online ? 'opacity-50' : ''}`}
                       data-testid="bulk-pdf-button"
-                      title={selectedRaporlar.length > 5
+                      title={!online ? 'İnternet gerekli' : (selectedRaporlar.length > 5
                         ? `${selectedRaporlar.length} rapor → ZIP olarak inecek`
-                        : `${selectedRaporlar.length} rapor → tek birleşik PDF olarak inecek`}
+                        : `${selectedRaporlar.length} rapor → tek birleşik PDF olarak inecek`)}
                     >
                       {bulkPdfLoading ? (
                         <>
@@ -640,10 +664,11 @@ const Raporlar = () => {
 
                     {/* ZIP İndir Butonu */}
                     <Button
-                      onClick={handleZipDownload}
+                      onClick={online ? handleZipDownload : () => toast.info('ZIP indirme için internet gerekli')}
                       disabled={zipLoading}
-                      className="bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white flex-1 sm:flex-none h-10"
+                      className={`bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white flex-1 sm:flex-none h-10 ${!online ? 'opacity-50' : ''}`}
                       data-testid="zip-download-button"
+                      title={!online ? 'İnternet gerekli' : ''}
                     >
                       {zipLoading ? (
                         <>
@@ -714,7 +739,9 @@ const Raporlar = () => {
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="outline"
-                      className="border-blue-600 text-blue-700 hover:bg-blue-50"
+                      disabled={!online}
+                      className={`border-blue-600 text-blue-700 hover:bg-blue-50 ${!online ? 'opacity-50' : ''}`}
+                      title={!online ? 'İnternet gerekli' : ''}
                       data-testid="import-excel-button"
                     >
                       <Upload className="h-4 w-4 mr-2" />
@@ -742,9 +769,10 @@ const Raporlar = () => {
               </>
             )}
             <Button
-              onClick={handleExportExcel}
+              onClick={online ? handleExportExcel : () => toast.info('Excel indirme için internet gerekli')}
               variant="outline"
-              className="border-green-600 text-green-700 hover:bg-green-50 text-sm sm:text-base"
+              className={`border-green-600 text-green-700 hover:bg-green-50 text-sm sm:text-base ${!online ? 'opacity-50' : ''}`}
+              title={!online ? 'İnternet gerekli' : ''}
               data-testid="export-excel-button"
             >
               <Download className="h-4 w-4 mr-1 sm:mr-2" />
@@ -891,8 +919,15 @@ const Raporlar = () => {
           <>
             <div className="grid grid-cols-1 gap-3 sm:gap-4">
               {paginatedRaporlar.map((rapor) => (
-                <Card key={rapor.id} className="card-hover shadow-md overflow-hidden" data-testid={`report-card-${rapor.id}`}>
+                <Card key={rapor.id} className={`card-hover shadow-md overflow-hidden ${rapor._localStatus ? 'ring-2 ring-amber-300' : ''}`} data-testid={`report-card-${rapor.id}`}>
                 <CardContent className="p-3 sm:p-4 md:p-6">
+                  {rapor._localStatus && (
+                    <div className="mb-2 flex items-center gap-2">
+                      <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full ${rapor._localStatus === 'failed' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}`} data-testid={`local-badge-${rapor.id}`}>
+                        {rapor._localStatus === 'failed' ? 'Gönderilemedi' : 'Gönderilmeyi bekliyor'}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex gap-2 sm:gap-3">
                     <Checkbox
                       checked={selectedRaporlar.includes(rapor.id)}

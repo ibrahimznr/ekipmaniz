@@ -105,12 +105,17 @@ export async function triggerSync() {
       for (const r of results) {
         if (r.status === 'ok' || r.status === 'skipped') {
           await removeOp(r.op_id);
+          try {
+            const { deleteLocalRecordsForOp } = await import('./offlineDB');
+            await deleteLocalRecordsForOp(r.op_id);
+          } catch { /* noop */ }
         } else {
           await markFailed(r.op_id, r.detail || r.status);
         }
       }
     }
     state.lastSyncAt = new Date().toISOString();
+    try { localStorage.setItem('ekipmaniz_last_sync', state.lastSyncAt); } catch {}
   } catch (err) {
     state.lastError = err?.message || 'Sync başarısız';
     // Retry sonraki online eventinde

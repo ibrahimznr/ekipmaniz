@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Layout from '@/components/Layout';
+import { cachedGet } from '@/services/offlineReadApi';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -111,11 +112,10 @@ const MetrajCetveli = () => {
   const fetchCetveller = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await api.get('/metraj/');
-      setCetveller(response.data);
+      const result = await cachedGet('/api/metraj/');
+      setCetveller(result.data);
     } catch (error) {
-      toast.error('Metraj cetvelleri yüklenemedi');
-      console.error(error);
+      // sessiz: cachedGet fallback yapıyor
     } finally {
       setLoading(false);
     }

@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
+import FromCacheNote from '@/components/FromCacheNote';
+import useOnlineStatus from '@/hooks/useOnlineStatus';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
@@ -34,6 +37,8 @@ const Makineler = () => {
     const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState('makineler');
     const [makineler, setMakineler] = useState([]);
+    const [makinelerFromCache, setMakinelerFromCache] = useState(false);
+    const [makinelerFetchedAt, setMakinelerFetchedAt] = useState(null);
     const [operatorler, setOperatorler] = useState([]);
     const [projeler, setProjeler] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -97,17 +102,17 @@ const Makineler = () => {
                 return;
             }
 
-            const response = await axios.get(`${API}/makineler`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            setMakineler(response.data);
+            const result = await cachedGet('/api/makineler');
+            setMakineler(result.data);
+            setMakinelerFromCache(!!result.fromCache);
+            setMakinelerFetchedAt(result.fetched_at || null);
         } catch (error) {
             if (error.response?.status === 401) {
                 localStorage.removeItem('token');
                 localStorage.removeItem('user');
                 navigate('/login');
             } else {
-                toast.error('Makineler yüklenemedi');
+                // sessiz: cachedGet fallback yapıyor
             }
         } finally {
             setLoading(false);
@@ -116,13 +121,10 @@ const Makineler = () => {
 
     const fetchProjeler = async () => {
         try {
-            const token = localStorage.getItem('token');
-            const response = await axios.get(`${API}/projeler`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            setProjeler(response.data);
+            const { data } = await cachedGet('/api/projeler');
+            setProjeler(data);
         } catch (error) {
-            console.error('Projeler yüklenemedi:', error);
+            // sessiz
         }
     };
 
@@ -372,6 +374,7 @@ const Makineler = () => {
                         <p className="text-gray-600 mt-1">
                             {projeler.length > 0 && projeler[0]?.proje_adi} - {activeTab === 'makineler' ? 'Makineler' : 'Operatörler'}
                         </p>
+                        {makinelerFromCache && <FromCacheNote fetchedAt={makinelerFetchedAt} />}
                     </div>
                     {canEdit && (
                         <Button

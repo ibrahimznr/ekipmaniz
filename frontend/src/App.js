@@ -104,6 +104,11 @@ function App() {
   useEffect(() => {
     // Çevrimdışı-first sync motorunu başlat (kullanıcı giriş yaptığında token'ı kendi okur)
     startSyncEngine();
+    // Referans verileri arka planda ön yükle
+    import('@/services/prefetchRefData').then(({ schedulePrefetchOnOnline }) => {
+      const cleanup = schedulePrefetchOnOnline();
+      window.__ekipmaniz_prefetch_cleanup = cleanup;
+    }).catch(() => {});
   }, []);
 
   return (

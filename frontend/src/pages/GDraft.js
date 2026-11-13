@@ -7,6 +7,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
 import { toast } from 'sonner';
 import {
   Pencil, Eraser, Trash2, Save, FileDown, Undo2, Redo2,
@@ -78,7 +79,7 @@ export default function GDraft() {
 
   const fetchRaporlar = async () => {
     try {
-      const r = await axios.get(`${API}/raporlar`, auth);
+      const r = await cachedGet('/api/raporlar');
       setRaporlar(Array.isArray(r.data) ? r.data : (r.data.items || []));
     } catch (e) {
       // ignore
@@ -87,7 +88,7 @@ export default function GDraft() {
 
   const fetchSavedList = async () => {
     try {
-      const r = await axios.get(`${API}/gdraft`, auth);
+      const r = await cachedGet('/api/gdraft');
       setSavedList(r.data || []);
     } catch (e) {
       // ignore
