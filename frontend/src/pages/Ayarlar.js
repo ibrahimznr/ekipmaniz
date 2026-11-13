@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Layout from '@/components/Layout';
 import { toast } from 'sonner';
-import { User, Lock, Settings, Save, Eye, EyeOff, Mail, MapPin, Calendar, Building2, Phone } from 'lucide-react';
+import { User, Lock, Settings, Save, Eye, EyeOff, Mail, MapPin, Calendar, Building2, Phone, Shield, UserCheck, ShieldCheck, Share2, Image as ImageIcon, HardDrive, ChevronRight } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -141,7 +141,7 @@ const Ayarlar = () => {
                 </div>
 
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-                    <TabsList className="grid w-full grid-cols-3 lg:w-[400px]">
+                    <TabsList className={`grid w-full ${user?.role === 'admin' ? 'grid-cols-4 lg:w-[520px]' : 'grid-cols-3 lg:w-[400px]'}`}>
                         <TabsTrigger value="profil" className="flex items-center gap-2">
                             <User className="h-4 w-4" />
                             <span className="hidden sm:inline">Profil</span>
@@ -154,6 +154,12 @@ const Ayarlar = () => {
                             <Lock className="h-4 w-4" />
                             <span className="hidden sm:inline">Güvenlik</span>
                         </TabsTrigger>
+                        {user?.role === 'admin' && (
+                            <TabsTrigger value="yonetim" className="flex items-center gap-2" data-testid="ayarlar-tab-yonetim">
+                                <Shield className="h-4 w-4" />
+                                <span className="hidden sm:inline">Yönetim</span>
+                            </TabsTrigger>
+                        )}
                     </TabsList>
 
                     {/* Profil Tab */}
@@ -400,6 +406,53 @@ const Ayarlar = () => {
                             </CardContent>
                         </Card>
                     </TabsContent>
+
+                    {/* Yönetim Tab — admin only */}
+                    {user?.role === 'admin' && (
+                    <TabsContent value="yonetim">
+                        <Card data-testid="ayarlar-yonetim-panel">
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2">
+                                    <Shield className="h-5 w-5 text-blue-600" />
+                                    Yönetim Modülleri
+                                </CardTitle>
+                                <CardDescription>
+                                    Sistem yönetimi için kısa erişim kartları. Sol menüde ayrı başlık olarak gösterilmiyor; buradan ulaşabilirsiniz.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                    {[
+                                        { path: '/admin/pending-users',    label: 'Kullanıcı Onayları',  desc: 'Yeni kullanıcı başvuruları ve onay',       icon: UserCheck,    color: 'text-indigo-700', bg: 'from-indigo-50 to-indigo-100/50', border: 'border-indigo-200', hover: 'hover:border-indigo-400' },
+                                        { path: '/admin/user-permissions', label: 'Kullanıcı Yetkileri', desc: 'Rol ve modül bazlı izin ayarları',         icon: ShieldCheck,  color: 'text-emerald-700', bg: 'from-emerald-50 to-emerald-100/50', border: 'border-emerald-200', hover: 'hover:border-emerald-400' },
+                                        { path: '/admin/social-links',     label: 'Sosyal Bağlantılar',  desc: 'Web/sosyal medya bağlantıları',             icon: Share2,       color: 'text-sky-700', bg: 'from-sky-50 to-sky-100/50', border: 'border-sky-200', hover: 'hover:border-sky-400' },
+                                        { path: '/admin/system-logo',      label: 'Sistem Logosu',       desc: 'Uygulama logosu ve markalama',              icon: ImageIcon,    color: 'text-amber-700', bg: 'from-amber-50 to-amber-100/50', border: 'border-amber-200', hover: 'hover:border-amber-400' },
+                                        { path: '/admin/backup',           label: 'Yedekleme Merkezi',    desc: 'Veri yedekleme ve geri yükleme',           icon: HardDrive,    color: 'text-slate-700', bg: 'from-slate-50 to-slate-100/50', border: 'border-slate-200', hover: 'hover:border-slate-400' },
+                                        { path: '/admin/mesajlar',         label: 'Ziyaretçi Mesajları',  desc: 'Web sitesi iletişim formu kayıtları',      icon: Mail,         color: 'text-rose-700', bg: 'from-rose-50 to-rose-100/50', border: 'border-rose-200', hover: 'hover:border-rose-400' },
+                                    ].map((it) => {
+                                        const Ico = it.icon;
+                                        return (
+                                            <button
+                                                key={it.path}
+                                                type="button"
+                                                onClick={() => navigate(it.path)}
+                                                className={`group text-left p-4 rounded-xl border ${it.border} bg-gradient-to-br ${it.bg} ${it.hover} hover:shadow-md transition-all`}
+                                                data-testid={`ayarlar-admin-${it.path.replace('/admin/','')}`}
+                                            >
+                                                <div className="flex items-center justify-between mb-2">
+                                                    <div className="p-2 rounded-lg bg-white/70"><Ico className={`h-5 w-5 ${it.color}`} /></div>
+                                                    <ChevronRight className={`h-4 w-4 ${it.color} opacity-0 group-hover:opacity-100 transition-opacity`} />
+                                                </div>
+                                                <h3 className="font-semibold text-gray-800">{it.label}</h3>
+                                                <p className="text-xs text-gray-600 mt-1">{it.desc}</p>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </TabsContent>
+                    )}
                 </Tabs>
             </div>
         </Layout>

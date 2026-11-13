@@ -247,17 +247,8 @@ const Layout = ({ children }) => {
   // Mekanik Tesisat modülleri (Bloklar, Paftalar, İmalat, Vaziyet, Uygunsuzluk, Testler, Raporlar)
   // artık Ana Sayfa'da "Saha & Proje Birarada" yatay barında görünüyor; sidebar sade tutuluyor.
 
-  // Admin panel only for admin
-  if (user.role === 'admin') {
-    navItems.push({ path: '/admin', label: t('nav.adminPanel'), shortLabel: 'Yönetim', icon: Shield });
-    navItems.push({ path: '/admin/pending-users', label: 'Kullanıcı Onayları', shortLabel: 'Onaylar', icon: UserCheck, badgeKey: 'pendingUsers' });
-    navItems.push({ path: '/admin/user-permissions', label: 'Kullanıcı Yetkileri', shortLabel: 'Yetkiler', icon: ShieldCheck });
-    navItems.push({ path: '/admin/social-links', label: 'Sosyal Bağlantılar', shortLabel: 'Sosyal', icon: Share2 });
-    navItems.push({ path: '/admin/system-logo', label: 'Sistem Logosu', shortLabel: 'Logo', icon: ImageIcon });
-    navItems.push({ path: '/admin/backup', label: 'Yedekleme Merkezi', shortLabel: 'Yedek', icon: HardDrive });
-    navItems.push({ path: '/admin/mesajlar', label: 'Ziyaretçi Mesajları', shortLabel: 'Mesajlar', icon: Mail, badgeKey: 'ziyaretciUnread' });
-    navItems.push({ path: '/admin/trash', label: 'Geri Dönüşüm Kutusu', shortLabel: 'Çöp Kutusu', icon: Trash2 });
-  }
+  // Admin modülleri Ayarlar sayfasında toplandı; sidebar sade tutuluyor.
+  // Yönetim Paneli üst barda zaten mevcut. Geri Dönüşüm Kutusu Ana Sayfa alt köşesinde ikon olarak.
 
   const isActive = (path) => location.pathname === path;
 

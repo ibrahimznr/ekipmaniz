@@ -26,6 +26,7 @@ import CekilisKombinasyonWidget from '@/components/dashboard/widgets/CekilisKomb
 import HafizaOyunuWidget from '@/components/dashboard/widgets/HafizaOyunuWidget';
 import StokDetayWidget from '@/components/dashboard/widgets/StokDetayWidget';
 import { DashboardProjectProvider } from '@/context/DashboardProjectContext';
+import { Trash2 } from 'lucide-react';
 
 const STORAGE_KEY = 'ekos_dashboard_widgets_v1';
 
@@ -169,9 +170,22 @@ const Dashboard = () => {
             </section>
           )}
 
-          {/* Footer hint */}
-          <div className="mt-8 text-center">
-            <p className="text-xs text-gray-400">
+          {/* Footer hint + Geri Dönüşüm Kutusu ikonu (sadece admin) */}
+          <div className="mt-8 flex items-center justify-between gap-4">
+            {user.role === 'admin' ? (
+              <button
+                type="button"
+                onClick={() => navigate('/admin/trash')}
+                title="Geri Dönüşüm Kutusu"
+                aria-label="Geri Dönüşüm Kutusu"
+                className="group inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 bg-white hover:border-gray-400 hover:bg-gray-50 text-gray-500 hover:text-gray-700 transition-colors shadow-sm"
+                data-testid="dashboard-trash-btn"
+              >
+                <Trash2 className="h-5 w-5" />
+                <span className="text-xs font-medium hidden sm:inline">Geri Dönüşüm</span>
+              </button>
+            ) : <div />}
+            <p className="text-xs text-gray-400 flex-1 text-right">
               Tüm modüller için &quot;Hızlı İşlemler&quot; şeridini ya da sol menüyü kullanabilirsiniz.
             </p>
           </div>
