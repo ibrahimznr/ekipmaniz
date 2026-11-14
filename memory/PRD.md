@@ -663,3 +663,36 @@ Mekanik Tesisat'ın temeli: blokları/katları/daireleri modellemek, mekanik tes
 
 ## Notlar
 - Production ortamı kullanıcı tarafından deploy edildi; hatalarda önce "preview mı production mı?" sorulmalı.
+
+## 14 Kasım 2026 — FAZ 4 Malzeme Onayı & Belge Takibi (Frontend tamamlandı)
+### Backend (önceki iterasyondan devrelenmişti, bu session'da UI'a bağlandı)
+- Router: `/api/mek/onay-dosyalari` (CRUD + onay PDF), `/api/mek/onay-kalemleri` (CRUD + marka durum + belge PDF), `/api/mek/onay/excel/template`, `/api/mek/onay-dosyalari/{id}/excel/import`, `/api/mek/onay-dosyalari/{id}/excel/export`, `/api/mek/onay/kullanilacak-markalar`, `/api/mek/onay/belge-ozet`, `/api/mek/onay/eksik-onay`.
+- Modeller: `mek_onay_dosyalari`, `mek_onay_kalemleri` (markalar[], marka_gecmisi[], belge_pdf_storage_path).
+- Excel: openpyxl ile TOKİ formu formatında birleştirilmiş hücre desteği (sıra ve malzeme merge). Export'ta Reddedildi satırları üstü-çizili + kırmızı dolgu, Onaylandı yeşil dolgu.
+
+### Frontend (bu session)
+- **MekMalzemeOnayiPage** (`/mek/onay`): dosya listesi, proje seçici, durum filtresi, "Yeni Onay Dosyası", "Belge Takibi" quick link.
+- **MekOnayDetayPage** (`/mek/onay/:id`): üst başlık + 3 özet kartı, Şablon İndir / Excel İçe Aktar (replace onayı) / Excel Dışa Aktar / Onay Yazısı PDF Yükle & Görüntüle / Kalem Ekle. Kalemler tablosu: Sıra No + Malzeme Cinsi (rowspan birleştirme), her marka satırı için firma/marka, standart, TSE belge no, geçerlilik + kalan gün rozeti (Geçerli / 60g / 30g / Süresi dolmuş), marka durumu dropdown (Önerildi/Onaylandı/Reddedildi), belge yükle/indir ve kalem sil.
+- **MekBelgeTakibiPage** (`/mek/onay/belge-takibi`): 6 özet kartı (toplam/onaylı yok/dolmuş/30/60/geçerli), filtre, Kullanılacak Markalar tablosu (kritik önce). **Haftalık e-posta özeti placeholder**: Cuma 17:00 saatiyle Switch + email input, `localStorage.mekBelgeEmail` ile saklanır (gerçek SMTP yok — bir sonraki fazda).
+- **SahaProjeBar.js**: "Malzeme Onayı" (ClipboardCheck, emerald) kısayolu eklendi. Grid 7 → 8 sütun.
+- **App.js**: 3 route eklendi.
+
+### Kabul kriterleri — doğrulandı
+- ✅ Dashboard → SahaProjeBar → Malzeme Onayı → mevcut TEST FAZ4 dosyası görünüyor.
+- ✅ Detay sayfası 2 kalem ve her markanın belge statüsünü (Süresi dolmuş -25g, Geçerli 93g, -344g) doğru gösterdi.
+- ✅ Belge Takibi'nde özet kartları doğru sayılar (toplam 2, onaylı yok 1, süresi dolmuş 1), tablo kritik-önce sıralandı.
+- ✅ Mobile 390px'de iki sayfa da sorunsuz render oldu (grid single-column, kaydırma yok).
+
+### Test
+- Backend `/api/mek/onay/*` endpoints kolayca curl ile daha önce test edildi (önceki session).
+- Frontend: self-test (screenshot desktop + mobile) — kullanıcı testing_agent kullanımını yasakladı (kredi).
+
+## Backlog (ROADMAP — Faz 4 devamı)
+- 🟠 P0: Mahal Listesi — `.docx` import + parsing + kalemle ilişkilendirme (proje seçimi, atama UI).
+- 🟠 P0: Daire Tipi Malzeme Listesi — tiplere göre hesaplama + Excel export.
+- 🟠 P0: Sevkiyat, Numune ve Laboratuvar — onaylı markalara göre validation, numune PDF.
+- 🟡 P1: Cihaz Listesi → Ekipmanlar entegrasyonu.
+- 🟡 P1: Haftalık e-posta özetini gerçekten göndermek (SMTP + cron / APScheduler / Emergent crons.yml).
+- ⚪ P2: Offline foto/dosya kuyruğu (pendingFiles IndexedDB).
+- ⚪ P2: Legacy formları `offlineAwareRequest`'e taşıma.
+- ⚪ P3: Object Storage'a legacy medya göçü.

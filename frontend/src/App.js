@@ -37,6 +37,9 @@ import MekNcrListPage from '@/pages/MekNcrListPage';
 import MekNcrFormPage from '@/pages/MekNcrFormPage';
 import MekTestlerPage from '@/pages/MekTestlerPage';
 import MekTestFormPage from '@/pages/MekTestFormPage';
+import MekMalzemeOnayiPage from '@/pages/MekMalzemeOnayiPage';
+import MekOnayDetayPage from '@/pages/MekOnayDetayPage';
+import MekBelgeTakibiPage from '@/pages/MekBelgeTakibiPage';
 import BekleyenIslemler from '@/pages/BekleyenIslemler';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import OfflineBanner from '@/components/OfflineBanner';
@@ -252,6 +255,9 @@ function App() {
             <Route path="/mek/testler" element={<MekTestlerPage />} />
             <Route path="/mek/test/yeni" element={<MekTestFormPage />} />
             <Route path="/mek/test/:id" element={<MekTestFormPage />} />
+            <Route path="/mek/onay" element={<MekMalzemeOnayiPage />} />
+            <Route path="/mek/onay/belge-takibi" element={<MekBelgeTakibiPage />} />
+            <Route path="/mek/onay/:id" element={<MekOnayDetayPage />} />
             <Route path="/bekleyen-islemler" element={<BekleyenIslemler />} />
             <Route
               path="/ayarlar"

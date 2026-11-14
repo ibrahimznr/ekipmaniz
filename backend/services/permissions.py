@@ -18,6 +18,10 @@ PERMISSION_KEYS = [
     "mek_imalat_view", "mek_imalat_create",
     "mek_ncr_view",    "mek_ncr_create",
     "mek_test_view",   "mek_test_create",
+    "mek_onay_view",   "mek_onay_create",
+    "mek_mahal_view",  "mek_mahal_create",
+    "mek_malzeme_view","mek_malzeme_create",
+    "mek_sevkiyat_view","mek_sevkiyat_create",
 ]
 
 PERMISSION_LABELS = {
@@ -45,6 +49,14 @@ PERMISSION_LABELS = {
     "mek_ncr_create": "Mek. Uygunsuzluk Ekleme",
     "mek_test_view":  "Mek. Test Görüntüleme",
     "mek_test_create":"Mek. Test Ekleme",
+    "mek_onay_view":  "Mek. Malzeme Onayı Görüntüleme",
+    "mek_onay_create":"Mek. Malzeme Onayı Ekleme",
+    "mek_mahal_view": "Mek. Mahal Listesi Görüntüleme",
+    "mek_mahal_create":"Mek. Mahal Listesi Ekleme",
+    "mek_malzeme_view":"Mek. Daire Malzeme Listesi Görüntüleme",
+    "mek_malzeme_create":"Mek. Daire Malzeme Listesi Ekleme",
+    "mek_sevkiyat_view":"Mek. Sevkiyat/Numune Görüntüleme",
+    "mek_sevkiyat_create":"Mek. Sevkiyat/Numune Ekleme",
 }
 
 # Yeni kullanıcı için güvenli varsayılanlar
@@ -55,11 +67,15 @@ def default_permissions() -> dict:
         "metraj_view": True, "gdraft_view": True, "duyuru_view": True,
         "mekanik_view": True, "mek_blok_view": True, "mek_pafta_view": True,
         "mek_imalat_view": True, "mek_ncr_view": True, "mek_test_view": True,
+        "mek_onay_view": True, "mek_mahal_view": True, "mek_malzeme_view": True,
+        "mek_sevkiyat_view": True,
         # Oluşturma varsayılan False (admin açar)
         "rapor_create": False, "iskele_create": False, "cephe_create": False,
         "metraj_create": False, "gdraft_create": False, "duyuru_create": False,
         "mekanik_create": False, "mek_blok_create": False, "mek_pafta_create": False,
         "mek_imalat_create": False, "mek_ncr_create": False, "mek_test_create": False,
+        "mek_onay_create": False, "mek_mahal_create": False, "mek_malzeme_create": False,
+        "mek_sevkiyat_create": False,
     }
 
 
