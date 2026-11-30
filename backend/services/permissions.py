@@ -99,3 +99,42 @@ def require_permission(user: dict, key: str):
             status_code=403,
             detail=f"Bu işlem için yetkiniz yok ({label}). Yönetici ile iletişime geçin."
         )
+
+
+# ============== Firma scope helper (centralized) ==============
+# Kuralı: admin → None (filtre yok); firma_adi atanmış kullanıcı → firma_adi;
+# firma_adi boş non-admin kullanıcı → asla eşleşmeyen sentinel ("__NO_FIRMA_DENY__")
+# Böylece admin tarafından oluşturulan ama henüz firmaya atanmamış kullanıcı hiçbir firma
+# verisini göremez (güvenli-varsayılan).
+_NO_FIRMA_DENY = "__NO_FIRMA_DENY__"
+
+
+def firma_scope(user: dict):
+    """Router'larda `_firma_scope` yerine kullanılacak merkezi yardımcı.
+    Dönüş değeri `None` ise filtre eklenmez (admin); aksi halde
+    `flt['firma_adi'] = firma_scope(user)` uygulanmalı.
+    """
+    if not user:
+        return _NO_FIRMA_DENY
+    if user.get("role") == "admin":
+        return None
+    fa = user.get("firma_adi")
+    if not fa:
+        return _NO_FIRMA_DENY
+    return fa
+
+
+def assert_same_firma(user: dict, firma_adi):
+    """Non-admin bir kullanıcı sadece kendi firmasının projelerine yazmalı.
+    `firma_adi` None ise 403.
+    """
+    if not user:
+        raise HTTPException(status_code=401, detail="Kimlik doğrulanamadı")
+    if user.get("role") == "admin":
+        return
+    user_firma = user.get("firma_adi")
+    if not user_firma or firma_adi != user_firma:
+        raise HTTPException(
+            status_code=403,
+            detail="Bu işlem için kendi firmanızın projesini seçmelisiniz."
+        )

@@ -63,7 +63,8 @@ router = APIRouter(prefix="/api/mek", tags=["Mekanik Tesisat — Faz 4 (Malzeme 
 def _firma_scope(user: dict) -> Optional[str]:
     if user.get("role") == "admin":
         return None
-    return user.get("firma_adi") or None
+    fa = user.get("firma_adi")
+    return fa if fa else "__NO_FIRMA_DENY__"
 
 
 def _clean(doc: dict) -> dict:

@@ -17,6 +17,7 @@ class AdminUserCreate(BaseModel):
     password: str
     password_confirm: str
     role: str = "viewer"
+    firma_adi: Optional[str] = None
 
 class AdminUserUpdate(BaseModel):
     username: Optional[str] = None
@@ -24,6 +25,7 @@ class AdminUserUpdate(BaseModel):
     password: Optional[str] = None
     password_confirm: Optional[str] = None
     role: Optional[str] = None
+    firma_adi: Optional[str] = None
 
 @router.get("", response_model=List[UserResponse])
 async def get_users(current_user: dict = Depends(get_current_user)):
@@ -82,6 +84,8 @@ async def admin_create_user(user_data: AdminUserCreate, current_user: dict = Dep
     
     doc = user.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
+    if user_data.firma_adi:
+        doc['firma_adi'] = user_data.firma_adi
     await db.users.insert_one(doc)
     
     return UserResponse(
@@ -119,6 +123,9 @@ async def admin_update_user(user_id: str, user_data: AdminUserUpdate, current_us
     
     if user_data.role:
         update_data["role"] = user_data.role
+
+    if user_data.firma_adi is not None:
+        update_data["firma_adi"] = user_data.firma_adi or None
     
     if user_data.password:
         if user_data.password != user_data.password_confirm:

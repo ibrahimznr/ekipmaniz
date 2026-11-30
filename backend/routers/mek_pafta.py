@@ -55,10 +55,12 @@ def _mime_from_ext(ext: str) -> str:
 
 
 def _firma_scope(user: dict) -> Optional[str]:
-    """Admin firma filtresiz görür; diğerleri kendi firması ile sınırlıdır."""
+    """Admin firma filtresiz görür; diğerleri kendi firması ile sınırlıdır.
+    firma_adi'si olmayan non-admin: asla eşleşmeyen sentinel ile tüm kayıtlara erişimi reddedilir."""
     if user.get("role") == "admin":
         return None
-    return user.get("firma_adi") or None
+    fa = user.get("firma_adi")
+    return fa if fa else "__NO_FIRMA_DENY__"
 
 
 def _clean(doc: dict) -> dict:

@@ -69,7 +69,8 @@ DEFAULT_IS_KALEMLERI = [
 def _firma_scope(user: dict) -> Optional[str]:
     if user.get("role") == "admin":
         return None
-    return user.get("firma_adi") or None
+    fa = user.get("firma_adi")
+    return fa if fa else "__NO_FIRMA_DENY__"
 
 
 def _clean(d: dict) -> dict:
@@ -213,6 +214,10 @@ async def upsert_kayit(
 
     now = datetime.now(timezone.utc).isoformat()
     key = _key_match(payload)
+    # Firma izolasyonu: non-admin başka firmanın kaydını upsert ile ezemesin
+    scope = _firma_scope(user)
+    if scope:
+        key["firma_adi"] = scope
     existing = await db.mek_imalat_kayitlari.find_one(key)
     actor = user.get("username") or user.get("email")
 

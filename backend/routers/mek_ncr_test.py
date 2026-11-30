@@ -33,7 +33,7 @@ from models.mek_ncr_test import (
 )
 from routers.auth import get_current_user
 from services.object_storage import get_object, put_object
-from services.permissions import require_permission
+from services.permissions import assert_same_firma, require_permission
 from services.rapor_pdf import _register_unicode_font
 
 
@@ -45,7 +45,8 @@ router = APIRouter(prefix="/api", tags=["mekanik-ncr-test"])
 def _firma_scope(user: dict) -> Optional[str]:
     if user.get("role") == "admin":
         return None
-    return user.get("firma_adi")
+    fa = user.get("firma_adi")
+    return fa if fa else "__NO_FIRMA_DENY__"
 
 
 async def _project_firma(proje_id: str) -> Optional[str]:
@@ -145,6 +146,7 @@ async def _next_ncr_no(proje_id: str) -> str:
 async def create_ncr(payload: NcrCreate, user: dict = Depends(get_current_user)):
     require_permission(user, "mek_ncr_create")
     firma = await _project_firma(payload.proje_id)
+    assert_same_firma(user, firma)
     now = datetime.now(timezone.utc).isoformat()
     ncr_no = await _next_ncr_no(payload.proje_id)
     doc = {
@@ -226,6 +228,13 @@ async def ncr_stats(proje_id: Optional[str] = Query(None), user: dict = Depends(
 @router.put("/mek-ncr/{ncr_id}")
 async def update_ncr(ncr_id: str, payload: NcrUpdate, user: dict = Depends(get_current_user)):
     require_permission(user, "mek_ncr_create")
+    # Alan bazlı doğrulama
+    allowed_durum = {"Acik", "Duzeltiliyor", "KontrolBekliyor", "Kapandi"}
+    allowed_onem = {"Dusuk", "Orta", "Yuksek", "Kritik"}
+    if payload.durum is not None and payload.durum not in allowed_durum:
+        raise HTTPException(400, f"Geçersiz durum. Kabul edilenler: {sorted(allowed_durum)}")
+    if payload.onem is not None and payload.onem not in allowed_onem:
+        raise HTTPException(400, f"Geçersiz önem. Kabul edilenler: {sorted(allowed_onem)}")
     flt = {"id": ncr_id, "is_deleted": {"$ne": True}}
     scope = _firma_scope(user)
     if scope:
@@ -292,7 +301,10 @@ async def upload_ncr_foto(file: UploadFile = File(...), user: dict = Depends(get
     if ext not in ("jpg", "jpeg", "png", "webp"):
         raise HTTPException(400, "Sadece jpg/png/webp desteklenir")
     storage_path = f"mek_ncr/foto/{uuid.uuid4().hex}.{ext}"
-    put_object(data, storage_path, content_type=file.content_type or "image/jpeg")
+    put_result = put_object(storage_path, data, file.content_type or "image/jpeg")
+    if not put_result:
+        raise HTTPException(500, "Fotoğraf yüklenemedi")
+    storage_path = put_result.get("path") or storage_path
     return {"storage_path": storage_path, "url": f"/api/mek-ncr/foto?p={storage_path}"}
 
 
@@ -603,7 +615,7 @@ async def _after_test_save(doc: dict):
     if not is_kalem:
         return
     sonuc = doc.get("sonuc")
-    durum = "Kontroledildi" if sonuc == "Uygun" else ("Uygunsuz" if sonuc == "UygunDegil" else "DevamEdiyor")
+    durum = "KontrolEdildi" if sonuc == "Uygun" else ("Uygunsuz" if sonuc == "UygunDegil" else "Devam")
     yuzde = 100 if sonuc == "Uygun" else (0 if sonuc == "UygunDegil" else 50)
     now = datetime.now(timezone.utc).isoformat()
     key = {
@@ -636,6 +648,7 @@ async def _after_test_save(doc: dict):
 async def create_test_kayit(payload: TestKayitCreate, user: dict = Depends(get_current_user)):
     require_permission(user, "mek_test_create")
     firma = await _project_firma(payload.proje_id)
+    assert_same_firma(user, firma)
     now = datetime.now(timezone.utc).isoformat()
     doc = {
         "id": str(uuid.uuid4()),
@@ -731,8 +744,12 @@ async def update_test_kayit(tid: str, payload: TestKayitUpdate, user: dict = Dep
 @router.delete("/mek-test/kayitlar/{tid}")
 async def delete_test_kayit(tid: str, user: dict = Depends(get_current_user)):
     require_permission(user, "mek_test_create")
+    flt = {"id": tid, "is_deleted": {"$ne": True}}
+    scope = _firma_scope(user)
+    if scope:
+        flt["firma_adi"] = scope
     r = await db.mek_testler.update_one(
-        {"id": tid, "is_deleted": {"$ne": True}},
+        flt,
         {"$set": {"is_deleted": True, "updated_at": datetime.now(timezone.utc).isoformat()}},
     )
     if r.matched_count == 0:
@@ -746,6 +763,7 @@ async def delete_test_kayit(tid: str, user: dict = Depends(get_current_user)):
 async def bulk_floor(payload: BatchTestCreate, user: dict = Depends(get_current_user)):
     require_permission(user, "mek_test_create")
     firma = await _project_firma(payload.proje_id)
+    assert_same_firma(user, firma)
     now = datetime.now(timezone.utc).isoformat()
     created_ids = []
     for dno in payload.daire_nolari:

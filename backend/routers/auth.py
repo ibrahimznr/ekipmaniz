@@ -399,6 +399,8 @@ async def update_user_permissions(
     if not clean:
         raise HTTPException(status_code=400, detail="Geçerli yetki alanı gönderilmedi")
 
+    # permissions alanı null olan kullanıcılarda dotted $set Mongo WriteError (code 28) verir → önce {} yap
+    await db.users.update_one({"id": user_id, "permissions": None}, {"$set": {"permissions": {}}})
     result = await db.users.update_one(
         {"id": user_id},
         {"$set": {f"permissions.{k}": v for k, v in clean.items()}},
