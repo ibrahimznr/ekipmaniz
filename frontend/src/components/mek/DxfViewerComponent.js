@@ -140,16 +140,19 @@ export default function DxfViewerComponent({
 
         // Pointer move → koordinat
         viewer.Subscribe('pointermove', (ev) => {
-          const o = viewer.GetOrigin();
+          if (!ev || !ev.position) return;
+          const o = viewer.GetOrigin() || { x: 0, y: 0 };
           setCoord({ x: ev.position.x + o.x, y: ev.position.y + o.y });
         });
 
         // Kamera değişimini dışa raporla
         viewer.Subscribe('viewChanged', () => {
-          if (onCameraChange) {
+          if (!onCameraChange) return;
+          try {
             const c = viewer.GetCamera();
+            if (!c || !c.position) return;
             onCameraChange({ x: c.position.x, y: c.position.y, zoom: c.zoom });
-          }
+          } catch {}
         });
 
         // Önceki konum varsa geri yükle
