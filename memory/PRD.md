@@ -706,3 +706,38 @@ Mekanik Tesisat'ın temeli: blokları/katları/daireleri modellemek, mekanik tes
 - ✅ FIX-5 (HIGH, 2. tur): `GET /api/users` 500 → `created_at` eksik eski docs KeyError veriyordu, now `datetime.now(utc)` fallback. Admin user list UI tekrar çalışıyor.
 - 🟡 Bırakılanlar (bu turda yapılmadı):
   • `_firma_scope` hâlâ 5 router'da duplicate — services/permissions.firma_scope'a konsolide edilebilir (DRY).
+
+## 30 Kasım 2026 — Paftalar: DXF Etkileşimli Görüntüleyici
+### Kütüphane & varlıklar
+- **dxf-viewer** 1.0.51 (MIT, three.js WebGL) + opentype.js + earcut yan bağımlılıklar.
+- **Font**: `/public/fonts/LiberationSans.ttf` (OFL, Türkçe karakter + ½ ¼ ¾ ° ² Ø içerir).
+- **Web Worker**: `/src/workers/dxfWorker.js` — `DxfViewer.SetupWorker()` çağrısı ile UI donmasını önler.
+
+### Özellikler (hepsi UI tarafında, veri dışa gitmez)
+- Yakınlaştırma/kaydırma (fare + dokunma), **Sığdır** butonu.
+- **Katman paneli**: 260 katman, arama (Türkçe tr-TR), Tümünü aç/kapat, her katman için göster/gizle. Masaüstü sağ panel, mobil alt çekmece.
+- **Arka plan**: koyu/açık toggle, `colorCorrection: true` ile beyaz/sarı çizgiler okunur kalır.
+- **Ölçü aracı**: iki noktaya tıklanca world mesafesini ölçer; uç nokta/kesişim snap (10 px), birim cm/mm/m seçilebilir (varsayılan cm, pafta bazlı `localStorage`'da kalır). Sonuç metre olarak Türkçe virgüllü (ör. "2,65 m").
+- **Koordinat göstergesi** alt sol köşede (world X, Y).
+- **Yükleme durumu**: fontu/fetch/parse/prepare aşamaları ve yüzde; hata overlay'i + Dosyayı İndir butonu.
+- Üst çubukta **İndir** + **Tam ekran**.
+- **Rev seçimi** değişince aynı viewer'da yeni rev açılır; `dxfCameraByRev` ile her rev'e özel son kamera konumu hatırlanır.
+
+### Encoding tespiti (önemli)
+- Önce `$ACADVER`: AC1021 (R2007) ve üstü ise her zaman **UTF-8** (pratikte tüm güncel DXF'ler böyle; `$DWGCODEPAGE` yanıltıcı olabilir — test dosyası `ANSI_1254` deklare etse de içerik UTF-8 idi, bu kuralla düzeldi).
+- Daha eski sürümlerde `$DWGCODEPAGE`'a bakılır; `ANSI_1254` → `windows-1254` TextDecoder'ı.
+
+### Çevrimdışı önbellek
+- `/src/lib/dxfCache.js`: IndexedDB `mek-pafta-cache/dxf` object store.
+- Anahtar: `pafta_id::rev_no`. LRU; en fazla 10 dosya veya 300 MB, aşıldığında en eski silinir.
+- Online fetch başarısız olursa önbellekten açılır; sayfada "Çevrimdışı önbellekten" rozeti görünür.
+
+### Boyut ve DWG
+- 50 MB üzeri DXF için açmadan önce `window.confirm` uyarısı.
+- DWG revizyonunda viewer gösterilmez; "DWG önizlemesi yakında. AutoCAD'de 'Farklı kaydet > DXF' ile kaydedip yükleyebilirsiniz." + **Dosyayı indir** butonu.
+
+### Kabul kriterleri — doğrulandı
+- ✅ Test dosyası (45 MB `B BLOK-dxf (3B+Z+3)-ST.dxf`, AC1024, "ANSI_1254" deklare, içerik UTF-8) uyarı vermeden açıldı, 260 katman + Türkçe karakterler doğru ("RAST-PIS-YAĞMUR KOLON NO", "RAST-MEK-CİHAZ LİSTESİ", "TEFRİŞ-PRHN" ✓).
+- ✅ Mobil 390px: viewer düzgün, alt çekmece olarak katman paneli açılıyor.
+- ✅ Ölçü aracı birim cm/mm/m seçilebilir, snap 10 px.
+- ✅ PDF revizyon akışı dokunulmadı (yalnız DXF/DWG dalları değişti), mevcut pin/not sistemi aynı.

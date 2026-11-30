@@ -13,7 +13,9 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { ArrowLeft, ChevronLeft, ChevronRight, Pin, Trash2, Camera, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Pin, Trash2, Camera, ZoomIn, ZoomOut, Maximize2, Download, WifiOff } from 'lucide-react';
+import DxfViewerComponent from '@/components/mek/DxfViewerComponent';
+import { getCachedDxf, putCachedDxf } from '@/lib/dxfCache';
 
 // Configure pdf.js worker — use CDN matching the version bundled
 pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.mjs`;
@@ -37,6 +39,9 @@ export default function MekPaftaViewerPage() {
   const [pafta, setPafta] = useState(null);
   const [selectedRev, setSelectedRev] = useState('');
   const [pdfBlobUrl, setPdfBlobUrl] = useState(null);
+  const [dxfBlob, setDxfBlob] = useState(null);
+  const [dxfOffline, setDxfOffline] = useState(false);
+  const [dxfCameraByRev, setDxfCameraByRev] = useState({}); // rev_no → {x,y,zoom}
   const [numPages, setNumPages] = useState(0);
   const [pageNum, setPageNum] = useState(1);
   const [scale, setScale] = useState(1.0);
@@ -71,25 +76,58 @@ export default function MekPaftaViewerPage() {
     if (!pafta || !selectedRev) return;
     const rev = pafta.revizyonlar.find(r => r.rev_no === selectedRev);
     if (!rev) return;
-    if (rev.dosya_turu !== 'pdf') {
-      // Non-pdf: don't try to render; the user can download from list page
-      setPdfBlobUrl(null);
+    // Yeni rev → önceki blob'ları temizle
+    setDxfBlob(null);
+    setDxfOffline(false);
+    if (pdfBlobUrl) { URL.revokeObjectURL(pdfBlobUrl); setPdfBlobUrl(null); }
+
+    if (rev.dosya_turu !== 'pdf' && rev.dosya_turu !== 'dxf') {
+      // DWG vb.: önizleme desteklenmiyor, listede gösterilecek mesaj var
       return;
     }
     let cancelled = false;
     (async () => {
+      // DXF için önce önbelleğe bak (çevrimdışı destek)
+      if (rev.dosya_turu === 'dxf') {
+        const cached = await getCachedDxf(pafta.id, selectedRev);
+        if (cached?.blob && !navigator.onLine) {
+          if (!cancelled) { setDxfBlob(cached.blob); setDxfOffline(true); }
+          return;
+        }
+      }
       try {
         const r = await fetch(`${API}/api/mek/paftalar/${id}/rev/${encodeURIComponent(selectedRev)}/dosya`, { headers: authHeader() });
         if (!r.ok) throw new Error('indirilemedi');
         const b = await r.blob();
         if (cancelled) return;
-        const u = URL.createObjectURL(b);
-        setPdfBlobUrl(u);
+
+        if (rev.dosya_turu === 'dxf') {
+          // Büyük dosya uyarısı (50 MB)
+          if (b.size > 50 * 1024 * 1024) {
+            const mb = (b.size / (1024 * 1024)).toFixed(1);
+            if (!window.confirm(`Büyük dosya (${mb} MB), telefonda yavaş açılabilir. Devam?`)) return;
+          }
+          setDxfBlob(b);
+          // Önbelleğe kaydet
+          putCachedDxf(pafta.id, selectedRev, { dosya_adi: rev.dosya_adi, dosya_turu: rev.dosya_turu }, b);
+        } else {
+          setPdfBlobUrl(URL.createObjectURL(b));
+        }
       } catch (e) {
-        if (!cancelled) toast.error('PDF indirilemedi');
+        // Online fetch başarısız → önbellek dene
+        if (rev.dosya_turu === 'dxf') {
+          const cached = await getCachedDxf(pafta.id, selectedRev);
+          if (cached?.blob && !cancelled) {
+            setDxfBlob(cached.blob);
+            setDxfOffline(true);
+            toast.info('Çevrimdışı önbellekten açıldı');
+            return;
+          }
+        }
+        if (!cancelled) toast.error(`${rev.dosya_turu?.toUpperCase() || 'Dosya'} indirilemedi`);
       }
     })();
-    return () => { cancelled = true; if (pdfBlobUrl) URL.revokeObjectURL(pdfBlobUrl); };
+    return () => { cancelled = true; };
   }, [pafta?.id, selectedRev]);
 
   // Load notes for selected rev
@@ -194,6 +232,22 @@ export default function MekPaftaViewerPage() {
   if (!pafta) return <Layout><div className="p-6">Yükleniyor…</div></Layout>;
 
   const isPdf = currentRev?.dosya_turu === 'pdf';
+  const isDxf = currentRev?.dosya_turu === 'dxf';
+  const isDwg = currentRev?.dosya_turu === 'dwg';
+
+  const handleDownload = async () => {
+    if (!currentRev) return;
+    try {
+      const r = await fetch(`${API}/api/mek/paftalar/${id}/rev/${encodeURIComponent(selectedRev)}/dosya`, { headers: authHeader() });
+      if (!r.ok) throw new Error();
+      const b = await r.blob();
+      const url = URL.createObjectURL(b);
+      const a = document.createElement('a');
+      a.href = url; a.download = currentRev.dosya_adi || `pafta-${selectedRev}.${currentRev.dosya_turu}`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch { toast.error('Dosya indirilemedi'); }
+  };
 
   return (
     <Layout>
@@ -232,8 +286,39 @@ export default function MekPaftaViewerPage() {
           )}
         </div>
 
-        <div ref={containerRef} className="flex-1 overflow-auto bg-slate-200 flex items-start justify-center p-2" data-testid="viewer-canvas-container">
-          {!isPdf && (
+        <div ref={containerRef} className="flex-1 overflow-auto bg-slate-200 flex items-start justify-center p-2 relative" data-testid="viewer-canvas-container">
+          {isDxf && dxfBlob && (
+            <div className="absolute inset-0" data-testid="viewer-dxf-wrapper">
+              {dxfOffline && (
+                <div className="absolute top-2 left-1/2 -translate-x-1/2 z-30 bg-amber-100 text-amber-900 text-xs rounded-full px-3 py-1 shadow flex items-center gap-1" data-testid="viewer-offline-badge">
+                  <WifiOff className="h-3 w-3" />Çevrimdışı önbellekten
+                </div>
+              )}
+              <DxfViewerComponent
+                paftaId={pafta.id}
+                revNo={selectedRev}
+                blob={dxfBlob}
+                onDownload={handleDownload}
+                initialCamera={dxfCameraByRev[selectedRev]}
+                onCameraChange={(cam) => setDxfCameraByRev(m => ({ ...m, [selectedRev]: cam }))}
+              />
+            </div>
+          )}
+          {isDxf && !dxfBlob && (
+            <div className="bg-white rounded p-6 mt-10 max-w-md shadow text-center text-sm text-slate-600">DXF indiriliyor…</div>
+          )}
+          {isDwg && (
+            <div className="bg-white rounded p-6 mt-10 max-w-md shadow" data-testid="viewer-dwg-notice">
+              <p className="text-sm">
+                DWG önizlemesi yakında. Şimdilik dosyayı AutoCAD'de <b>"Farklı kaydet &gt; DXF"</b> ile kaydedip yükleyebilirsiniz.
+              </p>
+              <p className="text-xs text-slate-500 mt-2">{currentRev?.dosya_adi}</p>
+              <Button onClick={handleDownload} className="mt-3" size="sm" data-testid="dwg-download">
+                <Download className="h-4 w-4 mr-1" />Dosyayı indir
+              </Button>
+            </div>
+          )}
+          {!isPdf && !isDxf && !isDwg && (
             <div className="bg-white rounded p-6 mt-10 max-w-md shadow">
               <p className="text-sm">
                 Bu revizyon {currentRev?.dosya_turu?.toUpperCase()} formatındadır. Tarayıcı içinde önizleme desteklenmiyor;
