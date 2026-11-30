@@ -142,7 +142,7 @@ export default function MekCihazListesiPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <Select value={projeId} onValueChange={setProjeId}>
               <SelectTrigger className="w-60" data-testid="cz-proje"><SelectValue placeholder="Proje" /></SelectTrigger>
-              <SelectContent>{projects.map(p => <SelectItem key={p.id} value={p.id}>{p.adi}</SelectItem>)}</SelectContent>
+              <SelectContent>{projects.map(p => <SelectItem key={p.id} value={p.id}>{p.proje_adi || p.adi || p.name || p.id}</SelectItem>)}</SelectContent>
             </Select>
             <Button onClick={openNew} data-testid="btn-yeni-cihaz"><Plus className="h-4 w-4 mr-1" />Yeni Cihaz</Button>
           </div>
