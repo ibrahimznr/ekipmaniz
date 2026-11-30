@@ -741,3 +741,27 @@ Mekanik Tesisat'ın temeli: blokları/katları/daireleri modellemek, mekanik tes
 - ✅ Mobil 390px: viewer düzgün, alt çekmece olarak katman paneli açılıyor.
 - ✅ Ölçü aracı birim cm/mm/m seçilebilir, snap 10 px.
 - ✅ PDF revizyon akışı dokunulmadı (yalnız DXF/DWG dalları değişti), mevcut pin/not sistemi aynı.
+
+## 30 Kasım 2026 — FAZ 4 Mahal Listesi (.docx) + Daire Tipi Malzeme Listesi
+### Backend
+- **Model** `MekMahalMaddesi` (koleksiyon: `mek_mahal_maddeleri`): proje_id, blok_id?, daire_tipi?, mahal_adi, sira_no, aciklama + firma_adi/is_deleted.
+- **Router** `/api/mek/mahal-maddeleri` CRUD + özel endpoint'ler:
+  - `POST /mahal-maddeleri/import-docx` (multipart: proje_id, replace, file) — `python-docx` ile .docx'i okur; TIP başlıkları ("A Tipi", "Tip A", "DAİRE A" vb.) + mahal başlıkları (ALLCAPS: BANYO, MUTFAK, SALON, YATAK ODASI, HOL, KORIDOR, BALKON, WC, LAVABO, ÇAMAŞIR, ÇOCUK ODASI, EBEVEYN YATAK ODASI, DEPO, KİLER... vb.) tespit edilir; altındaki satırlar/listeler o mahalin `aciklama`sına eklenir. Paragraflar + tablolar birlikte işlenir. Döndürür: `{ok, eklenen, tipler: {A:5,B:4}, uyarilar}`.
+  - `DELETE /mahal-maddeleri/tumu?proje_id=` — proje temizlemek için toplu soft-delete.
+- **Daire Tipi Malzeme hesabı** `/api/mek/daire-tipi-malzeme` — Mahal maddeleri `daire_tipi`'ne göre gruplanır; her `mek_onay_kalemi` için `mahal_maddesi_idleri` ile ilgili olduğu tipler bulunur; o kalemin "Kullanılacak marka"sı (en küçük sıralı Onaylandı; yoksa en küçük sıralı önerildi) seçilir; `tipler × satırlar` matrisi + `eksik_onay_mahaller` (hiçbir kaleme bağlanmamış) döndürülür.
+- **Excel export** `/api/mek/daire-tipi-malzeme/excel` — openpyxl ile 1 **Özet** sheet (Malzeme × Tip matrisi, Onaylandı yeşil / Önerildi sarı dolgu) + her tip için ayrı sheet (Sıra/Malzeme/Mahaller/Marka/Firma/Durum). Donmuş başlık satırı, uygun sütun genişlikleri.
+
+### Frontend
+- **MekMahalListesiPage** (`/mek/mahal-listesi`): proje seçici, "Mevcut maddeleri silip yeniden oluştur" seçeneği, **.docx Yükle** + **Manuel Ekle**, daire tipi grubuna göre kartlanmış liste, her satır için düzenle/sil, hızlı bağlantı "Daire Tipi Malzeme Listesine Git".
+- **MekDaireTipiMalzemePage** (`/mek/daire-tipi-malzeme`): proje seçici, 4 özet kartı (Daire Tipi, Malzeme Satırı, Toplam Mahal, Onay Bağlanmamış), Daire Tipi × Malzeme matrisi (her hücrede durum rozeti + marka + firma), uyarı listesi (bağlanmamış mahaller rozet olarak), **Excel İndir**.
+- **SahaProjeBar**'a lime renkli "Mahal Listesi" (FolderOpen) kısayolu + grid 8→9 sütun.
+- **App.js**: 2 yeni route.
+
+### Kabul kriterleri — doğrulandı
+- ✅ Örnek `.docx` (2 tip × 3-4 mahal) içe aktarıldı: 9 madde eklendi, tipler {A:5, B:4} doğru parse edildi.
+- ✅ Daire Tipi Malzeme endpoint'i 2 tip, 9 toplam mahal, 9 eksik onay mahal döndürdü (henüz onay kalemleri mahallerle eşleşmediği için).
+- ✅ Excel export 200 OK, geçerli .xlsx (6.4 KB), Özet + Tip A + Tip B sheet'leri.
+- ✅ Frontend desktop + mobile (390px) her iki sayfa sorunsuz render oldu.
+
+### Not — Mahal/Kalem Eşlemesi
+Onay kalemleri (mek_onay_kalemleri) zaten `mahal_maddesi_idleri` dizi alanına sahipti; Daire Tipi Malzeme Listesi bu referansı kullanarak hesaplıyor. Kullanıcı Onay Detay sayfasında her kalem için ilgili mahal maddelerini seçtikçe matris dolmaya başlıyor. (UI'da mahal seçici henüz Onay Detay'a eklenmedi — bir sonraki iterasyonda eklenebilir.)

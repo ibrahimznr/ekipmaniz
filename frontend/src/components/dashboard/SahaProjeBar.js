@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Layers, FileText, Factory, MapPin, AlertCircle, Gauge, FileBarChart, ClipboardCheck } from 'lucide-react';
+import { Layers, FileText, Factory, MapPin, AlertCircle, Gauge, FileBarChart, ClipboardCheck, FolderOpen } from 'lucide-react';
 
 const ITEMS = [
   { key: 'bloklar',     path: '/mek/bloklar',      label: 'Mek. Bloklar',   icon: Layers,       color: 'text-sky-700',    bg: 'from-sky-50 to-sky-100/50',       hover: 'hover:border-sky-400',    border: 'border-sky-200' },
@@ -14,6 +14,7 @@ const ITEMS = [
   { key: 'ncr',         path: '/mek/uygunsuzluk',  label: 'Uygunsuzluklar', icon: AlertCircle,  color: 'text-red-700',    bg: 'from-red-50 to-red-100/50',       hover: 'hover:border-red-400',    border: 'border-red-200' },
   { key: 'testler',     path: '/mek/testler',      label: 'Testler',        icon: Gauge,        color: 'text-amber-700',  bg: 'from-amber-50 to-amber-100/50',   hover: 'hover:border-amber-400',  border: 'border-amber-200' },
   { key: 'malzeme-onay',path: '/mek/onay',         label: 'Malzeme Onayı',  icon: ClipboardCheck,color: 'text-emerald-700',bg: 'from-emerald-50 to-emerald-100/50',hover:'hover:border-emerald-400',border:'border-emerald-200' },
+  { key: 'mahal',       path: '/mek/mahal-listesi',label: 'Mahal Listesi',  icon: FolderOpen,   color: 'text-lime-700',   bg: 'from-lime-50 to-lime-100/50',     hover: 'hover:border-lime-400',   border: 'border-lime-200' },
   { key: 'raporlar',    path: '/mek/raporlar',     label: 'Mek. Raporlar',  icon: FileBarChart, color: 'text-slate-700',  bg: 'from-slate-50 to-slate-100/50',   hover: 'hover:border-slate-400',  border: 'border-slate-200' },
 ];
 
@@ -24,7 +25,7 @@ export default function SahaProjeBar() {
       <h2 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-3 px-1">
         Saha &amp; Proje Birarada
       </h2>
-      <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory sm:grid sm:grid-cols-4 lg:grid-cols-8 sm:overflow-visible" data-testid="saha-proje-bar-items">
+      <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory sm:grid sm:grid-cols-4 lg:grid-cols-9 sm:overflow-visible" data-testid="saha-proje-bar-items">
         {ITEMS.map((it) => {
           const Ico = it.icon;
           return (
