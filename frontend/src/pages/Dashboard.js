@@ -24,6 +24,7 @@ import MekNcrWidget from '@/components/dashboard/widgets/MekNcrWidget';
 import VocabularyWidget from '@/components/dashboard/widgets/VocabularyWidget';
 import CekilisKombinasyonWidget from '@/components/dashboard/widgets/CekilisKombinasyonWidget';
 import HafizaOyunuWidget from '@/components/dashboard/widgets/HafizaOyunuWidget';
+import BirIslemWidget from '@/components/dashboard/widgets/BirIslemWidget';
 import StokDetayWidget from '@/components/dashboard/widgets/StokDetayWidget';
 import { DashboardProjectProvider } from '@/context/DashboardProjectContext';
 import { Trash2 } from 'lucide-react';
@@ -45,6 +46,7 @@ const UTILITY_WIDGETS = [
   { key: 'vocabulary', label: 'İngilizce Kelime', color: 'bg-rose-500', adminOnly: true },
   { key: 'cekilis', label: 'Çekilişler', color: 'bg-purple-500', adminOnly: true },
   { key: 'hafiza', label: 'Hafıza Oyunu', color: 'bg-fuchsia-500', adminOnly: true },
+  { key: 'birIslem', label: 'Bir İşlem', color: 'bg-amber-500', adminOnly: true },
 ];
 
 const Dashboard = () => {
@@ -166,6 +168,7 @@ const Dashboard = () => {
                 {visible.vocabulary !== false && <VocabularyWidget />}
                 {visible.cekilis !== false && <CekilisKombinasyonWidget />}
                 {visible.hafiza !== false && <HafizaOyunuWidget />}
+                {visible.birIslem !== false && <BirIslemWidget />}
               </div>
             </section>
           )}

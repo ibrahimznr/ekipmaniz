@@ -55,6 +55,7 @@ import DrawDetailPage from '@/pages/cekilis/DrawDetailPage';
 import DrawResultsPage from '@/pages/cekilis/DrawResultsPage';
 import VocabularyPage from '@/pages/cekilis/VocabularyPage';
 import MindReaderGame from '@/pages/cekilis/MindReaderGame';
+import BirIslemPage from '@/pages/cekilis/BirIslemPage';
 
 // Metraj
 import MetrajCetveli from '@/pages/MetrajCetveli';
@@ -317,6 +318,14 @@ function App() {
               element={
                 <AdminRoute>
                   <MindReaderGame />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/bir-islem"
+              element={
+                <AdminRoute>
+                  <BirIslemPage />
                 </AdminRoute>
               }
             />

@@ -765,3 +765,35 @@ Mekanik Tesisat'ın temeli: blokları/katları/daireleri modellemek, mekanik tes
 
 ### Not — Mahal/Kalem Eşlemesi
 Onay kalemleri (mek_onay_kalemleri) zaten `mahal_maddesi_idleri` dizi alanına sahipti; Daire Tipi Malzeme Listesi bu referansı kullanarak hesaplıyor. Kullanıcı Onay Detay sayfasında her kalem için ilgili mahal maddelerini seçtikçe matris dolmaya başlıyor. (UI'da mahal seçici henüz Onay Detay'a eklenmedi — bir sonraki iterasyonda eklenebilir.)
+
+## 30 Kasım 2026 — Dashboard: "Bir İşlem" Oyunu (TRT tarzı)
+### Yapı
+- **Sayfa**: `/app/frontend/src/pages/cekilis/BirIslemPage.js` — route `/bir-islem` (Admin only, mevcut 3 oyunla aynı koruma).
+- **Widget**: `BirIslemWidget.js` — mevcut Hafıza Oyunu kartıyla aynı yapı (border-l-4 + gradient + 3 cell stats + Oyna butonu). Amber/Orange/Rose renk paleti.
+- **Dashboard.js** `UTILITY_WIDGETS`'a `birIslem` eklendi, "Kişisel Gelişim & Eğlence" bölümünde 4. kart olarak görünüyor.
+- **Backend / DB / API / puan YOK** — tamamen istemci tarafı.
+
+### Oyun mantığı
+- 6 sayı: 5× rastgele (1–9, tekrar eder) + 1× {25,50,75,100}. Karıştırılır.
+- Hedef: 101–999 arası. **Her soru çözücü tarafından doğrulanır**; çözülemezse yeniden üretilir (`genSolvableQuestion`, maks 400 deneme, pratikte ilk denemede bulur).
+- **Çözücü**: DFS, oyunla aynı kurallar (negatif/sıfır yok, bölme tam, a+b=b+a tekrarı yok, ×1/÷1 atlanır). 50 soru üretim testi: **50/50 çözülebilir, 237 ms**.
+- Örnek: `[7,4,5,2,2,75] → 451` → `11×82=902, 902÷2=451` çözümü bulur.
+
+### Oynanış
+- Sayı kutusu → işlem → ikinci sayı akışı. Aynı kutuya tekrar dokunuş seçimi kaldırır.
+- Kullanılmış kutular soluk ve devre dışı, line-through. Kurallar ihlal edilirse 2 saniyelik toast (Sonuç sıfır/eksi olamaz | Tam bölünmüyor).
+- **Süre: sabit 60 sn**, ayar UI'ı yok. `Date.now() - startedAt` ile hesaplanır — sekme arka plana alınıp gelince kalan süre doğru görünür. Son 10 sn'de kırmızı yanıp söner.
+- **Geri al** / **Baştan başla** (süreyi sıfırlamaz).
+- **Kazanma**: sonuç hedefe eşit → süre durur, konfeti CSS animasyonu (harici kütüphanesiz), "X saniyede bitirdin", "Aynı sayılarla" / "Yeni soru" düğmeleri.
+- **Süre doldu**: tüm düğmeler kilitli, "En yakın sonucun: Y" (hiç adım yoksa gösterilmez), "Çözümü göster" düğmesi yalnızca burada.
+
+### Çevrimdışı
+- Service worker (`src/service-worker.js`) `precacheAndRoute(self.__WB_MANIFEST)` ile build çıktısının tamamını önbelleğe alır → yeni sayfa webpack bundle'ına dahil olduğu için uçak modunda otomatik açılır. SW değişikliği gerekmedi.
+
+### Kabul kriterleri
+- ✅ 50 soru üretildi, hepsinin gerçek bir çözümü var (ör. 451 için 5 adımlık çözüm).
+- ✅ 1−25 → "Sonuç sıfır veya eksi olamaz" (screenshot ile doğrulandı).
+- ✅ 4÷3 → "Tam bölünmüyor" (screenshot ile doğrulandı).
+- ✅ Süre ayarı/değiştirici UI'da hiçbir yerde yok.
+- ✅ Mobile 390px tek ekrana sığıyor, butonlar ≥48 px.
+- ✅ Mevcut 3 oyun sayfasına dokunulmadı; dashboard grid otomatik 4 karta genişledi.
