@@ -430,21 +430,21 @@ const Layout = ({ children }) => {
             )}
           </button>
 
-          {/* Çekiliş Dropdown - Only for admin */}
+          {/* Ekstralar Dropdown - Only for admin */}
           {user.role === 'admin' && (
           <div className="pt-2 border-t border-gray-200 mt-2">
             <button
               onClick={() => setCekilisOpen(!cekilisOpen)}
               className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition-all duration-200 ${
-                location.pathname.startsWith('/cekilis') || location.pathname === '/kelime-havuzu' || location.pathname === '/zeka-oyunu'
+                location.pathname.startsWith('/cekilis') || location.pathname === '/kelime-havuzu' || location.pathname === '/zeka-oyunu' || location.pathname === '/bir-islem'
                   ? 'bg-gradient-to-r from-purple-600 to-purple-700 text-white shadow-md'
                   : 'text-gray-700 hover:bg-gray-100'
               } ${!sidebarOpen ? 'justify-center' : ''}`}
-              title={!sidebarOpen ? 'Çekiliş' : ''}
+              title={!sidebarOpen ? 'Ekstralar' : ''}
               data-testid="nav-cekilis"
             >
               <Trophy className={`h-5 w-5 flex-shrink-0 ${
-                location.pathname.startsWith('/cekilis') || location.pathname === '/kelime-havuzu' || location.pathname === '/zeka-oyunu'
+                location.pathname.startsWith('/cekilis') || location.pathname === '/kelime-havuzu' || location.pathname === '/zeka-oyunu' || location.pathname === '/bir-islem'
                   ? 'text-white' : 'text-purple-500'
               }`} />
               {sidebarOpen && (
@@ -493,6 +493,18 @@ const Layout = ({ children }) => {
                 >
                   <Brain className="h-4 w-4 flex-shrink-0" />
                   <span className="text-sm">{t('nav.mindGames')}</span>
+                </button>
+                <button
+                  onClick={() => navigate('/bir-islem')}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 ${
+                    location.pathname === '/bir-islem'
+                      ? 'bg-purple-100 text-purple-700'
+                      : 'text-gray-600 hover:bg-gray-100'
+                  }`}
+                  data-testid="nav-bir-islem"
+                >
+                  <Calculator className="h-4 w-4 flex-shrink-0" />
+                  <span className="text-sm">Bir İşlem</span>
                 </button>
               </div>
             )}
@@ -643,10 +655,10 @@ const Layout = ({ children }) => {
                 );
               })}
 
-              {/* Çekiliş Section - Only for admin */}
+              {/* Ekstralar Section - Only for admin */}
               {user.role === 'admin' && (
               <div className="pt-2 border-t border-gray-200 mt-2">
-                <p className="px-3 py-1 text-xs font-semibold text-purple-600 uppercase">Çekiliş</p>
+                <p className="px-3 py-1 text-xs font-semibold text-purple-600 uppercase">Ekstralar</p>
                 <Button
                   variant={location.pathname === '/cekilis' ? 'default' : 'ghost'}
                   onClick={() => {
@@ -685,6 +697,19 @@ const Layout = ({ children }) => {
                 >
                   <Brain className="h-5 w-5 mr-3" />
                   Zeka Oyunları
+                </Button>
+                <Button
+                  variant={location.pathname === '/bir-islem' ? 'default' : 'ghost'}
+                  onClick={() => {
+                    navigate('/bir-islem');
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`w-full justify-start h-12 ${location.pathname === '/bir-islem'
+                    ? 'bg-gradient-to-r from-purple-600 to-purple-700 text-white'
+                    : 'text-gray-700 hover:bg-gray-100'}`}
+                >
+                  <Calculator className="h-5 w-5 mr-3" />
+                  Bir İşlem
                 </Button>
               </div>
               )}
