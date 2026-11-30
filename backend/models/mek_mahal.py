@@ -18,6 +18,9 @@ class MekMahalMaddesiBase(BaseModel):
     mahal_adi: str                                # ör. "BANYO", "MUTFAK", "SALON"
     sira_no: int = 0                              # dosya içindeki sıralama
     aciklama: Optional[str] = None                # imalat/malzeme kısa tarifi (parse edildi)
+    poz_no: Optional[str] = None                  # TOKİ birim fiyat poz numarası (ör. "15.300.1004")
+    bolum: Optional[str] = None                   # bölüm/kategori (ör. "Sıhhi Tesisat", "Isıtma")
+    projede_var: str = "Evet"                     # "Evet" / "Hayir" — Hayır ise eksik onay raporundan çıkar
 
 
 class MekMahalMaddesiCreate(MekMahalMaddesiBase):
@@ -30,6 +33,9 @@ class MekMahalMaddesiUpdate(BaseModel):
     mahal_adi: Optional[str] = None
     sira_no: Optional[int] = None
     aciklama: Optional[str] = None
+    poz_no: Optional[str] = None
+    bolum: Optional[str] = None
+    projede_var: Optional[str] = None
 
 
 class MekMahalMaddesi(MekMahalMaddesiBase):

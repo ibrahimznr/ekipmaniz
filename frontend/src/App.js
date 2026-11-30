@@ -43,6 +43,7 @@ import MekBelgeTakibiPage from '@/pages/MekBelgeTakibiPage';
 import MekMahalListesiPage from '@/pages/MekMahalListesiPage';
 import MekDaireTipiMalzemePage from '@/pages/MekDaireTipiMalzemePage';
 import MekSevkiyatPage from '@/pages/MekSevkiyatPage';
+import MekCihazListesiPage from '@/pages/MekCihazListesiPage';
 import BekleyenIslemler from '@/pages/BekleyenIslemler';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import OfflineBanner from '@/components/OfflineBanner';
@@ -265,6 +266,7 @@ function App() {
             <Route path="/mek/mahal-listesi" element={<MekMahalListesiPage />} />
             <Route path="/mek/daire-tipi-malzeme" element={<MekDaireTipiMalzemePage />} />
             <Route path="/mek/sevkiyat" element={<MekSevkiyatPage />} />
+            <Route path="/mek/cihazlar" element={<MekCihazListesiPage />} />
             <Route path="/bekleyen-islemler" element={<BekleyenIslemler />} />
             <Route
               path="/ayarlar"

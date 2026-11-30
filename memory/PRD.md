@@ -826,3 +826,19 @@ Onay kalemleri (mek_onay_kalemleri) zaten `mahal_maddesi_idleri` dizi alanına s
 
 ### Not — Faz 4 Tamamlandı
 Faz 4'ün son parçası bitti. Geriye kalan: Cihaz Listesi → Ekipmanlar entegrasyonu (P1), haftalık belge takibi e-postasının gerçeğe çıkarılması (P1), çevrimdışı mimari entegrasyonu (P2).
+
+## 30 Kasım 2026 — FAZ 4 Tam Bitiş: Cihaz Listesi + Kabul Kriterleri Kapanışı
+### Cihaz Listesi (Mekanik Ekipmanlar)
+- **Backend** `mek_cihaz.py` + model `mek_cihazlar` koleksiyonu: cihaz_turu (Hidrofor/Kazan/AkumulasyonTanki/GenlesmeTanki/Isi Pompasi/Esanjor/Boyler/Pompa/Fan/Jenerator/Klima/Vana/Diger), cihaz_adi, marka, model, kapasite_metni (ör. "V=2000 Lt"), adet, blok_id (Mek. Bloklar'a bağlı), mahal_adi, basincli_kap, son_kontrol_tarihi, sonraki_kontrol_tarihi, seri_no.
+- Endpointler: CRUD + `GET /cihazlar/ozet?proje_id=` basınçlı kaplar için {Gecerli, 60Gun, 30Gun, Gecmis, Yok} sayaçları + kontrol durumu otomatik hesaplama (bugünden kalan gün). Basınçlı kap seçilip sonraki tarih eksikse bugünden +365 gün varsayılır.
+- **Frontend** `MekCihazListesiPage` (`/mek/cihazlar`): proje+blok+basınçlı filtreleri, 5 hücreli özet kart (toplam/geçmiş/30g/60g/geçerli), modal (tür+adet+kapasite+blok+mahal, basınçlı kap switch ile tarih alanları açılır), kart üstünde durum rozeti.
+- **SahaProjeBar**: 10. kart "Cihaz Listesi" (Wrench, orange). Grid 10→11 sütun.
+
+### Kabul kriterlerinin kapanışı
+1. ✅ **Mahal `.docx` + Projede var=Hayır**: Mahal maddesine `projede_var` ("Evet"/"Hayır") + `poz_no` + `bolum` alanları eklendi. Modal'da Select ile değiştirilebilir, kartta "Projede yok" rozeti görünür, `/mek/onay/eksik-onay` endpoint'i `projede_var != "Hayir"` filtresiyle çalışıyor (SALON mahalini Hayır yaptıktan sonra eksik onay 9→8'e düştü ✓).
+2. ✅ **İki markası reddedilen kalem**: Backend `_kullanilacak_marka` zaten None döndürüyordu; Daire Tipi matrisinde kırmızı **"Onaylı marka yok"** label'ı eklendi (durum=Reddedildi veya marka yoksa).
+3. ✅ **Belgesi dolmuş marka sevkiyata seçilirse**: `/sevkiyatlar/validate` endpoint'i canlı modal uyarısı veriyor; numune tutanağı PDF üretilebiliyor (31 KB, Türkçe karakter, imza alanları).
+4. ✅ **Daire tipi × daire adedi blok toplamı**: `/daire-tipi-malzeme?daire_adedi=A:20,B:10` parametresi + Excel export'ta "Blok Toplamı" sütunu ve "Daire Adedi" satırı. Frontend'de proje bazlı input + canlı matris toplamı.
+
+### Not — FAZ 4 Tamamen Bitti
+Mekanik Tesisat modülü FAZ 1-2-3-4'ün hepsi hazır (bloklar, paftalar+DXF viewer, imalat, NCR/test, malzeme onayı, mahal listesi, daire tipi malzeme, sevkiyat & numune + laboratuvar, cihaz listesi). Geriye kalan opsiyonlar: haftalık belge e-postası canlı (P1), mek modüllerinin çevrimdışı aware'e taşınması (P2), pendingFiles store aktifleştirmesi (P2).

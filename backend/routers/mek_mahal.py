@@ -328,6 +328,23 @@ async def import_mahal_docx(
 
 
 # ============== Daire Tipi Malzeme Listesi ==============
+def _parse_tip_adet(raw: Optional[str], tipler: List[str]) -> Dict[str, int]:
+    """'A:20,B:10' → {'A':20,'B':10}. Geçersiz değerler 0'a düşer."""
+    out: Dict[str, int] = {t: 0 for t in tipler}
+    if not raw:
+        return out
+    for pair in str(raw).split(","):
+        if ":" not in pair:
+            continue
+        k, v = pair.split(":", 1)
+        k = k.strip()
+        try:
+            out[k] = max(0, int(float(v.strip())))
+        except (ValueError, TypeError):
+            continue
+    return out
+
+
 async def _compute_daire_tipi_matrix(proje_id: str, firma_scope: Optional[str]) -> Dict[str, Any]:
     """
     Daire tipi × malzeme matrisini üretir. Her hücre: kullanılacak marka (onaylı, sırası en küçük).
@@ -420,15 +437,26 @@ async def _compute_daire_tipi_matrix(proje_id: str, firma_scope: Optional[str]) 
 
 
 @router.get("/daire-tipi-malzeme")
-async def daire_tipi_malzeme(proje_id: str = Query(...), user: dict = Depends(get_current_user)):
+async def daire_tipi_malzeme(
+    proje_id: str = Query(...),
+    daire_adedi: Optional[str] = Query(None, description="Tip başına adet, ör: A:20,B:10"),
+    user: dict = Depends(get_current_user),
+):
     require_permission(user, "mek_mahal_view")
-    return await _compute_daire_tipi_matrix(proje_id, _firma_scope(user))
+    data = await _compute_daire_tipi_matrix(proje_id, _firma_scope(user))
+    data["tip_adet"] = _parse_tip_adet(daire_adedi, data["tipler"])
+    return data
 
 
 @router.get("/daire-tipi-malzeme/excel")
-async def daire_tipi_malzeme_excel(proje_id: str = Query(...), user: dict = Depends(get_current_user)):
+async def daire_tipi_malzeme_excel(
+    proje_id: str = Query(...),
+    daire_adedi: Optional[str] = Query(None),
+    user: dict = Depends(get_current_user),
+):
     require_permission(user, "mek_mahal_view")
     data = await _compute_daire_tipi_matrix(proje_id, _firma_scope(user))
+    tip_adet = _parse_tip_adet(daire_adedi, data["tipler"])
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
 
@@ -437,23 +465,36 @@ async def daire_tipi_malzeme_excel(proje_id: str = Query(...), user: dict = Depe
     thin = Side(style="thin", color="BFBFBF")
     border = Border(left=thin, right=thin, top=thin, bottom=thin)
 
-    # 1) Özet sheet — tipler x malzeme matrisi
+    # 1) Özet sheet — tipler x malzeme matrisi + Blok Toplamı
     ws = wb.create_sheet("Özet")
+    has_adet = any(v for v in tip_adet.values())
     cols = ["Malzeme Cinsi", "Mahaller"] + data["tipler"]
+    if has_adet:
+        cols.append("Blok Toplamı")
     for ci, c in enumerate(cols, 1):
         cell = ws.cell(row=1, column=ci, value=c)
         cell.font = header_font
         cell.fill = header_fill
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         cell.border = border
-    for ri, row in enumerate(data["satirlar"], 2):
+    # Adet satırı (opsiyonel)
+    if has_adet:
+        ws.cell(row=2, column=1, value="Daire Adedi").font = Font(bold=True, italic=True)
+        for ti, t in enumerate(data["tipler"], 3):
+            ws.cell(row=2, column=ti, value=tip_adet.get(t) or 0).alignment = Alignment(horizontal="center")
+        data_row_start = 3
+    else:
+        data_row_start = 2
+    for ri, row in enumerate(data["satirlar"], data_row_start):
         ws.cell(row=ri, column=1, value=row["malzeme_cinsi"]).border = border
         ws.cell(row=ri, column=2, value=", ".join(row["mahaller"])).border = border
+        satir_toplam = 0
         for ti, t in enumerate(data["tipler"], 3):
             c = row["tipler"].get(t)
             val = ""
             if c:
                 val = f"{c.get('marka') or '-'} ({c.get('firma') or '-'})"
+                satir_toplam += int(tip_adet.get(t) or 0)
             cell = ws.cell(row=ri, column=ti, value=val)
             cell.border = border
             cell.alignment = Alignment(wrap_text=True, vertical="center")
@@ -461,6 +502,12 @@ async def daire_tipi_malzeme_excel(proje_id: str = Query(...), user: dict = Depe
                 cell.fill = PatternFill("solid", fgColor="E2EFDA")
             elif c and c.get("durum") == "Önerildi":
                 cell.fill = PatternFill("solid", fgColor="FFF2CC")
+        if has_adet:
+            tot_col = 3 + len(data["tipler"])
+            tot_cell = ws.cell(row=ri, column=tot_col, value=satir_toplam)
+            tot_cell.border = border
+            tot_cell.font = Font(bold=True)
+            tot_cell.alignment = Alignment(horizontal="center")
     ws.column_dimensions["A"].width = 42
     ws.column_dimensions["B"].width = 36
     for i, _ in enumerate(data["tipler"], 3):

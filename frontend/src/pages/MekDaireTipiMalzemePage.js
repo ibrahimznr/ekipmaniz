@@ -8,6 +8,8 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import Layout from '@/components/Layout';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -31,6 +33,7 @@ export default function MekDaireTipiMalzemePage() {
   const [projeId, setProjeId] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [adetByTip, setAdetByTip] = useState({});  // {A: 20, B: 10}
 
   useEffect(() => {
     (async () => {
@@ -43,21 +46,36 @@ export default function MekDaireTipiMalzemePage() {
     })();
   }, []);
 
+  const adetParam = () => {
+    const parts = Object.entries(adetByTip)
+      .filter(([, v]) => Number(v) > 0)
+      .map(([k, v]) => `${k}:${Number(v)}`);
+    return parts.length ? parts.join(',') : '';
+  };
+
   const load = useCallback(async () => {
     if (!projeId) return;
     setLoading(true);
     try {
-      const r = await axios.get(`${API}/api/mek/daire-tipi-malzeme?proje_id=${projeId}`, { headers: authHeader() });
+      const qp = new URLSearchParams({ proje_id: projeId });
+      const ap = adetParam();
+      if (ap) qp.append('daire_adedi', ap);
+      const r = await axios.get(`${API}/api/mek/daire-tipi-malzeme?${qp.toString()}`, { headers: authHeader() });
       setData(r.data);
+      // Backend'den gelen tip_adet'i ilk yüklemede UI'a yansıt
+      if (!Object.keys(adetByTip).length && r.data?.tip_adet) setAdetByTip(r.data.tip_adet);
     } catch (e) {
       toast.error(e.response?.data?.detail || 'Veri alınamadı');
     } finally { setLoading(false); }
-  }, [projeId]);
-  useEffect(() => { load(); }, [load]);
+  }, [projeId, adetByTip]);  // eslint-disable-line
+  useEffect(() => { load(); }, [projeId]);  // eslint-disable-line
 
   const downloadExcel = async () => {
     try {
-      const r = await fetch(`${API}/api/mek/daire-tipi-malzeme/excel?proje_id=${projeId}`, { headers: authHeader() });
+      const qp = new URLSearchParams({ proje_id: projeId });
+      const ap = adetParam();
+      if (ap) qp.append('daire_adedi', ap);
+      const r = await fetch(`${API}/api/mek/daire-tipi-malzeme/excel?${qp.toString()}`, { headers: authHeader() });
       if (!r.ok) throw new Error('indirilemedi');
       const b = await r.blob();
       const url = URL.createObjectURL(b);
@@ -99,6 +117,27 @@ export default function MekDaireTipiMalzemePage() {
 
         {loading && <p className="text-center text-sm text-slate-500">Yükleniyor…</p>}
 
+        {tipler.length > 0 && (
+          <Card data-testid="dt-adet-card">
+            <CardHeader className="pb-2"><CardTitle className="text-sm">Daire Adedi (Blok Toplamı için)</CardTitle></CardHeader>
+            <CardContent>
+              <div className="flex items-end gap-3 flex-wrap">
+                {tipler.map(t => (
+                  <div key={t} className="flex flex-col gap-1">
+                    <Label className="text-xs">Tip {t}</Label>
+                    <Input type="number" min={0} className="w-24 h-9"
+                      value={adetByTip[t] ?? ''}
+                      onChange={(e) => setAdetByTip({ ...adetByTip, [t]: e.target.value })}
+                      data-testid={`dt-adet-${t}`} />
+                  </div>
+                ))}
+                <Button size="sm" onClick={load} data-testid="dt-adet-uygula">Blok Toplamını Hesapla</Button>
+                <p className="text-xs text-slate-500">Adetler Excel'de "Blok Toplamı" sütununda ve "Daire Adedi" satırında görünür.</p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {data && (
           <>
             <Card>
@@ -130,30 +169,53 @@ export default function MekDaireTipiMalzemePage() {
                         <th className="border p-2 text-left w-64">Malzeme Cinsi</th>
                         <th className="border p-2 text-left w-40">Mahaller</th>
                         {tipler.map(t => (
-                          <th key={t} className="border p-2 text-center min-w-[160px]">Tip {t}</th>
+                          <th key={t} className="border p-2 text-center min-w-[160px]">
+                            Tip {t}
+                            {adetByTip[t] > 0 && <div className="text-[10px] font-normal text-slate-500">{adetByTip[t]} daire</div>}
+                          </th>
                         ))}
+                        {Object.values(adetByTip).some(v => Number(v) > 0) && (
+                          <th className="border p-2 text-center w-28 bg-emerald-50">Blok Toplamı</th>
+                        )}
                       </tr>
                     </thead>
                     <tbody>
-                      {satirlar.map((row, i) => (
+                      {satirlar.map((row, i) => {
+                        const hasAdet = Object.values(adetByTip).some(v => Number(v) > 0);
+                        let satirToplam = 0;
+                        tipler.forEach(t => {
+                          if (row.tipler[t] && Number(adetByTip[t]) > 0) satirToplam += Number(adetByTip[t]);
+                        });
+                        return (
                         <tr key={i} data-testid={`dt-row-${i}`}>
                           <td className="border p-2 align-top font-medium">{row.malzeme_cinsi}</td>
                           <td className="border p-2 align-top text-slate-600">{row.mahaller.join(', ')}</td>
                           {tipler.map(t => {
                             const c = row.tipler[t];
                             if (!c) return <td key={t} className="border p-2 text-center text-slate-300">—</td>;
+                            const isOnayliYok = c.durum === 'Reddedildi' || !c.marka;
                             return (
                               <td key={t} className="border p-2 align-top">
                                 <div className={`inline-block px-2 py-0.5 rounded border text-[11px] mb-1 ${DURUM_COLOR[c.durum] || ''}`}>
                                   {c.durum}
                                 </div>
-                                <div className="font-semibold">{c.marka || '—'}</div>
-                                <div className="text-slate-500">{c.firma || '—'}</div>
+                                {isOnayliYok ? (
+                                  <div className="font-semibold text-red-700">Onaylı marka yok</div>
+                                ) : (
+                                  <>
+                                    <div className="font-semibold">{c.marka || '—'}</div>
+                                    <div className="text-slate-500">{c.firma || '—'}</div>
+                                  </>
+                                )}
                               </td>
                             );
                           })}
+                          {hasAdet && (
+                            <td className="border p-2 text-center font-bold bg-emerald-50" data-testid={`dt-toplam-${i}`}>{satirToplam || '—'}</td>
+                          )}
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </CardContent>

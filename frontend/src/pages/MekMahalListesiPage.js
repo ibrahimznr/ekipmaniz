@@ -12,9 +12,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Upload, FileText, Trash2, Pencil, FolderOpen, LayoutGrid, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -31,7 +31,7 @@ export default function MekMahalListesiPage() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [dialog, setDialog] = useState(null); // {mode:'edit'|'new', data}
-  const [form, setForm] = useState({ daire_tipi: '', mahal_adi: '', aciklama: '' });
+  const [form, setForm] = useState({ daire_tipi: '', mahal_adi: '', aciklama: '', poz_no: '', bolum: '', projede_var: 'Evet' });
   const [replaceMode, setReplaceMode] = useState(true);
 
   // Projeleri yükle
@@ -84,11 +84,11 @@ export default function MekMahalListesiPage() {
   };
 
   const openEdit = (row) => {
-    setForm({ daire_tipi: row.daire_tipi || '', mahal_adi: row.mahal_adi || '', aciklama: row.aciklama || '' });
+    setForm({ daire_tipi: row.daire_tipi || '', mahal_adi: row.mahal_adi || '', aciklama: row.aciklama || '', poz_no: row.poz_no || '', bolum: row.bolum || '', projede_var: row.projede_var || 'Evet' });
     setDialog({ mode: 'edit', id: row.id });
   };
   const openNew = () => {
-    setForm({ daire_tipi: '', mahal_adi: '', aciklama: '' });
+    setForm({ daire_tipi: '', mahal_adi: '', aciklama: '', poz_no: '', bolum: '', projede_var: 'Evet' });
     setDialog({ mode: 'new' });
   };
   const closeDialog = () => setDialog(null);
@@ -102,6 +102,9 @@ export default function MekMahalListesiPage() {
           daire_tipi: form.daire_tipi || null,
           mahal_adi: form.mahal_adi.trim(),
           aciklama: form.aciklama || null,
+          poz_no: form.poz_no || null,
+          bolum: form.bolum || null,
+          projede_var: form.projede_var || 'Evet',
           sira_no: (rows[rows.length - 1]?.sira_no || 0) + 1,
         }, { headers: authHeader() });
         toast.success('Madde eklendi');
@@ -110,6 +113,9 @@ export default function MekMahalListesiPage() {
           daire_tipi: form.daire_tipi || null,
           mahal_adi: form.mahal_adi.trim(),
           aciklama: form.aciklama || null,
+          poz_no: form.poz_no || null,
+          bolum: form.bolum || null,
+          projede_var: form.projede_var || 'Evet',
         }, { headers: authHeader() });
         toast.success('Güncellendi');
       }
@@ -199,7 +205,12 @@ export default function MekMahalListesiPage() {
               {items.map(r => (
                 <div key={r.id} className="flex items-start gap-2 py-2 border-b last:border-0" data-testid={`mahal-row-${r.id}`}>
                   <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-sm">{r.mahal_adi}</div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold text-sm">{r.mahal_adi}</span>
+                      {r.poz_no && <Badge variant="outline" className="text-xs">Poz: {r.poz_no}</Badge>}
+                      {r.bolum && <Badge variant="outline" className="text-xs">{r.bolum}</Badge>}
+                      {r.projede_var === 'Hayir' && <Badge className="bg-slate-500 text-white text-xs">Projede yok</Badge>}
+                    </div>
                     {r.aciklama && <div className="text-xs text-slate-500 whitespace-pre-wrap mt-0.5">{r.aciklama}</div>}
                   </div>
                   <Button size="sm" variant="ghost" onClick={() => openEdit(r)} data-testid={`mahal-edit-${r.id}`}><Pencil className="h-3.5 w-3.5" /></Button>
@@ -223,6 +234,27 @@ export default function MekMahalListesiPage() {
               <div>
                 <Label>Mahal Adı *</Label>
                 <Input value={form.mahal_adi} onChange={e => setForm(f => ({ ...f, mahal_adi: e.target.value }))} placeholder="BANYO, MUTFAK..." data-testid="mahal-adi-input" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Poz No</Label>
+                  <Input value={form.poz_no} onChange={e => setForm(f => ({ ...f, poz_no: e.target.value }))} placeholder="15.300.1004" data-testid="mahal-poz" />
+                </div>
+                <div>
+                  <Label>Bölüm</Label>
+                  <Input value={form.bolum} onChange={e => setForm(f => ({ ...f, bolum: e.target.value }))} placeholder="Sıhhi Tesisat" data-testid="mahal-bolum" />
+                </div>
+              </div>
+              <div className="flex items-center gap-3 p-2 bg-slate-50 rounded">
+                <Label className="!m-0 text-sm">Projede var mı?</Label>
+                <Select value={form.projede_var} onValueChange={(v) => setForm(f => ({ ...f, projede_var: v }))}>
+                  <SelectTrigger className="w-28 h-8" data-testid="mahal-projede-var"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Evet">Evet</SelectItem>
+                    <SelectItem value="Hayir">Hayır</SelectItem>
+                  </SelectContent>
+                </Select>
+                {form.projede_var === 'Hayir' && <span className="text-xs text-slate-600">Eksik onay raporuna girmez.</span>}
               </div>
               <div>
                 <Label>Açıklama (imalat/malzeme)</Label>

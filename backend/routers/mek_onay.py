@@ -864,8 +864,12 @@ async def eksik_onay(
     """
     require_permission(user, "mek_onay_view")
     scope = _firma_scope(user)
-    # Tüm aktif mahal maddeleri (projede_var == Evet) bu projeden
-    mflt: dict = {"proje_id": proje_id, "is_deleted": {"$ne": True}, "projede_var": "Evet"}
+    # Aktif mahal maddeleri: projede_var alanı "Hayir" olmayan her şey "Evet" sayılır (eski kayıtlarda alan yok)
+    mflt: dict = {
+        "proje_id": proje_id,
+        "is_deleted": {"$ne": True},
+        "projede_var": {"$ne": "Hayir"},
+    }
     if scope:
         mflt["firma_adi"] = scope
     maddeler = await db.mek_mahal_maddeleri.find(mflt).to_list(10000)
