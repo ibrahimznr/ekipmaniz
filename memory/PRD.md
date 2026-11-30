@@ -696,3 +696,13 @@ Mekanik Tesisat'ın temeli: blokları/katları/daireleri modellemek, mekanik tes
 - ⚪ P2: Offline foto/dosya kuyruğu (pendingFiles IndexedDB).
 - ⚪ P2: Legacy formları `offlineAwareRequest`'e taşıma.
 - ⚪ P3: Object Storage'a legacy medya göçü.
+
+## 14 Kasım 2026 — Backend FAZ 1-4 Regresyon & Güvenlik Düzeltmeleri
+### Testing agent ile 24 test — 23 geçti / 1 geçti+fix yapıldı
+- ✅ FIX-1 (CRITICAL): `_firma_scope` artık non-admin+firma_adi boş kullanıcı için `__NO_FIRMA_DENY__` sentinel dönüyor (5 router + mekanik_tesisat.py) → kullanıcı diğer firmaların verisini göremez.
+- ✅ FIX-2 (HIGH): `assert_same_firma` eklendi → NCR/Test/Bulk-Floor POST'ta cross-firm yazım 403.
+- ✅ FIX-3 (MEDIUM): NCR PUT'ta `durum` ve `onem` enum validasyonu → geçersiz değer 400.
+- ✅ FIX-4: AdminUserCreate/Update'e `firma_adi` eklendi; UserResponse firma_adi dönüyor.
+- ✅ FIX-5 (HIGH, 2. tur): `GET /api/users` 500 → `created_at` eksik eski docs KeyError veriyordu, now `datetime.now(utc)` fallback. Admin user list UI tekrar çalışıyor.
+- 🟡 Bırakılanlar (bu turda yapılmadı):
+  • `_firma_scope` hâlâ 5 router'da duplicate — services/permissions.firma_scope'a konsolide edilebilir (DRY).

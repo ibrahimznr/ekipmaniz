@@ -1,0 +1,37 @@
+{
+  "summary": "Targeted re-verification of iteration_23 open findings (FIX-1..FIX-4) only. 18/19 tests pass. FIX-1 (no-firma sentinel), FIX-2 (cross-firm NCR/test/bulk-floor write 403), FIX-3 (NCR durum/onem 400 validation), FIX-4 (firma_adi persisted on admin create/update) all VERIFIED. New finding: GET /api/users (admin user list) returns 500 because of 2 legacy user docs missing created_at, so the 'firma_adi visible in admin list' part of FIX-4 could not be verified via API (verified via DB instead).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/users", "issue": "500 Internal Server Error - KeyError 'created_at' in get_users (routers/users.py) because users test_viewer_441675@test.local (id 8e7e823c-...) and test_viewer_50d0ee@example.com (id 6d69de1c-...) have no created_at field (leftovers from earlier test runs, likely direct DB inserts). Admin user management list is fully broken for the UI.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/users, PUT /api/users/{id}", "issue": "Response UserResponse omits firma_adi (returns None even when stored) - frontend won't see the saved value without refetch."},
+      {"endpoint": "/api/mekanik-tesisat (routers/mekanik_tesisat.py:112)", "issue": "_firma_scope still old version: returns None for non-admin with empty firma_adi -> such users see ALL firms' mekanik_tesisat inspections. Not migrated to the __NO_FIRMA_DENY__ sentinel / services.permissions.firma_scope."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_iter24_firma_fixes.py", "/app/test_reports/pytest/iter24.xml"],
+  "action_items": [
+    "Make get_users robust: use user.get('created_at') with fallback (e.g. datetime.now or make UserResponse.created_at Optional) so docs without created_at don't crash the list; optionally backfill created_at for the 2 legacy test_viewer_* users",
+    "Return firma_adi in UserResponse of admin_create_user / admin_update_user",
+    "Migrate routers/mekanik_tesisat.py _firma_scope to services.permissions.firma_scope (sentinel) for consistency"
+  ],
+  "critical_code_review_comments": [
+    "Duplicate _firma_scope defined in 5 routers although services.permissions.firma_scope exists - replace with central helper (DRY, prevents the mekanik_tesisat drift seen above).",
+    "assert_same_firma correctly blocks non-admin writes to projects with null/unknown firma (verified with nonexistent proje_id -> 403)."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter24_firma_fixes.py"],
+  "success_rate": {"backend": "95% (18/19)", "frontend": "N/A"},
+  "verified_fixes": {
+    "FIX-1": "PASS - no-firma inspector (given view perms) gets [] from /api/mek/bloklar, /api/mek/paftalar, /api/mek-imalat/kayitlar, /api/mek-ncr, /api/mek-test/kayitlar, /api/mek/onay-dosyalari while admin sees 2/1/0/4/4/1 rows; GET admin NCR/blok by id -> 404; stats summary 0; POST NCR -> 403. Note: endpoint is /api/mek-imalat/kayitlar (requires proje_id), not /api/mek/imalat; admin had 0 imalat rows in the probed project so imalat check is filter-level only.",
+    "FIX-2": "PASS - real inspector@example.com lacks mek_ncr_create/mek_test_create permissions, so its 403 is from require_permission, not the firma guard. Verified firma guard with a TEST_ DORA YAPI user granted create perms: POST /api/mek-ncr, /api/mek-test/kayitlar, /api/mek-test/kayitlar/bulk-floor to 'Test Proje' (Test Firma) -> 403 'kendi firmanızın projesini seçmelisiniz'; same to DORA YAPI EVLERİ -> 200 (firma_adi=DORA YAPI, bulk count=2); PUT admin NCR -> 404.",
+    "FIX-3": "PASS - durum='Keyfi' -> 400 'Geçersiz durum...', onem='HiperKritik' -> 400; all 4 valid onem and 4 valid durum -> 200, persisted.",
+    "FIX-4": "PARTIAL - firma_adi persisted on create ('' -> field absent; 'Test Firma' stored), PUT updates it and '' resets to null (DB-verified). Admin list visibility blocked by GET /api/users 500."
+  },
+  "seed_data_creation": "Created and deleted: 3 TEST users (test_nofirma_/test_firma_/test_dora_<run>@example.com), 1 TEST blok + NCRs + test kayitlar (soft-deleted via API). No seed/real data modified.",
+  "test_credentials": "admin@ekos.com/***KALDIRILDI***, inspector@example.com/***KALDIRILDI*** from /app/memory/test_credentials.md worked",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run tests/test_iter24_firma_fixes.py with -p no:xdist (order-dependent). Admin user CRUD is /api/users (not /api/auth/admin/users); permissions via PUT /api/auth/admin/users/{id}/permissions. aslankral has only rapor_view/mekanik_view perms.",
+  "rca of the issue": "GET /api/users 500: routers/users.py get_users does user['created_at'] unguarded; two inspector docs in db.users lack created_at -> KeyError for whole list."
+}

@@ -334,6 +334,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
 
       // Upload files if any
       if (selectedFiles.length > 0 && raporId) {
+        const token = localStorage.getItem('token');
         for (const file of selectedFiles) {
           const fileFormData = new FormData();
           fileFormData.append('file', file);

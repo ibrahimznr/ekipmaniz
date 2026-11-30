@@ -36,6 +36,14 @@ async def get_users(current_user: dict = Depends(get_current_user)):
     
     result = []
     for user in users:
+        created = user.get("created_at")
+        if isinstance(created, str):
+            try:
+                created = datetime.fromisoformat(created)
+            except ValueError:
+                created = datetime.now(timezone.utc)
+        elif created is None:
+            created = datetime.now(timezone.utc)
         result.append(UserResponse(
             id=user["id"],
             username=user.get("username", user["email"].split("@")[0]),
@@ -49,7 +57,7 @@ async def get_users(current_user: dict = Depends(get_current_user)):
             dogum_tarihi=user.get("dogum_tarihi"),
             profil_resmi=user.get("profil_resmi"),
             telefon=user.get("telefon"),
-            created_at=datetime.fromisoformat(user["created_at"]) if isinstance(user["created_at"], str) else user["created_at"]
+            created_at=created
         ))
     
     return result
@@ -93,6 +101,7 @@ async def admin_create_user(user_data: AdminUserCreate, current_user: dict = Dep
         username=user.username,
         email=user.email,
         role=user.role,
+        firma_adi=user_data.firma_adi or None,
         email_verified=user.email_verified,
         created_at=user.created_at
     )
@@ -139,13 +148,22 @@ async def admin_update_user(user_id: str, user_data: AdminUserUpdate, current_us
     
     updated_user = await db.users.find_one({"id": user_id}, {"_id": 0, "password": 0})
     
+    created = updated_user.get("created_at")
+    if isinstance(created, str):
+        try:
+            created = datetime.fromisoformat(created)
+        except ValueError:
+            created = datetime.now(timezone.utc)
+    elif created is None:
+        created = datetime.now(timezone.utc)
     return UserResponse(
         id=updated_user["id"],
         username=updated_user.get("username", updated_user["email"].split("@")[0]),
         email=updated_user["email"],
         role=updated_user["role"],
+        firma_adi=updated_user.get("firma_adi"),
         email_verified=updated_user.get("email_verified", False),
-        created_at=datetime.fromisoformat(updated_user["created_at"]) if isinstance(updated_user["created_at"], str) else updated_user["created_at"]
+        created_at=created
     )
 
 @router.delete("/{user_id}")
