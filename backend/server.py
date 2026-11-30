@@ -63,6 +63,7 @@ from routers import (
     mek_ncr_test_router,
     mek_onay_router,
     mek_mahal_router,
+    mek_sevkiyat_router,
 )
 
 ROOT_DIR = Path(__file__).parent
@@ -126,6 +127,7 @@ app.include_router(mek_imalat_router)
 app.include_router(mek_ncr_test_router)
 app.include_router(mek_onay_router)
 app.include_router(mek_mahal_router)
+app.include_router(mek_sevkiyat_router)
 
 # CORS Middleware
 app.add_middleware(

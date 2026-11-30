@@ -797,3 +797,32 @@ Onay kalemleri (mek_onay_kalemleri) zaten `mahal_maddesi_idleri` dizi alanına s
 - ✅ Süre ayarı/değiştirici UI'da hiçbir yerde yok.
 - ✅ Mobile 390px tek ekrana sığıyor, butonlar ≥48 px.
 - ✅ Mevcut 3 oyun sayfasına dokunulmadı; dashboard grid otomatik 4 karta genişledi.
+
+## 30 Kasım 2026 — FAZ 4 Bitişi: Sevkiyat, Numune ve Laboratuvar
+### Backend
+- Modeller: `mek_sevkiyat.py` → `MekSevkiyat` (proje_id, tarih, irsaliye_no, onay_kalemi_id, marka_sira + marka/firma snapshot'ı, miktar, birim, parti_lot_no, belge_kontrolu status, kabul_durumu, teslim_alan, fotolar[]), `MekNumune` (sevkiyat_id, numune_tarihi, alinan_miktar, muhur_no, sahit_numune{var,saklama_yeri}, laboratuvar_adi, istenen_deneyler[], rapor_no/tarihi, sonuc, rapor_pdf, ncr_id).
+- Router `mek_sevkiyat.py` prefix `/api/mek`:
+  - **Marka doğrulama**: `POST /sevkiyatlar/validate` — teslim tarihi+kalem+marka alıp Dolmus/OnaysizMarka/YokBilinmiyor/Gecerli döner; UI öncesinde kırmızı/sarı uyarı üretir.
+  - Sevkiyat CRUD + foto yükleme/indirme (irsaliye/etiket, max 20 MB, JPG/PNG/WEBP). Kayıt sırasında `belge_kontrolu` snapshot'ı otomatik hesaplanır; tarih güncellemesinde yeniden hesaplanır.
+  - Numune CRUD + rapor PDF yükleme/indirme (max 30 MB PDF).
+  - **Tutanak PDF**: `GET /numuneler/{id}/tutanak` — reportlab + LiberationSans ile Türkçe destekli "Numune Alma Tutanağı" üretir (Proje, Firma, Malzeme, Marka, İrsaliye, Teslim/Lot/Miktar, Mühür no, Şahit, Lab, Deneyler + Yüklenici/Kontrol imza alanları).
+  - **Red → NCR**: `POST /numuneler/{id}/red-ncr` — sonuc=UygunDegil ise sevkiyatı "Red" günceller + `mek_ncr` koleksiyonuna "Uygun değil laboratuvar raporu" başlığıyla NCR açar; numune.ncr_id dolar.
+- Firma izolasyonu: `assert_same_firma` ile cross-firm yazım engelli, `_firma_scope` sentinel ile boş firma görünmez.
+
+### Frontend
+- `MekSevkiyatPage` (`/mek/sevkiyat`) — Sekme 1: **Sevkiyatlar**, Sekme 2: **Numune / Laboratuvar**.
+  - Sevkiyat modalı: kalem seçince markalar dolar; her seçimde **canlı validate** (`/validate`) → onaysız/dolmuş marka için modal içinde **kırmızı uyarı**, geçerli belgede yeşil onay. Kayıt öncesi kırmızı uyarıda ek `confirm` sorar.
+  - Kart: marka + firma + kabul rozeti + **belge kontrol rozeti** (Belge geçerli / dolmuş / onaysız marka), kabul durumu Select'ten anında değiştirilir, foto yükleme input'u, numune ekleme butonu, soft-delete.
+  - Numune kartı: sonuç Select (Bekleniyor/Uygun/UygunDegil), **Tutanak** (PDF indirir), **Rapor** (yükle)/Göster (yeni sekmede açar), UygunDegil olunca **Red + NCR** butonu açılır.
+- SahaProjeBar: 10. kart olarak **Sevkiyat** (Truck, indigo), grid 9→10 sütun.
+- Route `App.js`'te.
+
+### Kabul kriterleri — doğrulandı
+- ✅ Validate: Belgesi 41 gün önce dolmuş marka için `Dolmus` + kırmızı uyarı.
+- ✅ Create: Sevkiyat kaydında `belge_kontrolu: "Dolmus"` snapshot'ı saklandı.
+- ✅ Tutanak PDF: 31 KB, 1 sayfa, Türkçe karakter + imza alanları doğru.
+- ✅ Red→NCR: `sonuc=UygunDegil` → sevkiyat `Red`, `mek_ncr` kaydı oluşturuldu, ncr_id numuneye bağlandı.
+- ✅ Frontend desktop + mobile (390px) her iki sekme sorunsuz render oldu.
+
+### Not — Faz 4 Tamamlandı
+Faz 4'ün son parçası bitti. Geriye kalan: Cihaz Listesi → Ekipmanlar entegrasyonu (P1), haftalık belge takibi e-postasının gerçeğe çıkarılması (P1), çevrimdışı mimari entegrasyonu (P2).
