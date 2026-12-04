@@ -124,6 +124,11 @@ async def export_excel_selected(request: ExcelExportRequest, current_user: dict 
     # Admin dışı kullanıcılar sadece kendi firmalarının raporlarını export edebilir
     if current_user.get("role") != "admin" and current_user.get("firma_adi"):
         raporlar = [r for r in raporlar if r.get("firma") == current_user["firma_adi"]]
+    # Strict deny eklemesi: firma_adi boş non-admin → sentinel → hiçbir rapor eşleşmez
+    from services.permissions import firma_scope
+    _scp = firma_scope(current_user)
+    if _scp is not None:
+        raporlar = [r for r in raporlar if r.get("firma") == _scp]
     
     if not raporlar:
         raise HTTPException(status_code=404, detail="Seçilen raporlar bulunamadı")
@@ -163,6 +168,8 @@ async def export_excel_filtered(request: FilteredExcelExportRequest, current_use
     # Admin dışı kullanıcılar sadece kendi firmalarının raporlarını export edebilir
     if current_user.get("role") != "admin" and current_user.get("firma_adi"):
         query["firma"] = current_user["firma_adi"]
+    from services.permissions import apply_firma_scope
+    apply_firma_scope(query, current_user, "firma")
     
     raporlar = await db.raporlar.find(query, {"_id": 0}).to_list(10000)
     
@@ -472,6 +479,8 @@ async def export_excel(current_user: dict = Depends(get_current_user)):
     query = {"is_deleted": {"$ne": True}}
     if current_user.get("role") != "admin" and current_user.get("firma_adi"):
         query["firma"] = current_user["firma_adi"]
+    from services.permissions import apply_firma_scope
+    apply_firma_scope(query, current_user, "firma")
     raporlar = await db.raporlar.find(query, {"_id": 0}).to_list(10000)
     
     wb = Workbook()

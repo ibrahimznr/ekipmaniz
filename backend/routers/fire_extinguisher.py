@@ -25,9 +25,8 @@ COLLECTION = "fire_ext_inspections"
 
 
 def _firma_scope(current_user: dict) -> Optional[str]:
-    if current_user.get("role") == "admin":
-        return None
-    return current_user.get("firma_adi")
+    from services.permissions import firma_scope
+    return firma_scope(current_user)
 
 
 @router.post("", status_code=201)

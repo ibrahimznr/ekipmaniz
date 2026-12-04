@@ -110,10 +110,8 @@ async def get_default_checklist(current_user: dict = Depends(get_current_user)):
 # ────────────────────── Firma İzolasyonu ──────────────────────
 
 def _firma_scope(current_user: dict) -> Optional[str]:
-    if current_user.get("role") == "admin":
-        return None
-    fa = current_user.get("firma_adi")
-    return fa if fa else "__NO_FIRMA_DENY__"
+    from services.permissions import firma_scope
+    return firma_scope(current_user)
 
 
 # ────────────────────── CRUD ──────────────────────

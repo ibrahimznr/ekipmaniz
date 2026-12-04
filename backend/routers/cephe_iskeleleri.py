@@ -11,13 +11,14 @@ router = APIRouter(prefix="/cephe-iskeleleri", tags=["Cephe İskeleleri"])
 async def _user_scope_project_ids(current_user: dict):
     """
     Admin dışı kullanıcılar için, kullanıcının firma_adi'sine bağlı proje_id listesini döndürür.
-    Admin veya firma_adi'si olmayan kullanıcı için None döner (filtre uygulanmaz).
+    Admin için None döner (filtre uygulanmaz). firma_adi boş non-admin için
+    boş liste döner (deny-by-default: hiçbir iskele görünmez).
     """
     if current_user.get("role") == "admin":
         return None
     firma = current_user.get("firma_adi")
     if not firma:
-        return None
+        return []  # deny-by-default
     projeler = await db.projeler.find({"firma_adi": firma}, {"_id": 0, "id": 1}).to_list(10000)
     return [p["id"] for p in projeler]
 

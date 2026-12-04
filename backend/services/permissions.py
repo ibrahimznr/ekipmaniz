@@ -124,6 +124,24 @@ def firma_scope(user: dict):
     return fa
 
 
+def apply_firma_scope(flt: dict, user: dict, field_name: str = "firma_adi") -> dict:
+    """Bir Mongo filtresine firma scope'u uygular ve değiştirilen filtreyi döndürür.
+    - Admin → filtreye dokunmaz.
+    - firma_adi dolu non-admin → `flt[field_name] = <firma>`.
+    - firma_adi boş non-admin → `flt[field_name] = "__NO_FIRMA_DENY__"` (hiçbir kayıt dönmez; deny-by-default).
+
+    field_name parametresi legacy koleksiyonlar için: raporlar/makineler/excel `firma` kullanıyor;
+    mek_* ve iskele `firma_adi` kullanıyor.
+    TODO(firma-migration): Legacy koleksiyonlarda alan adı "firma" iken kullanıcı tarafında
+    "firma_adi". İleride normalize edilerek `firma_adi`'ya göç (trim + case-fold + Türkçe
+    karakter) yapılmalı. Bu sırada eşleşmeyen kayıtlar için migrasyon raporu üretilecek.
+    """
+    scope = firma_scope(user)
+    if scope is not None:
+        flt[field_name] = scope
+    return flt
+
+
 def assert_same_firma(user: dict, firma_adi):
     """Non-admin bir kullanıcı sadece kendi firmasının projelerine yazmalı.
     `firma_adi` None ise 403.
@@ -138,3 +156,20 @@ def assert_same_firma(user: dict, firma_adi):
             status_code=403,
             detail="Bu işlem için kendi firmanızın projesini seçmelisiniz."
         )
+
+
+def user_write_firma(user: dict, requested_firma_adi=None):
+    """Yeni kayıt oluştururken document'e yazılacak firma_adi'yı belirler.
+    - Admin: `requested_firma_adi` varsa onu, yoksa None kullanır (admin tüm firmalara kayıt atabilir).
+    - Non-admin: her zaman kendi `user.firma_adi`'sını kullanır; `requested_firma_adi` yoksayılır.
+    firma_adi boş non-admin kullanıcı için `__NO_FIRMA_DENY__` döner (kayıt pratik olarak kimliksiz kalır;
+    çağıran endpoint 403 vermelidir).
+    """
+    if not user:
+        return _NO_FIRMA_DENY
+    if user.get("role") == "admin":
+        return requested_firma_adi
+    fa = user.get("firma_adi")
+    if not fa:
+        return _NO_FIRMA_DENY
+    return fa

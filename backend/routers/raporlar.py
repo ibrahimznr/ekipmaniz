@@ -136,6 +136,9 @@ async def get_rapor(rapor_id: str, current_user: dict = Depends(get_current_user
     # Admin dışındaki kullanıcılar sadece kendi firmalarının raporlarını görebilir
     if current_user.get("role") != "admin" and current_user.get("firma_adi"):
         query["firma"] = current_user["firma_adi"]
+    # NOT: deny-by-default için apply_firma_scope kullan (firma_adi boş non-admin → __NO_FIRMA_DENY__)
+    from services.permissions import apply_firma_scope
+    apply_firma_scope(query, current_user, "firma")
     rapor = await db.raporlar.find_one(query, {"_id": 0})
     if not rapor:
         raise HTTPException(status_code=404, detail="Rapor bulunamadı")
@@ -386,6 +389,8 @@ async def bulk_pdf_raporlar(
     bulk_query = {"id": {"$in": rapor_ids}, "is_deleted": {"$ne": True}}
     if current_user.get("role") != "admin" and current_user.get("firma_adi"):
         bulk_query["firma"] = current_user["firma_adi"]
+    from services.permissions import apply_firma_scope
+    apply_firma_scope(bulk_query, current_user, "firma")
     raporlar_raw = await db.raporlar.find(bulk_query, {"_id": 0}).to_list(100)
     if not raporlar_raw:
         raise HTTPException(status_code=404, detail="Seçilen raporlar bulunamadı")
@@ -546,6 +551,8 @@ async def zip_export_raporlar(
     zip_query = {"id": {"$in": rapor_ids}, "is_deleted": {"$ne": True}}
     if current_user.get("role") != "admin" and current_user.get("firma_adi"):
         zip_query["firma"] = current_user["firma_adi"]
+    from services.permissions import apply_firma_scope
+    apply_firma_scope(zip_query, current_user, "firma")
     raporlar = await db.raporlar.find(zip_query, {"_id": 0}).to_list(100)
     
     if not raporlar:

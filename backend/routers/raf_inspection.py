@@ -38,10 +38,9 @@ RISK_COLORS = {0: colors.HexColor("#22c55e"), 1: colors.HexColor("#f97316"), 2: 
 
 
 def _firma_scope(current_user: dict) -> Optional[str]:
-    """Admin olmayan kullanıcılar sadece kendi firmalarını görür."""
-    if current_user.get("role") == "admin":
-        return None
-    return current_user.get("firma_adi")
+    """Merkezi `services.permissions.firma_scope` için ince sarıcı."""
+    from services.permissions import firma_scope
+    return firma_scope(current_user)
 
 
 @router.post("", status_code=201)

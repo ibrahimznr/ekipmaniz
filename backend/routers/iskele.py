@@ -331,6 +331,8 @@ async def get_iskele_bilesenleri(
     query = {"is_deleted": {"$ne": True}}
     if current_user.get("role") != "admin" and current_user.get("firma_adi"):
         query["firma_adi"] = current_user.get("firma_adi")
+    from services.permissions import apply_firma_scope
+    apply_firma_scope(query, current_user, "firma_adi")
     
     bilesenleri = await db.iskele_bilesenleri.find(query, {"_id": 0}).to_list(limit)
     return bilesenleri
@@ -393,6 +395,8 @@ async def get_iskele_bileseni(
     query = {"id": bilesen_id, "is_deleted": {"$ne": True}}
     if current_user.get("role") != "admin" and current_user.get("firma_adi"):
         query["firma_adi"] = current_user["firma_adi"]
+    from services.permissions import apply_firma_scope
+    apply_firma_scope(query, current_user, "firma_adi")
     bilesen = await db.iskele_bilesenleri.find_one(query, {"_id": 0})
     if not bilesen:
         raise HTTPException(status_code=404, detail="İskele bileşeni bulunamadı")
@@ -410,6 +414,8 @@ async def update_iskele_bileseni(
     exist_query = {"id": bilesen_id, "is_deleted": {"$ne": True}}
     if current_user.get("role") != "admin" and current_user.get("firma_adi"):
         exist_query["firma_adi"] = current_user["firma_adi"]
+    from services.permissions import apply_firma_scope
+    apply_firma_scope(exist_query, current_user, "firma_adi")
     existing = await db.iskele_bilesenleri.find_one(exist_query, {"_id": 0})
     if not existing:
         raise HTTPException(status_code=404, detail="İskele bileşeni bulunamadı")
@@ -483,6 +489,8 @@ async def export_iskele_excel(current_user: dict = Depends(get_current_user)):
     query = {"is_deleted": {"$ne": True}}
     if current_user.get("role") != "admin" and current_user.get("firma_adi"):
         query["firma_adi"] = current_user.get("firma_adi")
+    from services.permissions import apply_firma_scope
+    apply_firma_scope(query, current_user, "firma_adi")
     
     bilesenleri = await db.iskele_bilesenleri.find(query, {"_id": 0}).to_list(1000)
     
@@ -566,6 +574,9 @@ def _build_iskele_query(
     query: Dict[str, Any] = {}
     if current_user.get("role") == "viewer" and current_user.get("firma_adi"):
         query["firma_adi"] = current_user.get("firma_adi")
+    from services.permissions import apply_firma_scope
+    if current_user.get("role") == "viewer":
+        apply_firma_scope(query, current_user, "firma_adi")
     if proje_id and proje_id != "all":
         query["proje_id"] = proje_id
     if firma_adi and firma_adi != "all":
@@ -1153,6 +1164,9 @@ async def _get_stok_detay_rows(current_user: dict) -> list:
     # Viewer rolü sadece kendi firmasının stoğunu görür
     if current_user.get("role") == "viewer" and current_user.get("firma_adi"):
         query["firma_adi"] = current_user.get("firma_adi")
+    from services.permissions import apply_firma_scope
+    if current_user.get("role") == "viewer":
+        apply_firma_scope(query, current_user, "firma_adi")
 
     pipeline = [
         {"$match": query},

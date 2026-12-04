@@ -67,10 +67,8 @@ DEFAULT_IS_KALEMLERI = [
 
 
 def _firma_scope(user: dict) -> Optional[str]:
-    if user.get("role") == "admin":
-        return None
-    fa = user.get("firma_adi")
-    return fa if fa else "__NO_FIRMA_DENY__"
+    from services.permissions import firma_scope
+    return firma_scope(user)
 
 
 def _clean(d: dict) -> dict:
