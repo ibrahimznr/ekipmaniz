@@ -67,7 +67,10 @@ async def update_makine(makine_id: str, makine_update: MakineUpdate, current_use
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
     
-    existing = await db.makineler.find_one({"id": makine_id}, {"_id": 0})
+    # Firma scope: admin dışı yalnız kendi firmasının makinelerini düzenler
+    lookup = {"id": makine_id}
+    apply_firma_scope(lookup, current_user, "firma")
+    existing = await db.makineler.find_one(lookup, {"_id": 0})
     if not existing:
         raise HTTPException(status_code=404, detail="Makine bulunamadı")
     
@@ -80,7 +83,10 @@ async def update_makine(makine_id: str, makine_update: MakineUpdate, current_use
     update_data = makine_update.model_dump(exclude_unset=True)
     update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
     
-    await db.makineler.update_one({"id": makine_id}, {"$set": update_data})
+    # Yazarken de firma scope uygula — başka firmaya dokunulmasın
+    update_filter = {"id": makine_id}
+    apply_firma_scope(update_filter, current_user, "firma")
+    await db.makineler.update_one(update_filter, {"$set": update_data})
     
     updated_makine = await db.makineler.find_one({"id": makine_id}, {"_id": 0})
     if isinstance(updated_makine.get('created_at'), str):

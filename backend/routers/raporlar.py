@@ -74,33 +74,30 @@ async def get_raporlar(
     
     user_firma = current_user.get("firma_adi")
     is_admin = current_user.get("role") == "admin"
-    if not is_admin and user_firma:
-        query["firma"] = user_firma
-    elif firma:
+    # Strict scope: non-admin firma_adi boşsa deny-by-default; ?firma= yalnızca admin için
+    from services.permissions import apply_firma_scope
+    if is_admin and firma:
         query["firma"] = firma
+    else:
+        apply_firma_scope(query, current_user, "firma")
     
     if arama:
         # ReDoS/regex-injection önlemek için kullanıcı girişini escape et
         arama_escaped = re.escape(arama)
-        if not is_admin and user_firma:
-            query["$and"] = [
-                {"firma": user_firma},
-                {"$or": [
-                    {"rapor_no": {"$regex": arama_escaped, "$options": "i"}},
-                    {"ekipman_adi": {"$regex": arama_escaped, "$options": "i"}},
-                    {"firma": {"$regex": arama_escaped, "$options": "i"}},
-                    {"seri_no": {"$regex": arama_escaped, "$options": "i"}},
-                    {"fiziki_qr_linki": {"$regex": arama_escaped, "$options": "i"}}
-                ]}
-            ]
+        existing_firma = query.get("firma")  # scope filtresinden geliyor (str veya sentinel)
+        or_block = [
+            {"rapor_no": {"$regex": arama_escaped, "$options": "i"}},
+            {"ekipman_adi": {"$regex": arama_escaped, "$options": "i"}},
+            {"firma": {"$regex": arama_escaped, "$options": "i"}},
+            {"seri_no": {"$regex": arama_escaped, "$options": "i"}},
+            {"fiziki_qr_linki": {"$regex": arama_escaped, "$options": "i"}}
+        ]
+        if existing_firma is not None:
+            # firma kapsamını koruyarak $or ekle
+            query.pop("firma", None)
+            query["$and"] = [{"firma": existing_firma}, {"$or": or_block}]
         else:
-            query["$or"] = [
-                {"rapor_no": {"$regex": arama_escaped, "$options": "i"}},
-                {"ekipman_adi": {"$regex": arama_escaped, "$options": "i"}},
-                {"firma": {"$regex": arama_escaped, "$options": "i"}},
-                {"seri_no": {"$regex": arama_escaped, "$options": "i"}},
-                {"fiziki_qr_linki": {"$regex": arama_escaped, "$options": "i"}}
-            ]
+            query["$or"] = or_block
     
     if kategori:
         query["kategori"] = kategori
@@ -282,10 +279,11 @@ async def update_rapor(
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Rapor düzenleme yetkiniz yok")
     
-    # Firma scope: admin dışı yalnız kendi firmasının raporlarını düzenleyebilir
+    # Firma scope: admin dışı yalnız kendi firmasının raporlarını düzenleyebilir;
+    # firma_adi boş non-admin için sentinel sayesinde HİÇBİR rapor bulunamaz.
     scope = {"id": rapor_id}
-    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
-        scope["firma"] = current_user["firma_adi"]
+    from services.permissions import apply_firma_scope
+    apply_firma_scope(scope, current_user, "firma")
     rapor = await db.raporlar.find_one(scope, {"_id": 0})
     if not rapor:
         raise HTTPException(status_code=404, detail="Rapor bulunamadı")
@@ -312,7 +310,10 @@ async def update_rapor(
 
     update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
     
-    await db.raporlar.update_one({"id": rapor_id}, {"$set": update_data})
+    # id + firma scope ile güncelle (başka firmayı etkileme)
+    update_filter = {"id": rapor_id}
+    apply_firma_scope(update_filter, current_user, "firma")
+    await db.raporlar.update_one(update_filter, {"$set": update_data})
     
     updated_rapor = await db.raporlar.find_one({"id": rapor_id}, {"_id": 0})
     if isinstance(updated_rapor['created_at'], str):
@@ -329,8 +330,8 @@ async def delete_rapor(rapor_id: str, current_user: dict = Depends(get_current_u
 
     # Firma scope: admin dışı yalnız kendi firmasının raporlarını silebilir
     scope = {"id": rapor_id, "is_deleted": {"$ne": True}}
-    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
-        scope["firma"] = current_user["firma_adi"]
+    from services.permissions import apply_firma_scope
+    apply_firma_scope(scope, current_user, "firma")
 
     # Soft delete — kayıt geri dönüşüm kutusuna taşınır
     now_iso = datetime.now(timezone.utc).isoformat()
