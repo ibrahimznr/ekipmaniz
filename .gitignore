@@ -104,3 +104,8 @@ frontend/node_modules/.cache/default-development/13.pack
 frontend/node_modules/.cache/default-development/16.pack_
 frontend/node_modules/.cache/default-development/23.pack
 frontend/node_modules/.cache/default-development/24.pack
+
+.env
+*.env
+node_modules/
+.emergent/
