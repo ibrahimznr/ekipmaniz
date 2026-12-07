@@ -112,3 +112,6 @@ node_modules/
 
 # Yerel test kimlik bilgileri (asla commit edilmez)
 .env.test
+
+# Kullanıcı yüklemeleri (kişisel veri olabilir; git'e girmez)
+/uploads/
