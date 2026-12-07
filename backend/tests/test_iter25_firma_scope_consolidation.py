@@ -1,5 +1,6 @@
 # Iteration 25: firma scope consolidation (services.permissions.firma_scope / apply_firma_scope) — deny-by-default,
 # cross-firm 404, admin sees all, legacy routers (raporlar/makineler/iskele/cephe) strict, iter23/24 regressions.
+from _helpers import insert_legacy_nofirma_user
 from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD, TEST_INSPECTOR_EMAIL, TEST_INSPECTOR_PASSWORD, TEST_NEW_USER_PASSWORD
 import os
 import uuid
@@ -136,11 +137,14 @@ def test_00_seed(admin):
 
 def test_01_create_users(admin):
     for creds, firma, key in ((NOFIRMA, "", "nofirma_id"), (DORA_T, DORA, "dora_id")):
-        r = admin.post(f"{BASE_URL}/api/users", json={"username": creds["email"].split("@")[0], "email": creds["email"],
-                                                      "password": creds["password"], "password_confirm": creds["password"],
-                                                      "role": "inspector", "firma_adi": firma})
-        assert r.status_code == 200, r.text
-        S[key] = r.json()["id"]
+        if firma:
+            r = admin.post(f"{BASE_URL}/api/users", json={"username": creds["email"].split("@")[0], "email": creds["email"],
+                                                          "password": creds["password"], "password_confirm": creds["password"],
+                                                          "role": "inspector", "firma_adi": firma})
+            assert r.status_code == 200, r.text
+            S[key] = r.json()["id"]
+        else:  # firmasız kullanıcı artık API ile oluşturulamıyor → legacy veri olarak DB'ye
+            S[key] = insert_legacy_nofirma_user(_DB, creds["email"], creds["password"])
         USERS.append(S[key])
         pr = admin.put(f"{BASE_URL}/api/auth/admin/users/{S[key]}/permissions", json={"permissions": ALL_VIEW})
         assert pr.status_code == 200, pr.text

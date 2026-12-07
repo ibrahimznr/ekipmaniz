@@ -15,6 +15,7 @@ import pytest
 import requests
 from pymongo import MongoClient
 
+from _helpers import insert_legacy_nofirma_user
 from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD, TEST_NEW_USER_PASSWORD
 
 BASE_URL = os.environ["REACT_APP_BACKEND_URL"].rstrip("/")
@@ -62,12 +63,15 @@ def setup():
     S["users"] = []
     for key, firma in (("insp_a", FIRMA_A), ("nofirma", "")):
         email = f"test_{key}_{RUN}@example.com"
-        r = admin.post(f"{API}/users", json={"username": f"test_{key}_{RUN}", "email": email,
-                                             "password": TEST_NEW_USER_PASSWORD,
-                                             "password_confirm": TEST_NEW_USER_PASSWORD,
-                                             "role": "inspector", "firma_adi": firma})
-        assert r.status_code == 200, r.text
-        uid = r.json()["id"]
+        if firma:
+            r = admin.post(f"{API}/users", json={"username": f"test_{key}_{RUN}", "email": email,
+                                                 "password": TEST_NEW_USER_PASSWORD,
+                                                 "password_confirm": TEST_NEW_USER_PASSWORD,
+                                                 "role": "inspector", "firma_adi": firma})
+            assert r.status_code == 200, r.text
+            uid = r.json()["id"]
+        else:  # legacy firmasız kullanıcı
+            uid = insert_legacy_nofirma_user(_DB, email, TEST_NEW_USER_PASSWORD, f"test_{key}_{RUN}")
         S["users"].append(uid)
         pr = admin.put(f"{API}/auth/admin/users/{uid}/permissions", json={"permissions": PERMS})
         assert pr.status_code == 200, pr.text

@@ -1,4 +1,5 @@
 # Iteration 24: verify iteration_23 open findings — firma isolation sentinel, cross-firm write 403, NCR durum/onem validation, admin user firma_adi
+from _helpers import insert_legacy_nofirma_user
 from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD, TEST_INSPECTOR_EMAIL, TEST_INSPECTOR_PASSWORD, TEST_NEW_USER_PASSWORD
 import os
 import uuid
@@ -102,11 +103,13 @@ def test_00_admin_seed_other_firm(admin):
 
 # ---------- FIX-4: admin user create/update firma_adi ----------
 def test_01_admin_create_user_no_firma(admin):
+    # Admin API artık firmasız non-admin kullanıcı oluşturmuyor
     r = admin.post(f"{BASE_URL}/api/users", json={"username": f"test_nofirma_{RUN}", "email": NOFIRMA["email"],
                                                   "password": NOFIRMA["password"], "password_confirm": NOFIRMA["password"],
                                                   "role": "inspector", "firma_adi": ""})
-    assert r.status_code == 200, r.text
-    STATE["nofirma_id"] = r.json()["id"]
+    assert r.status_code == 400, r.text
+    # Eski (legacy) firmasız kullanıcıyı doğrudan DB'ye ekle
+    STATE["nofirma_id"] = insert_legacy_nofirma_user(_DB, NOFIRMA["email"], NOFIRMA["password"], f"test_nofirma_{RUN}")
     CLEAN["users"].append(STATE["nofirma_id"])
     u = _DB.users.find_one({"id": STATE["nofirma_id"]})
     assert not u.get("firma_adi")
@@ -142,8 +145,8 @@ def test_02_admin_create_and_update_user_with_firma(admin):
     STATE["update_resp_firma"] = p.json().get("firma_adi")
     assert _DB.users.find_one({"id": uid})["firma_adi"] == "DORA YAPI"
     p = admin.put(f"{BASE_URL}/api/users/{uid}", json={"firma_adi": ""})
-    assert p.status_code == 200
-    assert _DB.users.find_one({"id": uid}).get("firma_adi") is None
+    assert p.status_code == 400, p.text  # inspector'ın firması boşaltılamaz
+    assert _DB.users.find_one({"id": uid}).get("firma_adi") == "DORA YAPI"  # değişmedi
     print(f"create resp firma_adi={STATE['create_resp_firma']!r}, update resp firma_adi={STATE['update_resp_firma']!r}")
 
 

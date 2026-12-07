@@ -7,8 +7,32 @@ import uuid
 from models import UserResponse, User
 from routers.auth import get_current_user, get_password_hash
 from database import db
+from services.firma_names import resolve_user_firma
 
 router = APIRouter(prefix="/users", tags=["Users"])
+
+# İç rol kodları (değiştirmeyin): admin = Platform Yöneticisi (tüm firmalar), inspector = Müfettiş, viewer = Görüntüleyici
+VALID_ROLES = {"admin", "inspector", "viewer"}
+
+
+def _validate_role(role: str) -> str:
+    if role not in VALID_ROLES:
+        raise HTTPException(status_code=400, detail="Geçersiz rol")
+    return role
+
+
+async def _audit(tip: str, actor: dict, hedef: dict, **detay):
+    """Denetim kaydı (db.denetim_kayitlari). Şifre vb. hassas veri yazılmaz."""
+    await db.denetim_kayitlari.insert_one({
+        "id": str(uuid.uuid4()),
+        "tip": tip,
+        "tarih": datetime.now(timezone.utc).isoformat(),
+        "yapan_id": actor.get("id"),
+        "yapan_email": actor.get("email"),
+        "hedef_id": hedef.get("id"),
+        "hedef_email": hedef.get("email"),
+        **detay,
+    })
 
 # Admin User Create/Update Models
 class AdminUserCreate(BaseModel):
@@ -73,6 +97,10 @@ async def admin_create_user(user_data: AdminUserCreate, current_user: dict = Dep
     
     if len(user_data.password) < 6:
         raise HTTPException(status_code=400, detail="Şifre en az 6 karakter olmalıdır")
+
+    role = _validate_role(user_data.role)
+    # Firma zorunlu; yalnızca Platform Yöneticisi (admin) için boş olabilir
+    firma_adi = await resolve_user_firma(db, user_data.firma_adi, role)
     
     existing_email = await db.users.find_one({"email": user_data.email})
     if existing_email:
@@ -86,22 +114,22 @@ async def admin_create_user(user_data: AdminUserCreate, current_user: dict = Dep
         username=user_data.username,
         email=user_data.email,
         password=get_password_hash(user_data.password),
-        role=user_data.role,
+        role=role,
+        firma_adi=firma_adi,
         email_verified=True  # Admin oluşturduğu için doğrulanmış sayılır
     )
     
     doc = user.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
-    if user_data.firma_adi:
-        doc['firma_adi'] = user_data.firma_adi
     await db.users.insert_one(doc)
+    await _audit("kullanici_olusturuldu", current_user, doc, rol=role, firma_adi=firma_adi)
     
     return UserResponse(
         id=user.id,
         username=user.username,
         email=user.email,
         role=user.role,
-        firma_adi=user_data.firma_adi or None,
+        firma_adi=firma_adi,
         email_verified=user.email_verified,
         created_at=user.created_at
     )
@@ -130,12 +158,22 @@ async def admin_update_user(user_id: str, user_data: AdminUserUpdate, current_us
             raise HTTPException(status_code=400, detail="Bu email zaten kayıtlı")
         update_data["email"] = user_data.email
     
+    new_role = _validate_role(user_data.role) if user_data.role else existing_user.get("role")
     if user_data.role:
-        update_data["role"] = user_data.role
+        update_data["role"] = new_role
 
+    # Firma: gönderilmediyse mevcut değer korunur; sonuçta admin dışı rolde firma zorunlu
+    old_firma = existing_user.get("firma_adi") or None
     if user_data.firma_adi is not None:
-        update_data["firma_adi"] = user_data.firma_adi or None
+        new_firma = await resolve_user_firma(db, user_data.firma_adi, new_role)
+    else:
+        new_firma = old_firma  # gönderilmediyse olduğu gibi kalır
+        if new_role != "admin" and not new_firma:
+            raise HTTPException(status_code=400, detail="Firma seçimi zorunludur")
+    if new_firma != old_firma:
+        update_data["firma_adi"] = new_firma
     
+    # Şifre: boşsa değişmez
     if user_data.password:
         if user_data.password != user_data.password_confirm:
             raise HTTPException(status_code=400, detail="Şifreler eşleşmiyor")
@@ -145,6 +183,12 @@ async def admin_update_user(user_id: str, user_data: AdminUserUpdate, current_us
     
     if update_data:
         await db.users.update_one({"id": user_id}, {"$set": update_data})
+        if "firma_adi" in update_data:
+            await _audit("kullanici_firma_degisti", current_user, existing_user,
+                         eski_firma=old_firma, yeni_firma=new_firma)
+        if "role" in update_data and update_data["role"] != existing_user.get("role"):
+            await _audit("kullanici_rol_degisti", current_user, existing_user,
+                         eski_rol=existing_user.get("role"), yeni_rol=update_data["role"])
     
     updated_user = await db.users.find_one({"id": user_id}, {"_id": 0, "password": 0})
     

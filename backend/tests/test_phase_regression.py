@@ -1,4 +1,5 @@
 # Mekanik Tesisat FAZ 1-4 backend regression + firma isolation + RBAC + smoke tests
+from _helpers import insert_legacy_nofirma_user
 from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD, TEST_INSPECTOR_EMAIL, TEST_INSPECTOR_PASSWORD, TEST_NEW_USER_PASSWORD
 import io
 import os
@@ -8,7 +9,9 @@ from datetime import date, timedelta
 import openpyxl
 import pytest
 import requests
+from pymongo import MongoClient
 
+_DB = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
 ADMIN = {"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD}
 INSPECTOR = {"email": TEST_INSPECTOR_EMAIL, "password": TEST_INSPECTOR_PASSWORD}
@@ -340,8 +343,8 @@ class TestRBAC:
         email = f"test_nofirma_{RUN}@example.com"
         r = admin.post(f"{BASE_URL}/api/users", json={"username": f"TEST_nofirma_{RUN}", "email": email,
                                                        "password": TEST_NEW_USER_PASSWORD, "password_confirm": TEST_NEW_USER_PASSWORD, "role": "inspector"})
-        assert r.status_code == 200, r.text
-        uid = r.json()["id"]
+        assert r.status_code == 400, r.text  # firmasız non-admin API ile oluşturulamaz
+        uid = insert_legacy_nofirma_user(_DB, email, TEST_NEW_USER_PASSWORD, f"TEST_nofirma_{RUN}")
         CLEAN["users"].append(uid)
         p = admin.put(f"{BASE_URL}/api/auth/admin/users/{uid}/permissions", json={"permissions": {"mek_onay_view": False}})
         assert p.status_code == 200

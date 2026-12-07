@@ -64,6 +64,7 @@ from routers import (
     mek_mahal_router,
     mek_sevkiyat_router,
     mek_cihaz_router,
+    firmalar_router,
 )
 
 ROOT_DIR = Path(__file__).parent
@@ -113,6 +114,7 @@ api_router.include_router(duyurular_router)
 api_router.include_router(qr_router)
 api_router.include_router(ziyaretci_mesajlari_router)
 api_router.include_router(trash_router)
+api_router.include_router(firmalar_router)
 
 # Include the main API router
 app.include_router(api_router)
