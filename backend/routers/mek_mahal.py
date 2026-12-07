@@ -29,7 +29,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from database import db
 from models.mek_mahal import MekMahalMaddesiCreate, MekMahalMaddesiUpdate
 from routers.auth import get_current_user
-from services.permissions import require_permission
+from services.permissions import assert_same_firma, require_permission
 
 router = APIRouter(prefix="/api/mek", tags=["Mekanik Tesisat — Faz 4 (Mahal Listesi & Daire Tipi)"])
 
@@ -83,6 +83,7 @@ async def list_mahal(
 async def create_mahal(payload: MekMahalMaddesiCreate, user: dict = Depends(get_current_user)):
     require_permission(user, "mek_mahal_create")
     firma = await _project_firma(payload.proje_id)
+    assert_same_firma(user, firma)
     now = _now_iso()
     doc = {
         "id": str(uuid.uuid4()),
@@ -118,8 +119,7 @@ async def update_mahal(mid: str, payload: MekMahalMaddesiUpdate, user: dict = De
 async def delete_all_mahal(proje_id: str = Query(...), user: dict = Depends(get_current_user)):
     require_permission(user, "mek_mahal_create")
     firma = await _project_firma(proje_id)
-    if user.get("role") != "admin" and firma != user.get("firma_adi"):
-        raise HTTPException(403, "Kendi firmanızın projesi olmalı")
+    assert_same_firma(user, firma)
     flt = {"proje_id": proje_id, "is_deleted": {"$ne": True}}
     if firma:
         flt["firma_adi"] = firma
@@ -264,8 +264,7 @@ async def import_mahal_docx(
 ):
     require_permission(user, "mek_mahal_create")
     firma = await _project_firma(proje_id)
-    if user.get("role") != "admin" and firma != user.get("firma_adi"):
-        raise HTTPException(403, "Kendi firmanızın projesi olmalı")
+    assert_same_firma(user, firma)
 
     # Format kontrolü
     name = (file.filename or "").lower()

@@ -33,7 +33,7 @@ from models.mek_ncr_test import (
 )
 from routers.auth import get_current_user
 from services.object_storage import get_object, put_object
-from services.permissions import assert_same_firma, require_permission
+from services.permissions import apply_firma_scope, assert_same_firma, require_permission, require_write_firma
 from services.file_access import assert_storage_access, register_upload, require_upload_firma
 from services.rapor_pdf import _register_unicode_font
 
@@ -550,6 +550,8 @@ async def ncr_bulk_excel(ncr_ids: List[str], user: dict = Depends(get_current_us
 async def list_sablonlar(user: dict = Depends(get_current_user)):
     require_permission(user, "mek_test_view")
     scope = _firma_scope(user)
+    if user.get("role") != "admin" and not user.get("firma_adi"):
+        return []  # deny-by-default: firmasız kullanıcıya şablon da gösterilmez (sentinel için seed yapılmaz)
     # seed ayrı firma başına
     await _ensure_default_sablonlar(scope)
     flt = {"is_deleted": {"$ne": True}}
@@ -565,10 +567,10 @@ async def list_sablonlar(user: dict = Depends(get_current_user)):
 async def create_sablon(payload: TestSablonCreate, user: dict = Depends(get_current_user)):
     require_permission(user, "mek_test_create")
     now = datetime.now(timezone.utc).isoformat()
-    scope = _firma_scope(user)
     doc = {
         "id": str(uuid.uuid4()),
-        "firma_adi": scope,
+        # admin → firmasız (tüm firmalara açık) şablon; diğerleri → kendi firması (firmasız → 403)
+        "firma_adi": require_write_firma(user),
         "ad": payload.ad,
         "aktif": payload.aktif,
         "alanlar": payload.alanlar or {},
@@ -587,7 +589,9 @@ async def update_sablon(sid: str, payload: TestSablonCreate, user: dict = Depend
     upd["updated_at"] = datetime.now(timezone.utc).isoformat()
     if "kontrol_maddeleri" in upd:
         upd["kontrol_maddeleri"] = [m if isinstance(m, dict) else m.model_dump() for m in upd["kontrol_maddeleri"]]
-    r = await db.mek_test_sablonlari.update_one({"id": sid, "is_deleted": {"$ne": True}}, {"$set": upd})
+    # Firma scope: non-admin yalnızca kendi firmasının şablonunu değiştirebilir (ortak şablonlar yalnızca admin)
+    flt = apply_firma_scope({"id": sid, "is_deleted": {"$ne": True}}, user)
+    r = await db.mek_test_sablonlari.update_one(flt, {"$set": upd})
     if r.matched_count == 0:
         raise HTTPException(404, "Şablon bulunamadı")
     doc = await db.mek_test_sablonlari.find_one({"id": sid})
@@ -598,9 +602,12 @@ async def update_sablon(sid: str, payload: TestSablonCreate, user: dict = Depend
 @router.delete("/mek-test/sablonlar/{sid}")
 async def delete_sablon(sid: str, user: dict = Depends(get_current_user)):
     require_permission(user, "mek_test_create")
-    await db.mek_test_sablonlari.update_one(
-        {"id": sid}, {"$set": {"is_deleted": True, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    r = await db.mek_test_sablonlari.update_one(
+        apply_firma_scope({"id": sid, "is_deleted": {"$ne": True}}, user),
+        {"$set": {"is_deleted": True, "updated_at": datetime.now(timezone.utc).isoformat()}},
     )
+    if r.matched_count == 0:
+        raise HTTPException(404, "Şablon bulunamadı")
     return {"ok": True}
 
 

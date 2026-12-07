@@ -54,7 +54,7 @@ from models.mek_onay import (
 )
 from routers.auth import get_current_user
 from services.object_storage import build_upload_path, get_object, put_object
-from services.permissions import require_permission
+from services.permissions import require_permission, require_write_firma, scoped_proje
 
 router = APIRouter(prefix="/api/mek", tags=["Mekanik Tesisat — Faz 4 (Malzeme Onayı)"])
 
@@ -133,7 +133,8 @@ async def create_onay_dosyasi(
     require_permission(user, "mek_onay_create")
     doc = payload.model_dump()
     doc["id"] = str(uuid.uuid4())
-    doc["firma_adi"] = user.get("firma_adi")
+    proje = await scoped_proje(user, doc.get("proje_id"), {"_id": 0, "firma_adi": 1})
+    doc["firma_adi"] = require_write_firma(user, proje.get("firma_adi"))
     doc["is_deleted"] = False
     doc["created_at"] = _now_iso()
     doc["updated_at"] = doc["created_at"]

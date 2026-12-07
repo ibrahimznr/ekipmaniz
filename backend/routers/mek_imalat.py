@@ -23,7 +23,7 @@ from models.mek_imalat import (
 )
 from routers.auth import get_current_user
 from services.object_storage import build_upload_path, get_object, put_object
-from services.permissions import require_permission, scoped_proje
+from services.permissions import apply_firma_scope, require_permission, require_write_firma, scoped_proje
 from services.file_access import assert_storage_access, register_upload, require_upload_firma
 from services.rapor_pdf import _register_unicode_font
 
@@ -124,7 +124,9 @@ async def list_is_kalemleri(
     docs = await db.mek_is_kalemleri.find(flt).sort("sira", 1).to_list(500)
     # auto-seed: if proje_id's list is empty and user can create, seed
     if not docs and (user.get("role") == "admin" or user.get("permissions", {}).get("mek_imalat_create")):
-        await _seed_defaults(proje_id, user.get("firma_adi"))
+        proje = await db.projeler.find_one(apply_firma_scope({"id": proje_id}, user), {"_id": 0, "firma_adi": 1})
+        if proje:
+            await _seed_defaults(proje_id, proje.get("firma_adi"))
         docs = await db.mek_is_kalemleri.find(flt).sort("sira", 1).to_list(500)
     return [_clean(d) for d in docs]
 
@@ -137,7 +139,8 @@ async def create_is_kalemi(
     require_permission(user, "mek_imalat_create")
     doc = payload.model_dump()
     doc["id"] = str(uuid.uuid4())
-    doc["firma_adi"] = user.get("firma_adi")
+    proje = await scoped_proje(user, doc.get("proje_id"), {"_id": 0, "firma_adi": 1})
+    doc["firma_adi"] = require_write_firma(user, proje.get("firma_adi"))
     doc["is_deleted"] = False
     now = datetime.now(timezone.utc).isoformat()
     doc["created_at"] = now
@@ -242,10 +245,11 @@ async def upsert_kayit(
         )
         doc = await db.mek_imalat_kayitlari.find_one({"id": existing["id"]})
     else:
+        proje = await scoped_proje(user, payload.proje_id, {"_id": 0, "firma_adi": 1})
         doc = {
             **body,
             "id": str(uuid.uuid4()),
-            "firma_adi": user.get("firma_adi"),
+            "firma_adi": require_write_firma(user, proje.get("firma_adi")),
             "is_deleted": False,
             "created_at": now,
             "updated_at": now,
@@ -451,7 +455,7 @@ async def upload_vaziyet(
     else:
         doc = {
             "id": str(uuid.uuid4()), "proje_id": proje_id,
-            "firma_adi": user.get("firma_adi"),
+            "firma_adi": require_write_firma(user, proje.get("firma_adi")),
             "dosya_id": file_id, "storage_path": stored, "url": url,
             "dosya_adi": file.filename, "blok_konumlari": [],
             "created_at": now, "updated_at": now,

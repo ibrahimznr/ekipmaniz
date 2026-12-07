@@ -32,7 +32,7 @@ from models.mek_pafta import (
 )
 from routers.auth import get_current_user
 from services.object_storage import build_upload_path, get_object, put_object
-from services.permissions import require_permission
+from services.permissions import apply_firma_scope, require_permission, require_write_firma, scoped_proje
 from services.file_access import assert_storage_access, register_upload, require_upload_firma
 
 router = APIRouter(prefix="/api/mek", tags=["Mekanik Tesisat — Faz 1"])
@@ -108,7 +108,8 @@ async def create_blok(
     require_permission(user, "mek_blok_create")
     doc = payload.model_dump()
     doc["id"] = str(uuid.uuid4())
-    doc["firma_adi"] = user.get("firma_adi")
+    proje = await scoped_proje(user, doc.get("proje_id"), {"_id": 0, "firma_adi": 1})
+    doc["firma_adi"] = require_write_firma(user, proje.get("firma_adi"))
     doc["is_deleted"] = False
     doc["created_at"] = datetime.now(timezone.utc).isoformat()
     doc["updated_at"] = doc["created_at"]
@@ -116,7 +117,9 @@ async def create_blok(
 
     # Referans blok varsa katları/daireleri/aksları kopyala
     if doc.get("referans_blok_id"):
-        ref = await db.mek_bloklar.find_one({"id": doc["referans_blok_id"], "is_deleted": {"$ne": True}})
+        ref = await db.mek_bloklar.find_one(
+            apply_firma_scope({"id": doc["referans_blok_id"], "is_deleted": {"$ne": True}}, user)
+        )
         if ref:
             if not doc.get("katlar"):
                 doc["katlar"] = ref.get("katlar") or []
@@ -218,7 +221,8 @@ async def create_pafta(
         raise HTTPException(400, f"Geçersiz disiplin. Kabul edilen: {DISIPLIN_KEYS}")
     doc = payload.model_dump()
     doc["id"] = str(uuid.uuid4())
-    doc["firma_adi"] = user.get("firma_adi")
+    proje = await scoped_proje(user, doc.get("proje_id"), {"_id": 0, "firma_adi": 1})
+    doc["firma_adi"] = require_write_firma(user, proje.get("firma_adi"))
     doc["revizyonlar"] = []
     doc["gecerli_rev_no"] = None
     doc["is_deleted"] = False
