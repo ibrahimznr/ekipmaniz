@@ -34,6 +34,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import Layout from '@/components/Layout';
+import FirmaSelect from '@/components/admin/FirmaSelect';
 import { toast } from 'sonner';
 import { downloadExcel, downloadWithSaveDialog } from '@/utils/fileDownload';
 import { Plus, Trash2, Users, FolderTree, Shield, AlertCircle, FolderKanban, X, Eye, EyeOff, Gauge, ChevronRight, ArrowLeft, Building2, FileText, Save, Download, Upload, FileSpreadsheet, Loader2, Send, Check, Archive, HardDrive, FolderArchive, Database, FileJson, Image, Clock } from 'lucide-react';
@@ -84,9 +85,11 @@ const AdminPanel = () => {
   const [editingItem, setEditingItem] = useState(null);
   const [editType, setEditType] = useState(''); // 'user', 'kategori', 'proje', or 'kalibrasyon'
 
-  const [newUser, setNewUser] = useState({ username: '', email: '', password: '', password_confirm: '', role: 'viewer' });
+  const [newUser, setNewUser] = useState({ username: '', email: '', password: '', password_confirm: '', role: 'viewer', firma_adi: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
+  const [firmalar, setFirmalar] = useState([]);
+  const [confirmFirmaChange, setConfirmFirmaChange] = useState(false);
   const [newKategori, setNewKategori] = useState({ isim: '', aciklama: '', alt_kategoriler: [] });
   const [altKategoriInput, setAltKategoriInput] = useState('');
   const [newProje, setNewProje] = useState({
@@ -154,6 +157,23 @@ const AdminPanel = () => {
       toast.error('Kullanıcılar yüklenemedi');
     }
   };
+
+  const fetchFirmalar = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const response = await axios.get(`${API}/admin/firmalar`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setFirmalar((response.data?.firmalar || []).map((f) => f.ad));
+    } catch (error) {
+      toast.error('Firma listesi yüklenemedi');
+    }
+  };
+
+  useEffect(() => {
+    if (showUserDialog) fetchFirmalar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showUserDialog]);
 
   const fetchKategoriler = async () => {
     try {
@@ -269,16 +289,35 @@ const AdminPanel = () => {
     }
   };
 
-  const handleCreateUser = async () => {
+  // 'admin' = Platform Yöneticisi (tüm firmalar); diğer rollerde firma zorunlu
+  const userFirmaRequired = newUser.role !== 'admin';
+  const userFirmaMissing = userFirmaRequired && !(newUser.firma_adi || '').trim();
+
+  const handleCreateUser = () => {
+    if (userFirmaMissing) {
+      toast.error('Firma seçimi zorunludur');
+      return;
+    }
+    const newFirma = (newUser.firma_adi || '').trim();
+    if (editMode && editingItem && newFirma && newFirma !== (editingItem.firma_adi || '')) {
+      setConfirmFirmaChange(true);
+      return;
+    }
+    submitUser();
+  };
+
+  const submitUser = async () => {
     try {
       const token = localStorage.getItem('token');
+      const firmaAdi = (newUser.firma_adi || '').trim();
 
       if (editMode && editingItem) {
         // Update existing user
         const updateData = {
           username: newUser.username,
           email: newUser.email,
-          role: newUser.role
+          role: newUser.role,
+          firma_adi: firmaAdi
         };
 
         // Only include password if it's provided
@@ -293,7 +332,7 @@ const AdminPanel = () => {
         toast.success('Kullanıcı güncellendi');
       } else {
         // Create new user via admin endpoint
-        await axios.post(`${API}/users`, newUser, {
+        await axios.post(`${API}/users`, { ...newUser, firma_adi: firmaAdi }, {
           headers: { Authorization: `Bearer ${token}` },
         });
         toast.success('Kullanıcı oluşturuldu');
@@ -748,7 +787,8 @@ const AdminPanel = () => {
         email: item.email || '',
         password: '',
         password_confirm: '',
-        role: item.role || 'viewer'
+        role: item.role || 'viewer',
+        firma_adi: item.firma_adi || ''
       });
       setShowUserDialog(true);
     } else if (type === 'kategori') {
@@ -793,7 +833,7 @@ const AdminPanel = () => {
 
     if (type === 'user') {
       setShowUserDialog(false);
-      setNewUser({ username: '', email: '', password: '', password_confirm: '', role: 'viewer' });
+      setNewUser({ username: '', email: '', password: '', password_confirm: '', role: 'viewer', firma_adi: '' });
       setShowPassword(false);
       setShowPasswordConfirm(false);
     } else if (type === 'kategori') {
@@ -1278,9 +1318,25 @@ const AdminPanel = () => {
                             </h3>
                             <p className="text-xs text-gray-600 mb-1">@{u.username}</p>
                             <p className="text-xs text-gray-500 mb-2">{u.email}</p>
-                            <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium border ${getRoleBadgeColor(u.role)}`}>
-                              {getRoleLabel(u.role)}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium border ${getRoleBadgeColor(u.role)}`}>
+                                {getRoleLabel(u.role)}
+                              </span>
+                              {u.role !== 'admin' && !u.firma_adi && (
+                                <span
+                                  className="inline-block px-3 py-1 rounded-full text-xs font-medium border bg-orange-100 text-orange-800 border-orange-300"
+                                  data-testid={`user-no-firma-${u.id}`}
+                                >
+                                  Firma atanmamış
+                                </span>
+                              )}
+                            </div>
+                            {u.firma_adi && (
+                              <p className="mt-2 flex items-center gap-1 text-xs text-gray-600">
+                                <Building2 className="h-3 w-3 shrink-0" />
+                                <span className="truncate">{u.firma_adi}</span>
+                              </p>
+                            )}
                           </div>
                           {u.id !== user?.id && (
                             <div className="flex gap-1">
@@ -1731,6 +1787,7 @@ const AdminPanel = () => {
                 id="user-username"
                 type="text"
                 placeholder="kullaniciadi"
+                autoComplete="off"
                 value={newUser.username}
                 onChange={(e) => setNewUser({ ...newUser, username: e.target.value })}
                 data-testid="user-username-input"
@@ -1742,6 +1799,7 @@ const AdminPanel = () => {
                 id="user-email"
                 type="email"
                 placeholder="kullanici@email.com"
+                autoComplete="off"
                 value={newUser.email}
                 onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
                 data-testid="user-email-input"
@@ -1754,6 +1812,8 @@ const AdminPanel = () => {
               <div className="relative">
                 <Input
                   id="user-password"
+                  name="admin-user-new-password"
+                  autoComplete="new-password"
                   type={showPassword ? "text" : "password"}
                   placeholder="••••••••"
                   value={newUser.password}
@@ -1771,10 +1831,14 @@ const AdminPanel = () => {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="user-password-confirm">Şifre Tekrar</Label>
+              <Label htmlFor="user-password-confirm">
+                Şifre Tekrar {editMode && <span className="text-xs text-gray-500">(Şifre boşsa değişmez)</span>}
+              </Label>
               <div className="relative">
                 <Input
                   id="user-password-confirm"
+                  name="admin-user-new-password-confirm"
+                  autoComplete="new-password"
                   type={showPasswordConfirm ? "text" : "password"}
                   placeholder="••••••••"
                   value={newUser.password_confirm}
@@ -1804,12 +1868,26 @@ const AdminPanel = () => {
                 </SelectContent>
               </Select>
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="user-firma">
+                Firma {userFirmaRequired && <span className="text-red-600">*</span>}
+              </Label>
+              <FirmaSelect
+                value={newUser.firma_adi || ''}
+                onChange={(v) => setNewUser({ ...newUser, firma_adi: v })}
+                firmalar={firmalar}
+                required={userFirmaRequired}
+              />
+              {!userFirmaRequired && (
+                <p className="text-xs text-gray-500">Yönetici tüm firmaların verilerini görür; firma isteğe bağlıdır.</p>
+              )}
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => handleCloseDialog('user')} data-testid="cancel-user-button">
               İptal
             </Button>
-            <Button onClick={handleCreateUser} data-testid="submit-user-button">
+            <Button onClick={handleCreateUser} disabled={userFirmaMissing} data-testid="submit-user-button">
               {editMode ? 'Güncelle' : 'Oluştur'}
             </Button>
           </DialogFooter>
@@ -2367,6 +2445,29 @@ const AdminPanel = () => {
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
+      <AlertDialog open={confirmFirmaChange} onOpenChange={setConfirmFirmaChange}>
+        <AlertDialogContent data-testid="confirm-firma-change-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Building2 className="h-5 w-5 text-amber-600" />
+              Firma Değişikliği
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Bu kullanıcı artık yalnızca <strong>{(newUser.firma_adi || '').trim()}</strong> verilerini görecek. Devam edilsin mi?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="cancel-firma-change-button">Vazgeç</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => { setConfirmFirmaChange(false); submitUser(); }}
+              data-testid="confirm-firma-change-button"
+            >
+              Devam Et
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
