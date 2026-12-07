@@ -1,0 +1,351 @@
+# Firma izolasyonu — uç nokta envanteri
+
+Son güncelleme: 2026-12-07. Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
+sınıflandırıldı. Kural seti: CLAUDE.md → "Kalıcı kurallar" madde 1.
+
+Sütunlar:
+- **Kimlik:** uç nokta `Depends(get_current_user)` istiyor mu (✔) / kimlik doğrulamasız mı (—).
+- **Okuma scope:** fonksiyon (veya çağırdığı yardımcı) `firma_scope` / `apply_firma_scope` kullanıyor mu.
+- **Yazma firma:** yazan uçlarda `require_write_firma` / `user_write_firma` ya da scope'lu filtre kullanılıyor mu (– = GET).
+- **Durum:** ✅ denetlendi · ❌ eksik · ⚪ firma verisi yok (referans/kullanıcıya ait veri).
+
+Otomatik tarama "fonksiyon scope yardımcısını çağırıyor mu" sorusuna bakar; doğruluğu çapraz-firma testleri
+(`tests/test_isolation_matrix.py`) ile doğrulanır.
+
+| Router | Uç nokta | Metot | Kimlik | Okuma scope | Yazma firma | Durum | Not |
+|---|---|---|---|---|---|---|---|
+| arsiv | `/api/arsiv/progress/{task_id}` | GET | ✔ | – | – | ✅ | yalnızca platform admin |
+| arsiv | `/api/arsiv/start` | POST | ✔ | – | – | ✅ | yalnızca platform admin |
+| arsiv | `/api/arsiv/download/{task_id}` | GET | ✔ | – | – | ✅ | yalnızca platform admin |
+| auth | `/api/auth/register` | POST | — | – | – | ✅ | public (tasarım gereği) |
+| auth | `/api/auth/verify-email` | POST | — | – | – | ✅ | public (tasarım gereği) |
+| auth | `/api/auth/resend-code` | POST | — | – | – | ✅ | public (tasarım gereği) |
+| auth | `/api/auth/login` | POST | — | – | – | ✅ | public (tasarım gereği) |
+| auth | `/api/auth/me` | GET | ✔ | – | – | ⚪ |  |
+| auth | `/api/auth/logout` | POST | ✔ | – | – | ⚪ |  |
+| auth | `/api/auth/admin/pending-users` | GET | ✔ | – | – | ⚪ |  |
+| auth | `/api/auth/admin/pending-users/count` | GET | ✔ | – | – | ⚪ |  |
+| auth | `/api/auth/admin/pending-users/{user_id}/approve` | POST | ✔ | – | – | ⚪ |  |
+| auth | `/api/auth/admin/pending-users/{user_id}/reject` | DELETE | ✔ | – | – | ⚪ |  |
+| auth | `/api/auth/admin/users` | GET | ✔ | – | – | ⚪ |  |
+| auth | `/api/auth/admin/users/{user_id}/permissions` | PUT | ✔ | – | – | ⚪ |  |
+| auth | `/api/auth/profile` | PUT | ✔ | – | – | ⚪ |  |
+| auth | `/api/auth/change-password` | PUT | ✔ | – | – | ⚪ |  |
+| auth | `/api/auth/admin/bootstrap` | POST | — | – | – | ✅ | public (tasarım gereği) |
+| ayarlar | `/api/ayarlar/kullanici-sozlesmesi` | GET | — | – | – | ✅ | public (tasarım gereği) |
+| ayarlar | `/api/ayarlar/kullanici-sozlesmesi` | PUT | ✔ | – | – | ⚪ |  |
+| ayarlar | `/api/ayarlar/system-logo` | GET | — | – | – | ✅ | public (tasarım gereği) |
+| ayarlar | `/api/ayarlar/system-logo` | PUT | ✔ | – | – | ⚪ |  |
+| ayarlar | `/api/ayarlar/system-logo` | DELETE | ✔ | – | – | ⚪ |  |
+| ayarlar | `/api/ayarlar/social-links` | GET | — | – | – | ✅ | public (tasarım gereği) |
+| ayarlar | `/api/ayarlar/social-links` | PUT | ✔ | – | – | ⚪ |  |
+| backup | `/api/backup/export` | GET | ✔ | – | – | ✅ | yalnızca platform admin |
+| backup | `/api/backup/import` | POST | ✔ | – | – | ✅ | yalnızca platform admin |
+| cephe_iskeleleri | `/api/cephe-iskeleleri` | GET | ✔ | ✘ | – | ❌ | router'a özel proje-scope yardımcısı |
+| cephe_iskeleleri | `/api/cephe-iskeleleri/{iskele_id}` | GET | ✔ | ✘ | – | ❌ | router'a özel proje-scope yardımcısı |
+| cephe_iskeleleri | `/api/cephe-iskeleleri` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| cephe_iskeleleri | `/api/cephe-iskeleleri/{iskele_id}` | PUT | ✔ | ✘ | ✘ | ❌ |  |
+| cephe_iskeleleri | `/api/cephe-iskeleleri/{iskele_id}` | DELETE | ✔ | – | – | ✅ | yalnızca platform admin |
+| cephe_iskeleleri | `/api/cephe-iskeleleri/bulk-delete` | POST | ✔ | – | – | ✅ | yalnızca platform admin |
+| dashboard | `/api/dashboard/stats` | GET | ✔ | ✔ | – | ✅ |  |
+| dashboard | `/api/dashboard/storage-usage` | GET | ✔ | ✔ | – | ✅ |  |
+| dashboard | `/api/dashboard/storage-quota` | PUT | ✔ | – | – | ✅ | yalnızca platform admin |
+| draws | `/api/draws` | POST | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| draws | `/api/draws` | GET | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| draws | `/api/draws/{draw_id}` | GET | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| draws | `/api/draws/{draw_id}/participants` | POST | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| draws | `/api/draws/{draw_id}/participants/upload` | POST | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| draws | `/api/draws/{draw_id}/participants` | GET | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| draws | `/api/draws/{draw_id}/participants/{participant_id}` | DELETE | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| draws | `/api/draws/{draw_id}/execute` | POST | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| draws | `/api/draws/{draw_id}/results` | GET | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| draws | `/api/draws/{draw_id}/export` | GET | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| draws | `/api/draws/{draw_id}` | DELETE | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| duyurular | `/api/duyurular/latest` | GET | — | – | – | ⚪ |  |
+| duyurular | `/api/duyurular` | GET | ✔ | – | – | ⚪ |  |
+| duyurular | `/api/duyurular` | POST | ✔ | – | – | ⚪ |  |
+| duyurular | `/api/duyurular/{duyuru_id}` | PUT | ✔ | – | – | ⚪ |  |
+| duyurular | `/api/duyurular/{duyuru_id}` | DELETE | ✔ | – | – | ⚪ |  |
+| excel | `/api/excel/export` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| excel | `/api/excel/export-filtered` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| excel | `/api/excel/export-all` | GET | ✔ | ✔ | – | ✅ |  |
+| excel | `/api/excel/template` | GET | — | – | – | ⚪ |  |
+| excel | `/api/excel/import` | POST | ✔ | ✘ | ✘ | ❌ | firma Excel hücresinden alınıyor |
+| files | `/api/upload/{rapor_id}` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| files | `/api/uploads/{filename}` | GET | — | ✘ | – | ❌ | kimlik doğrulamasız; herkes dosya adını bilerek indirebilir |
+| files | `/api/dosyalar/{rapor_id}` | GET | ✔ | ✘ | – | ❌ |  |
+| files | `/api/dosyalar/{dosya_id}/indir` | GET | ✔ | ✘ | – | ❌ |  |
+| files | `/api/dosyalar/{dosya_id}` | DELETE | ✔ | ✘ | ✘ | ❌ |  |
+| fire_extinguisher | `/api/fire-extinguishers` | POST | ✔ | ✘ | ✔ | ✅ |  |
+| fire_extinguisher | `/api/fire-extinguishers` | GET | ✔ | ✔ | – | ✅ |  |
+| fire_extinguisher | `/api/fire-extinguishers/{inspection_id}` | GET | ✔ | ✔ | – | ✅ |  |
+| fire_extinguisher | `/api/fire-extinguishers/{inspection_id}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| fire_extinguisher | `/api/fire-extinguishers/{inspection_id}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| fire_extinguisher | `/api/fire-extinguishers/{inspection_id}/pdf` | GET | ✔ | ✔ | – | ✅ |  |
+| firmalar | `/api/admin/firmalar` | GET | ✔ | – | – | ✅ | yalnızca platform admin |
+| firmalar | `/api/admin/denetim-kayitlari` | GET | ✔ | – | – | ✅ | yalnızca platform admin |
+| gdraft | `/api/gdraft` | GET | ✔ | ✘ | – | ❌ |  |
+| gdraft | `/api/gdraft/{gdraft_id}` | GET | ✔ | ✘ | – | ❌ |  |
+| gdraft | `/api/gdraft` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| gdraft | `/api/gdraft/{gdraft_id}` | PUT | ✔ | ✘ | ✘ | ❌ |  |
+| gdraft | `/api/gdraft/{gdraft_id}` | DELETE | ✔ | ✘ | ✘ | ❌ |  |
+| gdraft | `/api/gdraft/{gdraft_id}/pdf` | GET | — | ✘ | – | ❌ |  |
+| iskele | `/api/iskele-bilesen-adlari` | GET | ✔ | – | – | ⚪ |  |
+| iskele | `/api/iskele-bilesen-adlari` | POST | ✔ | – | – | ⚪ |  |
+| iskele | `/api/iskele-bilesen-adlari/{bilesen_id}` | PUT | ✔ | – | – | ⚪ |  |
+| iskele | `/api/iskele-bilesen-adlari/{bilesen_id}` | DELETE | ✔ | – | – | ⚪ |  |
+| iskele | `/api/iskele-bilesen-adlari/template/excel` | GET | ✔ | – | – | ⚪ |  |
+| iskele | `/api/iskele-bilesen-adlari/bulk-upload` | POST | ✔ | – | – | ⚪ |  |
+| iskele | `/api/iskele-bilesen-adlari/bulk-create` | POST | ✔ | – | – | ⚪ |  |
+| iskele | `/api/iskele-bilesenleri` | GET | ✔ | ✔ | – | ✅ |  |
+| iskele | `/api/iskele-bilesenleri` | POST | ✔ | ✘ | ✔ | ✅ |  |
+| iskele | `/api/iskele-bilesenleri/filter-options` | GET | ✔ | ✔ | – | ✅ |  |
+| iskele | `/api/iskele-bilesenleri/{bilesen_id}` | GET | ✔ | ✔ | – | ✅ |  |
+| iskele | `/api/iskele-bilesenleri/{bilesen_id}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| iskele | `/api/iskele-bilesenleri/{bilesen_id}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| iskele | `/api/iskele-bilesenleri/bulk-delete` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| iskele | `/api/iskele-bilesenleri/excel/export` | GET | ✔ | ✔ | – | ✅ |  |
+| iskele | `/api/iskele-bilesenleri/export/zip` | GET | ✔ | ✔ | – | ✅ |  |
+| iskele | `/api/iskele-bilesenleri/export/status/{task_id}` | GET | ✔ | – | – | ✅ | yalnızca platform admin |
+| iskele | `/api/iskele-bilesenleri/export/download/{task_id}` | GET | ✔ | – | – | ✅ | yalnızca platform admin |
+| iskele | `/api/iskele-bilesenleri/excel/template` | GET | — | – | – | ⚪ |  |
+| iskele | `/api/iskele-bilesenleri/excel/import` | POST | ✔ | ✘ | ✔ | ✅ |  |
+| iskele | `/api/iskele-bilesenleri/stats/filtered` | GET | ✔ | ✔ | – | ✅ |  |
+| iskele | `/api/iskele-bilesenleri/stats/stok-detay` | GET | ✔ | ✔ | – | ✅ |  |
+| iskele | `/api/iskele-bilesenleri/stats/stok-detay/excel` | GET | ✔ | ✔ | – | ✅ |  |
+| iskele | `/api/iskele-bilesenleri/excel/export-filtered` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| kalibrasyon | `/api/kalibrasyon` | GET | ✔ | ✘ | – | ❌ | firma alanı yok — karar gerekli |
+| kalibrasyon | `/api/kalibrasyon` | POST | ✔ | – | – | ✅ | yalnızca platform admin |
+| kalibrasyon | `/api/kalibrasyon/{cihaz_id}` | PUT | ✔ | – | – | ✅ | yalnızca platform admin |
+| kalibrasyon | `/api/kalibrasyon/{cihaz_id}` | DELETE | ✔ | – | – | ✅ | yalnızca platform admin |
+| kategoriler | `/api/kategoriler` | GET | ✔ | – | – | ⚪ |  |
+| kategoriler | `/api/kategoriler/excel/template` | GET | ✔ | – | – | ⚪ |  |
+| kategoriler | `/api/kategoriler/excel/import` | POST | ✔ | – | – | ⚪ |  |
+| kategoriler | `/api/kategoriler` | POST | ✔ | – | – | ⚪ |  |
+| kategoriler | `/api/kategoriler/{kategori_id}` | PUT | ✔ | – | – | ⚪ |  |
+| kategoriler | `/api/kategoriler/{kategori_id}` | DELETE | ✔ | – | – | ⚪ |  |
+| kategoriler | `/api/kategoriler/bulk-delete` | POST | ✔ | – | – | ⚪ |  |
+| makineler | `/api/makineler` | GET | ✔ | ✔ | – | ✅ |  |
+| makineler | `/api/makineler/{makine_id}` | GET | ✔ | ✔ | – | ✅ |  |
+| makineler | `/api/makineler` | POST | ✔ | ✘ | ✘ | ❌ | firma gövdeden alınıyor |
+| makineler | `/api/makineler/{makine_id}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| makineler | `/api/makineler/{makine_id}` | DELETE | ✔ | – | – | ✅ | yalnızca platform admin |
+| makineler | `/api/makineler/bulk-delete` | POST | ✔ | – | – | ✅ | yalnızca platform admin |
+| makineler | `/api/makineler/excel/export` | GET | ✔ | ✔ | – | ✅ |  |
+| makineler | `/api/makineler/excel/template` | GET | — | – | – | ⚪ |  |
+| makineler | `/api/makineler/excel/import` | POST | ✔ | ✘ | ✘ | ❌ | firma Excel hücresinden alınıyor |
+| mek_cihaz | `/api/mek/cihazlar` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_cihaz | `/api/mek/cihazlar` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_cihaz | `/api/mek/cihazlar/ozet` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_cihaz | `/api/mek/cihazlar/{cid}` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_cihaz | `/api/mek/cihazlar/{cid}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| mek_cihaz | `/api/mek/cihazlar/{cid}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| mek_imalat | `/api/mek-imalat/is-kalemleri` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_imalat | `/api/mek-imalat/is-kalemleri` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| mek_imalat | `/api/mek-imalat/is-kalemleri/{kid}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| mek_imalat | `/api/mek-imalat/is-kalemleri/{kid}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| mek_imalat | `/api/mek-imalat/kayitlar` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_imalat | `/api/mek-imalat/kayitlar` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_imalat | `/api/mek-imalat/kayitlar/{kid}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| mek_imalat | `/api/mek-imalat/ilerleme` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_imalat | `/api/mek-imalat/kayitlar/upload-foto` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| mek_imalat | `/api/mek-imalat/foto` | GET | ✔ | ✘ | – | ❌ | ?p= ile herhangi bir depolama yolu okunabiliyor |
+| mek_imalat | `/api/mek-imalat/vaziyet` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_imalat | `/api/mek-imalat/vaziyet/upload` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_imalat | `/api/mek-imalat/vaziyet/image` | GET | ✔ | ✘ | – | ❌ | ?p= ile herhangi bir depolama yolu okunabiliyor |
+| mek_imalat | `/api/mek-imalat/vaziyet` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| mek_imalat | `/api/mek-imalat/rapor/gunluk` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_imalat | `/api/mek-imalat/rapor/haftalik` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_imalat | `/api/mek-imalat/rapor/vaziyet-a3` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_imalat | `/api/mek-imalat/qr-etiketleri` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_mahal | `/api/mek/mahal-maddeleri` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_mahal | `/api/mek/mahal-maddeleri` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| mek_mahal | `/api/mek/mahal-maddeleri/{mid}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| mek_mahal | `/api/mek/mahal-maddeleri/tumu` | DELETE | ✔ | – | – | ✅ | yalnızca platform admin |
+| mek_mahal | `/api/mek/mahal-maddeleri/{mid}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| mek_mahal | `/api/mek/mahal-maddeleri/import-docx` | POST | ✔ | – | – | ✅ | yalnızca platform admin |
+| mek_mahal | `/api/mek/daire-tipi-malzeme` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_mahal | `/api/mek/daire-tipi-malzeme/excel` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_ncr_test | `/api/mek-ncr` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_ncr_test | `/api/mek-ncr` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_ncr_test | `/api/mek-ncr/stats/summary` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_ncr_test | `/api/mek-ncr/{ncr_id}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| mek_ncr_test | `/api/mek-ncr/{ncr_id}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| mek_ncr_test | `/api/mek-ncr/upload-foto` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| mek_ncr_test | `/api/mek-ncr/foto` | GET | ✔ | ✘ | – | ❌ | ?p= ile herhangi bir depolama yolu okunabiliyor |
+| mek_ncr_test | `/api/mek-ncr/{ncr_id}` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_ncr_test | `/api/mek-ncr/{ncr_id}/pdf` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_ncr_test | `/api/mek-ncr/bulk-pdf` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_ncr_test | `/api/mek-ncr/bulk-excel` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_ncr_test | `/api/mek-test/sablonlar` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_ncr_test | `/api/mek-test/sablonlar` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_ncr_test | `/api/mek-test/sablonlar/{sid}` | PUT | ✔ | ✘ | ✘ | ❌ |  |
+| mek_ncr_test | `/api/mek-test/sablonlar/{sid}` | DELETE | ✔ | ✘ | ✘ | ❌ |  |
+| mek_ncr_test | `/api/mek-test/kayitlar` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_ncr_test | `/api/mek-test/kayitlar` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_ncr_test | `/api/mek-test/kayitlar/{tid}` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_ncr_test | `/api/mek-test/kayitlar/{tid}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| mek_ncr_test | `/api/mek-test/kayitlar/{tid}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| mek_ncr_test | `/api/mek-test/kayitlar/bulk-floor` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_ncr_test | `/api/mek-test/kayitlar/{tid}/to-ncr` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_ncr_test | `/api/mek-test/kayitlar/{tid}/pdf` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_ncr_test | `/api/mek-test/blok-pdf` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_onay | `/api/mek/onay-dosyalari` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| mek_onay | `/api/mek/onay-dosyalari` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_onay | `/api/mek/onay-dosyalari/{dosya_id}` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_onay | `/api/mek/onay-dosyalari/{dosya_id}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| mek_onay | `/api/mek/onay-dosyalari/{dosya_id}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| mek_onay | `/api/mek/onay-dosyalari/{dosya_id}/onay-pdf` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_onay | `/api/mek/onay-dosyalari/{dosya_id}/onay-pdf` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_onay | `/api/mek/onay-kalemleri` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_onay | `/api/mek/onay-kalemleri/{kalem_id}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| mek_onay | `/api/mek/onay-kalemleri/{kalem_id}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| mek_onay | `/api/mek/onay-kalemleri/{kalem_id}/markalar/{sira}/durum` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| mek_onay | `/api/mek/onay-kalemleri/{kalem_id}/markalar/{sira}/belge` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_onay | `/api/mek/onay-kalemleri/{kalem_id}/markalar/{sira}/belge` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_onay | `/api/mek/onay/excel/template` | GET | ✔ | – | – | ⚪ |  |
+| mek_onay | `/api/mek/onay-dosyalari/{dosya_id}/excel/preview` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_onay | `/api/mek/onay-dosyalari/{dosya_id}/excel/import` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_onay | `/api/mek/onay-dosyalari/{dosya_id}/excel/export` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_onay | `/api/mek/onay/kullanilacak-markalar` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_onay | `/api/mek/onay/eksik-onay` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_onay | `/api/mek/onay/belge-ozet` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_pafta | `/api/mek/bloklar/generate-floors` | POST | ✔ | – | – | ⚪ |  |
+| mek_pafta | `/api/mek/bloklar` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| mek_pafta | `/api/mek/bloklar` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_pafta | `/api/mek/bloklar/{blok_id}` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_pafta | `/api/mek/bloklar/{blok_id}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| mek_pafta | `/api/mek/bloklar/{blok_id}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| mek_pafta | `/api/mek/paftalar` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| mek_pafta | `/api/mek/paftalar` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_pafta | `/api/mek/paftalar/{pafta_id}` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_pafta | `/api/mek/paftalar/{pafta_id}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| mek_pafta | `/api/mek/paftalar/{pafta_id}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| mek_pafta | `/api/mek/paftalar/{pafta_id}/rev` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_pafta | `/api/mek/paftalar/{pafta_id}/rev/{rev_no}/dosya` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_pafta | `/api/mek/pafta-notlari` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_pafta | `/api/mek/pafta-notlari` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_pafta | `/api/mek/pafta-notlari/{not_id}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| mek_pafta | `/api/mek/pafta-notlari/{not_id}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| mek_pafta | `/api/mek/pafta-notlari/upload-foto` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| mek_pafta | `/api/mek/pafta-notlari/foto` | GET | ✔ | ✘ | – | ❌ | ?p= ile herhangi bir depolama yolu okunabiliyor |
+| mek_sevkiyat | `/api/mek/sevkiyatlar/validate` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_sevkiyat | `/api/mek/sevkiyatlar` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_sevkiyat | `/api/mek/sevkiyatlar` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_sevkiyat | `/api/mek/sevkiyatlar/{sid}` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_sevkiyat | `/api/mek/sevkiyatlar/{sid}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| mek_sevkiyat | `/api/mek/sevkiyatlar/{sid}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| mek_sevkiyat | `/api/mek/sevkiyatlar/{sid}/foto` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_sevkiyat | `/api/mek/sevkiyatlar/{sid}/foto/{fid}` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_sevkiyat | `/api/mek/numuneler` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_sevkiyat | `/api/mek/numuneler` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_sevkiyat | `/api/mek/numuneler/{nid}` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_sevkiyat | `/api/mek/numuneler/{nid}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| mek_sevkiyat | `/api/mek/numuneler/{nid}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| mek_sevkiyat | `/api/mek/numuneler/{nid}/rapor` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mek_sevkiyat | `/api/mek/numuneler/{nid}/rapor` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_sevkiyat | `/api/mek/numuneler/{nid}/tutanak` | GET | ✔ | ✔ | – | ✅ |  |
+| mek_sevkiyat | `/api/mek/numuneler/{nid}/red-ncr` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| mekanik_tesisat | `/api/mekanik-tesisat/checklist/defaults` | GET | ✔ | – | – | ⚪ |  |
+| mekanik_tesisat | `/api/mekanik-tesisat` | POST | ✔ | ✘ | ✔ | ✅ |  |
+| mekanik_tesisat | `/api/mekanik-tesisat` | GET | ✔ | ✔ | – | ✅ |  |
+| mekanik_tesisat | `/api/mekanik-tesisat/{inspection_id}` | GET | ✔ | ✔ | – | ✅ |  |
+| mekanik_tesisat | `/api/mekanik-tesisat/{inspection_id}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| mekanik_tesisat | `/api/mekanik-tesisat/{inspection_id}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| mekanik_tesisat | `/api/mekanik-tesisat/{inspection_id}/pdf` | GET | ✔ | ✔ | – | ✅ |  |
+| metraj | `/api/metraj/` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| metraj | `/api/metraj/` | GET | ✔ | ✘ | – | ❌ |  |
+| metraj | `/api/metraj/{cetvel_id}` | GET | ✔ | ✘ | – | ❌ |  |
+| metraj | `/api/metraj/{cetvel_id}` | PUT | ✔ | ✘ | ✘ | ❌ |  |
+| metraj | `/api/metraj/{cetvel_id}` | DELETE | ✔ | ✘ | ✘ | ❌ |  |
+| metraj | `/api/metraj/{cetvel_id}/satir` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| metraj | `/api/metraj/{cetvel_id}/satir/{satir_id}` | PUT | ✔ | ✘ | ✘ | ❌ |  |
+| metraj | `/api/metraj/{cetvel_id}/satir/{satir_id}` | DELETE | ✔ | ✘ | ✘ | ❌ |  |
+| metraj | `/api/metraj/{cetvel_id}/satir/{satir_id}/duplicate` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| metraj | `/api/metraj/{cetvel_id}/bulk-update` | PUT | ✔ | ✘ | ✘ | ❌ |  |
+| metraj | `/api/metraj/{cetvel_id}/export-excel` | GET | ✔ | ✘ | – | ❌ |  |
+| metraj | `/api/metraj/birimler/liste` | GET | — | – | – | ⚪ |  |
+| notifications | `/api/notifications` | GET | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| notifications | `/api/notifications/unread-count` | GET | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| notifications | `/api/notifications/{notification_id}/read` | PUT | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| notifications | `/api/notifications/mark-all-read` | PUT | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| notifications | `/api/notifications/{notification_id}` | DELETE | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| notifications | `/api/notifications/feedback` | POST | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| notifications | `/api/notifications/admin-message` | POST | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| notifications | `/api/notifications/users-for-message` | GET | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| operatorler | `/api/operatorler` | GET | ✔ | ✘ | – | ❌ |  |
+| operatorler | `/api/operatorler/{operator_id}` | GET | ✔ | ✘ | – | ❌ |  |
+| operatorler | `/api/operatorler` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| operatorler | `/api/operatorler/{operator_id}` | PUT | ✔ | ✘ | ✘ | ❌ |  |
+| operatorler | `/api/operatorler/{operator_id}` | DELETE | ✔ | – | – | ✅ | yalnızca platform admin |
+| operatorler | `/api/operatorler/bulk-delete` | POST | ✔ | – | – | ✅ | yalnızca platform admin |
+| projeler | `/api/projeler` | GET | ✔ | ✘ | – | ❌ | tüm firmaların projeleri listeleniyor |
+| projeler | `/api/projeler/{proje_id}` | GET | ✔ | ✘ | – | ❌ |  |
+| projeler | `/api/projeler` | POST | ✔ | – | – | ✅ | yalnızca platform admin |
+| projeler | `/api/projeler/{proje_id}` | PUT | ✔ | – | – | ✅ | yalnızca platform admin |
+| projeler | `/api/projeler/{proje_id}` | DELETE | ✔ | – | – | ✅ | yalnızca platform admin |
+| projeler | `/api/projeler/migrate` | POST | ✔ | – | – | ✅ | yalnızca platform admin |
+| projeler | `/api/projeler/bulk-delete` | POST | ✔ | – | – | ✅ | yalnızca platform admin |
+| qr | `/api/qr` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| qr | `/api/qr/{qr_id}/image` | GET | — | – | – | ✅ | public (tasarım gereği) |
+| qr | `/api/qr/{qr_id}/info` | GET | — | ✘ | – | ❌ |  |
+| qr | `/api/qr/rebind` | PUT | ✔ | ✘ | ✘ | ❌ | başka firmanın QR'ı yeniden bağlanabiliyor |
+| qr | `/api/qr/{qr_id}` | GET | — | – | – | ✅ | public (tasarım gereği) |
+| raf_inspection | `/api/raf-inspections` | POST | ✔ | ✘ | ✔ | ✅ |  |
+| raf_inspection | `/api/raf-inspections` | GET | ✔ | ✔ | – | ✅ |  |
+| raf_inspection | `/api/raf-inspections/{inspection_id}` | GET | ✔ | ✔ | – | ✅ |  |
+| raf_inspection | `/api/raf-inspections/{inspection_id}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| raf_inspection | `/api/raf-inspections/{inspection_id}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| raf_inspection | `/api/raf-inspections/{inspection_id}/pdf` | GET | ✔ | ✔ | – | ✅ |  |
+| raporlar | `/api/raporlar` | GET | ✔ | ✔ | – | ✅ |  |
+| raporlar | `/api/raporlar/{rapor_id}` | GET | ✔ | ✔ | – | ✅ |  |
+| raporlar | `/api/raporlar` | POST | ✔ | ✘ | ✘ | ❌ | firma gövdeden alınıyor |
+| raporlar | `/api/raporlar/{rapor_id}/duplicate` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| raporlar | `/api/raporlar/{rapor_id}` | PUT | ✔ | ✔ | ✔ | ✅ |  |
+| raporlar | `/api/raporlar/{rapor_id}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |
+| raporlar | `/api/raporlar/{rapor_id}/durum` | PATCH | ✔ | ✘ | ✘ | ❌ |  |
+| raporlar | `/api/raporlar/bulk-pdf` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| raporlar | `/api/raporlar/bulk-delete` | POST | ✔ | ✘ | ✘ | ❌ |  |
+| raporlar | `/api/raporlar/zip-export` | POST | ✔ | ✔ | ✔ | ✅ |  |
+| raporlar | `/api/raporlar/proje-zip-export/{proje_id}` | GET | ✔ | ✘ | – | ❌ |  |
+| raporlar | `/api/raporlar/migrate` | POST | ✔ | – | – | ✅ | yalnızca platform admin |
+| raporlar | `/api/raporlar/migrate-bulk` | POST | ✔ | – | – | ✅ | yalnızca platform admin |
+| raporlar | `/api/raporlar/public/{rapor_id}` | GET | — | ✘ | – | ❌ | public; tüm rapor alanlarını ve medya listesini döndürüyor |
+| raporlar | `/api/raporlar/public/{rapor_id}/qr` | GET | — | – | – | ✅ | public (tasarım gereği) |
+| raporlar | `/api/raporlar/public/{rapor_id}/share-info` | GET | — | – | – | ✅ | public (tasarım gereği) |
+| static | `/api/sehirler` | GET | — | – | – | ⚪ |  |
+| static | `/api/kategori-alt-kategoriler` | GET | — | – | – | ⚪ |  |
+| sync | `/api/sync/batch` | POST | ✔ | ✘ | ✘ | ❌ | `if not is_admin and firma` deseni; firmasız kullanıcı yazabiliyor |
+| sync | `/api/sync/ping` | GET | ✔ | – | – | ⚪ |  |
+| trash | `/api/admin/trash` | GET | ✔ | – | – | ✅ | yalnızca platform admin |
+| trash | `/api/admin/trash/count` | GET | ✔ | – | – | ✅ | yalnızca platform admin |
+| trash | `/api/admin/trash/restore/{item_type}/{item_id}` | POST | ✔ | – | – | ✅ | yalnızca platform admin |
+| trash | `/api/admin/trash/permanent/{item_type}/{item_id}` | DELETE | ✔ | – | – | ✅ | yalnızca platform admin |
+| trash | `/api/admin/trash/empty` | DELETE | ✔ | – | – | ✅ | yalnızca platform admin |
+| trash | `/api/admin/trash/auto-purge` | POST | ✔ | – | – | ✅ | yalnızca platform admin |
+| users | `/api/users` | GET | ✔ | – | – | ✅ | yalnızca platform admin |
+| users | `/api/users` | POST | ✔ | – | – | ✅ | yalnızca platform admin |
+| users | `/api/users/{user_id}` | PUT | ✔ | – | – | ✅ | yalnızca platform admin |
+| users | `/api/users/{user_id}` | DELETE | ✔ | – | – | ✅ | yalnızca platform admin |
+| users | `/api/users/bulk-delete` | POST | ✔ | – | – | ✅ | yalnızca platform admin |
+| vocabulary | `/api/vocabulary` | POST | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| vocabulary | `/api/vocabulary` | GET | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| vocabulary | `/api/vocabulary/search` | GET | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| vocabulary | `/api/vocabulary/quiz/generate` | GET | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| vocabulary | `/api/vocabulary/quiz/submit` | POST | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| vocabulary | `/api/vocabulary/practice/sentence` | POST | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| vocabulary | `/api/vocabulary/statistics` | GET | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| vocabulary | `/api/vocabulary/excel/template` | GET | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| vocabulary | `/api/vocabulary/excel/export` | GET | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| vocabulary | `/api/vocabulary/excel/import` | POST | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| vocabulary | `/api/vocabulary/{word_id}` | GET | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| vocabulary | `/api/vocabulary/{word_id}` | PUT | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| vocabulary | `/api/vocabulary/{word_id}` | DELETE | ✔ | – | – | ✅ | kullanıcıya ait (user_id) |
+| ziyaretci_mesajlari | `/api/public/mesaj` | POST | — | – | – | ✅ | public (tasarım gereği) |
+| ziyaretci_mesajlari | `/api/admin/mesajlar` | GET | ✔ | – | – | ⚪ |  |
+| ziyaretci_mesajlari | `/api/admin/mesajlar/unread-count` | GET | ✔ | – | – | ⚪ |  |
+| ziyaretci_mesajlari | `/api/admin/mesajlar/{mesaj_id}/okundu` | PUT | ✔ | – | – | ⚪ |  |
+| ziyaretci_mesajlari | `/api/admin/mesajlar/{mesaj_id}` | DELETE | ✔ | – | – | ⚪ |  |
+| ziyaretci_mesajlari | `/api/admin/mesajlar/mail-config` | GET | ✔ | – | – | ⚪ |  |
+| ziyaretci_mesajlari | `/api/admin/mesajlar/test-email` | POST | ✔ | – | – | ⚪ |  |
+| ziyaretci_mesajlari | `/api/admin/mesajlar/{mesaj_id}/yanitla` | POST | ✔ | – | – | ⚪ |  |
