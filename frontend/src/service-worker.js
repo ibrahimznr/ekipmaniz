@@ -31,7 +31,7 @@ const navigationRoute = new NavigationRoute(spaHandler, {
 });
 registerRoute(navigationRoute);
 
-// 3) Görseller: /api/files/*, /uploads/*, emergent/static ve .png/.jpg/.webp
+// 3) Görseller: /api/files/*, /uploads/* ve .png/.jpg/.webp
 registerRoute(
   ({ url, request }) => {
     if (request.destination === 'image') return true;
@@ -72,13 +72,12 @@ registerRoute(
   }),
 );
 
-// 6) Harici CDN'ler (assets.emergent.sh, unpkg, cloudfront vb.) — SWR
+// 6) Harici CDN'ler (unpkg, cloudfront vb.) — SWR
 registerRoute(
   ({ url }) => {
     if (url.origin === self.location.origin) return false;
     if (url.origin.startsWith('https://fonts.')) return false;
     return url.protocol === 'https:' && (
-      url.hostname.endsWith('.emergent.sh') ||
       url.hostname === 'unpkg.com' ||
       url.hostname.endsWith('.cloudfront.net') ||
       url.hostname.endsWith('.jsdelivr.net') ||
