@@ -10,6 +10,7 @@ import Layout from '@/components/Layout';
 import { toast } from 'sonner';
 import { User, Lock, Settings, Save, Eye, EyeOff, Mail, MapPin, Calendar, Building2, Phone, Shield, UserCheck, ShieldCheck, Share2, Image as ImageIcon, HardDrive, ChevronRight } from 'lucide-react';
 import DeviceOfflineSection from '@/components/DeviceOfflineSection';
+import HesapSilmeTalebi from '@/components/HesapSilmeTalebi';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -312,6 +313,11 @@ const Ayarlar = () => {
                                 </p>
                             </CardContent>
                         </Card>
+                        {user.role !== 'admin' && (
+                            <div className="mt-6">
+                                <HesapSilmeTalebi />
+                            </div>
+                        )}
                     </TabsContent>
 
                     {/* Güvenlik Tab */}

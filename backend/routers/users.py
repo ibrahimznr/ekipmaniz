@@ -1,5 +1,5 @@
-from fastapi import APIRouter, HTTPException, Depends
-from pydantic import BaseModel, EmailStr
+from fastapi import APIRouter, HTTPException, Depends, Query
+from pydantic import BaseModel, EmailStr, Field
 from typing import List, Optional
 from datetime import datetime, timezone
 import uuid
@@ -8,6 +8,7 @@ from models import UserResponse, User
 from routers.auth import get_current_user, get_password_hash
 from database import db
 from services.firma_names import resolve_user_firma
+from services import user_lifecycle as ul
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -52,11 +53,18 @@ class AdminUserUpdate(BaseModel):
     firma_adi: Optional[str] = None
 
 @router.get("", response_model=List[UserResponse])
-async def get_users(current_user: dict = Depends(get_current_user)):
+async def get_users(
+    durum: Optional[str] = Query(None, description="aktif | pasif | silinmek_uzere | silindi"),
+    current_user: dict = Depends(get_current_user),
+):
     if current_user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
-    
-    users = await db.users.find({}, {"_id": 0, "password": 0}).to_list(1000)
+    flt = {}
+    if durum:
+        if durum not in ul.HESAP_DURUMLARI:
+            raise HTTPException(status_code=400, detail="Geçersiz durum")
+        flt = {"hesap_durumu": {"$in": [None, ul.AKTIF]}} if durum == ul.AKTIF else {"hesap_durumu": durum}
+    users = await db.users.find(flt, {"_id": 0, "password": 0, "active_session_token": 0, "verification_code": 0}).to_list(1000)
     
     result = []
     for user in users:
@@ -81,7 +89,10 @@ async def get_users(current_user: dict = Depends(get_current_user)):
             dogum_tarihi=user.get("dogum_tarihi"),
             profil_resmi=user.get("profil_resmi"),
             telefon=user.get("telefon"),
-            created_at=created
+            created_at=created,
+            hesap_durumu=ul.hesap_durumu(user),
+            silme_tarihi=user.get("silme_tarihi"),
+            silme_talebi=user.get("silme_talebi"),
         ))
     
     return result
@@ -210,29 +221,169 @@ async def admin_update_user(user_id: str, user_data: AdminUserUpdate, current_us
         created_at=created
     )
 
-@router.delete("/{user_id}")
-async def delete_user(user_id: str, current_user: dict = Depends(get_current_user)):
-    if current_user["role"] != "admin":
-        raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
-    
-    if user_id == current_user["id"]:
-        raise HTTPException(status_code=400, detail="Kendi hesabınızı silemezsiniz")
-    
-    result = await db.users.delete_one({"id": user_id})
-    if result.deleted_count == 0:
-        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
-    
-    return {"message": "Kullanıcı silindi"}
+# ======================================================================
+# Kullanıcı yaşam döngüsü (pasifleştir / aktifleştir / sil-anonimleştir)
+# Kurallar: services/user_lifecycle.py
+# ======================================================================
 
-@router.post("/bulk-delete")
-async def bulk_delete_users(user_ids: List[str], current_user: dict = Depends(get_current_user)):
+class IslemBody(BaseModel):
+    gerekce: Optional[str] = Field(default=None, max_length=500)
+
+
+class SilBody(BaseModel):
+    email_teyit: str
+    gerekce: Optional[str] = Field(default=None, max_length=500)
+    bekleme_gun: int = 0  # 0 = hemen, 30 = önce pasif, 30 gün sonra otomatik anonimleştirme
+
+
+class TopluBody(BaseModel):
+    user_ids: List[str]
+    gerekce: Optional[str] = Field(default=None, max_length=500)
+
+
+class SilmeTalebiBody(BaseModel):
+    gerekce: Optional[str] = Field(default=None, max_length=500)
+
+
+async def _hedef(user_id: str) -> dict:
+    u = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not u:
+        raise HTTPException(status_code=404, detail="Kullanıcı bulunamadı")
+    return u
+
+
+# ---- kendi hesabı için silme talebi (her kullanıcı) ----
+
+@router.get("/me/silme-talebi")
+async def get_my_silme_talebi(current_user: dict = Depends(get_current_user)):
+    return {"talep": current_user.get("silme_talebi")}
+
+
+@router.post("/me/silme-talebi")
+async def create_my_silme_talebi(body: SilmeTalebiBody, current_user: dict = Depends(get_current_user)):
+    mevcut = current_user.get("silme_talebi") or {}
+    if mevcut.get("durum") == "bekliyor":
+        return {"message": "Talebiniz zaten iletildi", "talep": mevcut}
+    talep = {"tarih": datetime.now(timezone.utc).isoformat(), "gerekce": (body.gerekce or "").strip() or None,
+             "durum": "bekliyor"}
+    await db.users.update_one({"id": current_user["id"]}, {"$set": {"silme_talebi": talep}})
+    await ul.audit(db, "silme_talebi_olusturuldu", current_user, current_user, talep["gerekce"])
+    # Adminlere bildirim (e-posta yazılmaz; kullanıcı adıyla — silinirse anonimleştirilir)
+    from models.notification import Notification, NotificationType
+    admins = await db.users.find({"role": "admin", "hesap_durumu": {"$nin": sorted(ul.KAPALI_DURUMLAR)}},
+                                 {"_id": 0, "id": 1}).to_list(100)
+    docs = []
+    for a in admins:
+        n = Notification(type=NotificationType.SYSTEM, title="Hesap silme talebi",
+                         message=f"'{current_user.get('username')}' hesabının silinmesini talep etti. Kullanıcı Onayları sayfasından inceleyin.",
+                         sender_id=current_user["id"], sender_username=current_user.get("username"), recipient_id=a["id"]).model_dump()
+        n["created_at"] = n["created_at"].isoformat()
+        docs.append(n)
+    if docs:
+        await db.notifications.insert_many(docs)
+    return {"message": "Silme talebiniz yöneticiye iletildi", "talep": talep}
+
+
+@router.delete("/me/silme-talebi")
+async def cancel_my_silme_talebi(current_user: dict = Depends(get_current_user)):
+    if (current_user.get("silme_talebi") or {}).get("durum") != "bekliyor":
+        raise HTTPException(status_code=400, detail="Bekleyen bir silme talebiniz yok")
+    await db.users.update_one({"id": current_user["id"]}, {"$unset": {"silme_talebi": ""}})
+    await ul.audit(db, "silme_talebi_geri_alindi", current_user, current_user)
+    return {"message": "Silme talebiniz geri alındı"}
+
+
+@router.get("/silme-talepleri")
+async def list_silme_talepleri(current_user: dict = Depends(get_current_user)):
     if current_user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
-    
-    user_ids = [uid for uid in user_ids if uid != current_user["id"]]
-    
-    if not user_ids:
-        raise HTTPException(status_code=400, detail="Silinecek kullanıcı bulunamadı veya kendi hesabınızı silemezsiniz")
-    
-    result = await db.users.delete_many({"id": {"$in": user_ids}})
-    return {"message": f"{result.deleted_count} kullanıcı silindi", "deleted_count": result.deleted_count}
+    flt = {"silme_talebi.durum": "bekliyor", "hesap_durumu": {"$ne": ul.SILINDI}}
+    rows = await db.users.find(flt, {"_id": 0, "id": 1, "username": 1, "email": 1, "ad": 1, "soyad": 1,
+                                      "firma_adi": 1, "role": 1, "hesap_durumu": 1, "silme_talebi": 1}).to_list(1000)
+    return {"talepler": rows}
+
+
+@router.post("/{user_id}/silme-talebi-reddet")
+async def reject_silme_talebi(user_id: str, body: IslemBody, current_user: dict = Depends(get_current_user)):
+    hedef = await _hedef(user_id)
+    ul.assert_can_manage(current_user, hedef)
+    if (hedef.get("silme_talebi") or {}).get("durum") != "bekliyor":
+        raise HTTPException(status_code=400, detail="Bekleyen bir silme talebi yok")
+    await db.users.update_one({"id": user_id}, {"$set": {"silme_talebi.durum": "reddedildi",
+                                                         "silme_talebi.karar_tarihi": datetime.now(timezone.utc).isoformat()}})
+    await ul.audit(db, "silme_talebi_reddedildi", current_user, hedef, body.gerekce)
+    return {"message": "Silme talebi kapatıldı"}
+
+
+# ---- yönetici işlemleri ----
+
+@router.post("/{user_id}/pasiflestir")
+async def pasiflestir_user(user_id: str, body: IslemBody, current_user: dict = Depends(get_current_user)):
+    hedef = await _hedef(user_id)
+    ul.assert_can_manage(current_user, hedef)
+    if ul.hesap_durumu(hedef) == ul.PASIF:
+        raise HTTPException(status_code=400, detail="Kullanıcı zaten pasif")
+    await ul.pasiflestir(db, current_user, hedef, body.gerekce)
+    return {"message": "Kullanıcı pasifleştirildi; oturumları kapatıldı"}
+
+
+@router.post("/{user_id}/aktiflestir")
+async def aktiflestir_user(user_id: str, body: IslemBody, current_user: dict = Depends(get_current_user)):
+    hedef = await _hedef(user_id)
+    ul.assert_can_manage(current_user, hedef)
+    await ul.aktiflestir(db, current_user, hedef, body.gerekce)
+    return {"message": "Kullanıcı aktifleştirildi"}
+
+
+@router.post("/{user_id}/silme-iptal")
+async def silme_iptal_user(user_id: str, body: IslemBody, current_user: dict = Depends(get_current_user)):
+    hedef = await _hedef(user_id)
+    ul.assert_can_manage(current_user, hedef)
+    await ul.silme_iptal(db, current_user, hedef, body.gerekce)
+    return {"message": "Planlanan silme iptal edildi; kullanıcı pasif kaldı"}
+
+
+async def _sil(user_id: str, body: SilBody, current_user: dict) -> dict:
+    hedef = await _hedef(user_id)
+    ul.assert_can_manage(current_user, hedef)
+    if ul.hesap_durumu(hedef) == ul.SILINDI:
+        raise HTTPException(status_code=400, detail="Kullanıcı zaten silinmiş")
+    if (body.email_teyit or "").strip().lower() != (hedef.get("email") or "").strip().lower():
+        raise HTTPException(status_code=400, detail="E-posta teyidi eşleşmiyor")
+    if body.bekleme_gun not in (0, ul.BEKLEME_GUN):
+        raise HTTPException(status_code=400, detail=f"Bekleme süresi 0 veya {ul.BEKLEME_GUN} gün olabilir")
+    if body.bekleme_gun:
+        tarih = await ul.silme_planla(db, current_user, hedef, body.gerekce, body.bekleme_gun)
+        return {"message": f"Kullanıcı pasifleştirildi; {ul.BEKLEME_GUN} gün sonra silinecek", "silme_tarihi": tarih}
+    sonuc = await ul.anonimlestir(db, current_user, hedef, body.gerekce)
+    return {"message": "Kullanıcı silindi (kişisel veriler anonimleştirildi)", **sonuc}
+
+
+@router.post("/{user_id}/sil")
+async def sil_user(user_id: str, body: SilBody, current_user: dict = Depends(get_current_user)):
+    return await _sil(user_id, body, current_user)
+
+
+@router.delete("/{user_id}")
+async def delete_user(user_id: str, body: SilBody, current_user: dict = Depends(get_current_user)):
+    """Eski yol; artık kalıcı ham silme yok — /sil ile aynı (e-posta teyidi zorunlu)."""
+    return await _sil(user_id, body, current_user)
+
+
+@router.post("/bulk-pasiflestir")
+async def bulk_pasiflestir(body: TopluBody, current_user: dict = Depends(get_current_user)):
+    if current_user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
+    ok, atlanan = 0, []
+    for uid in dict.fromkeys(body.user_ids):
+        try:
+            hedef = await _hedef(uid)
+            ul.assert_can_manage(current_user, hedef)
+            if ul.hesap_durumu(hedef) != ul.AKTIF:
+                raise HTTPException(status_code=400, detail="Kullanıcı aktif değil")
+            await ul.pasiflestir(db, current_user, hedef, body.gerekce)
+            ok += 1
+        except HTTPException as e:
+            atlanan.append({"id": uid, "neden": e.detail})
+    msg = f"{ok} kullanıcı pasifleştirildi" + (f", {len(atlanan)} atlandı" if atlanan else "")
+    return {"message": msg, "pasiflestirilen": ok, "atlanan": atlanan}

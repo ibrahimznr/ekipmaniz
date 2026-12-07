@@ -14,6 +14,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import api from '@/utils/api';
+import SilmeTalepleriPanel from '@/components/admin/SilmeTalepleriPanel';
 
 function formatDate(iso) {
   if (!iso) return '—';
@@ -194,6 +195,7 @@ export default function PendingUsersPage() {
             )}
           </CardContent>
         </Card>
+        <SilmeTalepleriPanel />
       </div>
 
       {/* Reject Confirmation */}

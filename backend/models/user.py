@@ -58,6 +58,10 @@ class UserResponse(BaseModel):
     telefon: Optional[str] = None
     permissions: Optional[dict] = None
     created_at: datetime
+    # Hesap yaşam döngüsü (services/user_lifecycle.py)
+    hesap_durumu: str = "aktif"
+    silme_tarihi: Optional[str] = None
+    silme_talebi: Optional[dict] = None
 
 class VerifyEmail(BaseModel):
     email: EmailStr

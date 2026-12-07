@@ -12,6 +12,7 @@ import uuid
 
 from models import User, UserCreate, UserLogin, UserResponse, VerifyEmail, Token
 from database import db
+from services import user_lifecycle as ul
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 logger = logging.getLogger(__name__)
@@ -76,6 +77,10 @@ async def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] =
     user = await db.users.find_one({"id": user_id}, {"_id": 0})
     if user is None:
         raise HTTPException(status_code=401, detail="Kullanıcı bulunamadı")
+
+    # Pasif / silinmek üzere / silinmiş hesapların tüm token'ları geçersiz
+    if ul.hesap_durumu(user) in ul.KAPALI_DURUMLAR:
+        raise HTTPException(status_code=401, detail="HESAP_PASIF")
     
     # Check if session token matches (single session enforcement)
     if session_token and user.get("active_session_token") != session_token:
@@ -114,7 +119,8 @@ async def register(user_create: UserCreate):
     email_lc = user_create.email.lower().strip()
 
     # Kayıt reddi kara listesi — aynı email 3 kez reddedildiyse otomatik ret
-    blocked = await db.rejected_registrations.find_one({"email": email_lc})
+    blocked = await db.rejected_registrations.find_one(
+        {"$or": [{"email_hash": ul.email_hash(email_lc)}, {"email": email_lc}]})
     if blocked and blocked.get("count", 0) >= 3:
         raise HTTPException(
             status_code=403,
@@ -227,6 +233,11 @@ async def login(user_login: UserLogin):
         raise HTTPException(
             status_code=403,
             detail="Hesap kayıt isteğiniz yönetici tarafından reddedilmiştir."
+        )
+    if ul.hesap_durumu(user) in ul.KAPALI_DURUMLAR:
+        raise HTTPException(
+            status_code=403,
+            detail="Hesabınız pasif durumda. Yöneticinizle iletişime geçin."
         )
     
     # Generate unique session token for single-device enforcement
@@ -360,29 +371,33 @@ async def reject_user(user_id: str, current_user: dict = Depends(get_current_use
     ilerideki register denemelerinde otomatik engellenir.
     """
     _require_admin(current_user)
-    user = await db.users.find_one({"id": user_id, "approval_status": "pending"}, {"_id": 0, "email": 1})
+    user = await db.users.find_one({"id": user_id, "approval_status": "pending"}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=404, detail="Bekleyen kullanıcı bulunamadı")
 
     email_lc = user["email"].lower().strip()
     now_iso = datetime.now(timezone.utc).isoformat()
 
-    # Ret sayacını artır
+    # Ret sayacını artır — e-postanın kendisi değil anahtarlı özeti saklanır (eski düz kayıt taşınır)
+    h = ul.email_hash(email_lc)
+    legacy = await db.rejected_registrations.find_one_and_delete({"email": email_lc})
     await db.rejected_registrations.update_one(
-        {"email": email_lc},
+        {"email_hash": h},
         {
-            "$inc": {"count": 1},
-            "$setOnInsert": {"email": email_lc, "first_rejected_at": now_iso},
+            "$inc": {"count": 1 + int((legacy or {}).get("count", 0))},
+            "$setOnInsert": {"email_hash": h, "first_rejected_at": (legacy or {}).get("first_rejected_at") or now_iso},
             "$set": {"last_rejected_at": now_iso, "last_rejected_by": current_user.get("username")},
         },
         upsert=True,
     )
 
-    # Kullanıcı kaydını sil
+    # Kişisel veriyi hemen sil: kullanıcı kaydı + adminlere giden kayıt bildirimlerindeki kopyalar
     await db.users.delete_one({"id": user_id})
+    await ul.kimlik_kopyalarini_temizle(db, user, koleksiyonlar=["notifications"])
+    await ul.audit(db, "kayit_basvurusu_reddedildi", current_user, user)
 
     # Güncel ret sayısını dön
-    blocked = await db.rejected_registrations.find_one({"email": email_lc})
+    blocked = await db.rejected_registrations.find_one({"email_hash": h})
     reject_count = blocked.get("count", 1) if blocked else 1
 
     return {

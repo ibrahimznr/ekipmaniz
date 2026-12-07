@@ -35,9 +35,10 @@ import {
 } from '@/components/ui/select';
 import Layout from '@/components/Layout';
 import FirmaSelect from '@/components/admin/FirmaSelect';
+import KullaniciIslemDialog from '@/components/admin/KullaniciIslemDialog';
 import { toast } from 'sonner';
 import { downloadExcel, downloadWithSaveDialog } from '@/utils/fileDownload';
-import { Plus, Trash2, Users, FolderTree, Shield, AlertCircle, FolderKanban, X, Eye, EyeOff, Gauge, ChevronRight, ArrowLeft, Building2, FileText, Save, Download, Upload, FileSpreadsheet, Loader2, Send, Check, Archive, HardDrive, FolderArchive, Database, FileJson, Image, Clock } from 'lucide-react';
+import { Plus, Trash2, Users, FolderTree, Shield, AlertCircle, FolderKanban, X, Eye, EyeOff, Gauge, ChevronRight, ArrowLeft, Building2, FileText, Save, Download, Upload, FileSpreadsheet, Loader2, Send, Check, Archive, HardDrive, FolderArchive, Database, FileJson, Image, Clock, Ban } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -107,6 +108,10 @@ const AdminPanel = () => {
 
   // Bulk delete state
   const [selectedUsers, setSelectedUsers] = useState([]);
+  // Kullanıcı yaşam döngüsü: filtre + işlem penceresi
+  const [userFiltre, setUserFiltre] = useState('aktif');
+  const [islemHedef, setIslemHedef] = useState(null);
+  const [islemTur, setIslemTur] = useState(null);
   const [selectedKategoriler, setSelectedKategoriler] = useState([]);
   const [selectedProjeler, setSelectedProjeler] = useState([]);
   const [selectedBilesenAdlari, setSelectedBilesenAdlari] = useState([]);
@@ -695,6 +700,33 @@ const AdminPanel = () => {
     }
   };
 
+  const HESAP_DURUMLARI = [
+    { key: 'aktif', label: 'Aktif', cls: 'bg-green-100 text-green-800 border-green-300' },
+    { key: 'pasif', label: 'Pasif', cls: 'bg-gray-200 text-gray-800 border-gray-400' },
+    { key: 'silinmek_uzere', label: 'Silinmek üzere', cls: 'bg-amber-100 text-amber-800 border-amber-300' },
+    { key: 'silindi', label: 'Silinmiş', cls: 'bg-red-100 text-red-800 border-red-300' },
+  ];
+  const hesapDurumu = (u) => u.hesap_durumu || 'aktif';
+  const filtreliKullanicilar = users.filter((u) => hesapDurumu(u) === userFiltre);
+  const secilebilirKullanicilar = filtreliKullanicilar.filter((u) => u.id !== user?.id && hesapDurumu(u) !== 'silindi');
+  const islemAc = (u, tur) => { setIslemHedef(u); setIslemTur(tur); };
+
+  const handleBulkPasiflestir = async () => {
+    if (selectedUsers.length === 0) return;
+    if (!window.confirm(`${selectedUsers.length} kullanıcı pasifleştirilecek. Giriş yapamayacaklar; verileri durur. Devam edilsin mi?`)) return;
+    try {
+      const token = localStorage.getItem('token');
+      const r = await axios.post(`${API}/users/bulk-pasiflestir`, { user_ids: selectedUsers }, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      toast.success(r.data.message);
+      setSelectedUsers([]);
+      fetchUsers();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'İşlem başarısız');
+    }
+  };
+
   const handleBulkDelete = async (type) => {
     const token = localStorage.getItem('token');
     let ids = [];
@@ -739,10 +771,10 @@ const AdminPanel = () => {
 
   const handleSelectAll = (type) => {
     if (type === 'user') {
-      if (selectedUsers.length === users.filter(u => u.id !== user?.id).length) {
+      if (selectedUsers.length === secilebilirKullanicilar.length) {
         setSelectedUsers([]);
       } else {
-        setSelectedUsers(users.filter(u => u.id !== user?.id).map(u => u.id));
+        setSelectedUsers(secilebilirKullanicilar.map(u => u.id));
       }
     } else if (type === 'kategori') {
       if (selectedKategoriler.length === kategoriler.length) {
@@ -1262,20 +1294,22 @@ const AdminPanel = () => {
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-3">
                 <Checkbox
-                  checked={selectedUsers.length === users.filter(u => u.id !== user?.id).length && users.length > 1}
+                  checked={secilebilirKullanicilar.length > 0 && selectedUsers.length === secilebilirKullanicilar.length}
                   onCheckedChange={() => handleSelectAll('user')}
+                  disabled={secilebilirKullanicilar.length === 0}
                 />
-                <p className="text-gray-600">{users.length} kullanıcı {selectedUsers.length > 0 && `(${selectedUsers.length} seçili)`}</p>
+                <p className="text-gray-600">{filtreliKullanicilar.length} kullanıcı {selectedUsers.length > 0 && `(${selectedUsers.length} seçili)`}</p>
               </div>
-              <div className="flex gap-2">
-                {selectedUsers.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {selectedUsers.length > 0 && userFiltre === 'aktif' && (
                   <Button
-                    variant="destructive"
-                    onClick={() => handleBulkDelete('user')}
-                    data-testid="bulk-delete-users-button"
+                    variant="outline"
+                    onClick={handleBulkPasiflestir}
+                    className="border-gray-500 text-gray-800"
+                    data-testid="bulk-pasiflestir-users-button"
                   >
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    Seçilenleri Sil ({selectedUsers.length})
+                    <Ban className="h-4 w-4 mr-2" />
+                    Seçilenleri Pasifleştir ({selectedUsers.length})
                   </Button>
                 )}
                 <Button
@@ -1298,12 +1332,35 @@ const AdminPanel = () => {
               </div>
             </div>
 
+            <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Hesap durumu" data-testid="user-durum-filtre">
+              {HESAP_DURUMLARI.map((d) => {
+                const sayi = users.filter((u) => hesapDurumu(u) === d.key).length;
+                const secili = userFiltre === d.key;
+                return (
+                  <button
+                    key={d.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={secili}
+                    onClick={() => { setUserFiltre(d.key); setSelectedUsers([]); }}
+                    className={`shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium ${secili ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'}`}
+                    data-testid={`user-filtre-${d.key}`}
+                  >
+                    {d.label} ({sayi})
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {users.map((u) => (
+              {filtreliKullanicilar.length === 0 && (
+                <p className="text-sm text-gray-500 col-span-full">Bu durumda kullanıcı yok.</p>
+              )}
+              {filtreliKullanicilar.map((u) => (
                 <Card key={u.id} className="card-hover shadow-md" data-testid={`user-card-${u.id}`}>
                   <CardContent className="p-6">
                     <div className="flex items-start gap-3">
-                      {u.id !== user?.id && (
+                      {u.id !== user?.id && hesapDurumu(u) !== 'silindi' && (
                         <Checkbox
                           checked={selectedUsers.includes(u.id)}
                           onCheckedChange={() => handleToggleSelect(u.id, 'user')}
@@ -1322,6 +1379,22 @@ const AdminPanel = () => {
                               <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium border ${getRoleBadgeColor(u.role)}`}>
                                 {getRoleLabel(u.role)}
                               </span>
+                              {hesapDurumu(u) !== 'aktif' && (() => {
+                                const d = HESAP_DURUMLARI.find((x) => x.key === hesapDurumu(u));
+                                return (
+                                  <span
+                                    className={`inline-block px-3 py-1 rounded-full text-xs font-medium border ${d?.cls || ''}`}
+                                    data-testid={`user-durum-${u.id}`}
+                                  >
+                                    {d?.label || hesapDurumu(u)}
+                                  </span>
+                                );
+                              })()}
+                              {u.silme_talebi?.durum === 'bekliyor' && (
+                                <span className="inline-block px-3 py-1 rounded-full text-xs font-medium border bg-purple-100 text-purple-800 border-purple-300">
+                                  Silme talebi
+                                </span>
+                              )}
                               {u.role !== 'admin' && !u.firma_adi && (
                                 <span
                                   className="inline-block px-3 py-1 rounded-full text-xs font-medium border bg-orange-100 text-orange-800 border-orange-300"
@@ -1338,25 +1411,62 @@ const AdminPanel = () => {
                               </p>
                             )}
                           </div>
-                          {u.id !== user?.id && (
-                            <div className="flex gap-1">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleEditClick(u, 'user')}
-                                className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                              >
-                                <span className="text-xs">Düzenle</span>
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleDeleteClick(u, 'user')}
-                                className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                                data-testid={`delete-user-${u.id}`}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                          {u.id !== user?.id && hesapDurumu(u) !== 'silindi' && (
+                            <div className="flex flex-wrap justify-end gap-1">
+                              {hesapDurumu(u) === 'aktif' && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleEditClick(u, 'user')}
+                                  className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                                >
+                                  <span className="text-xs">Düzenle</span>
+                                </Button>
+                              )}
+                              {hesapDurumu(u) === 'aktif' ? (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => islemAc(u, 'pasiflestir')}
+                                  className="text-gray-700 hover:bg-gray-100"
+                                  title="Pasifleştir"
+                                  data-testid={`pasiflestir-user-${u.id}`}
+                                >
+                                  <Ban className="h-4 w-4" />
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => islemAc(u, 'aktiflestir')}
+                                  className="text-green-700 hover:bg-green-50"
+                                  data-testid={`aktiflestir-user-${u.id}`}
+                                >
+                                  <span className="text-xs">Aktifleştir</span>
+                                </Button>
+                              )}
+                              {hesapDurumu(u) === 'silinmek_uzere' ? (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => islemAc(u, 'silme_iptal')}
+                                  className="text-amber-700 hover:bg-amber-50"
+                                  data-testid={`silme-iptal-user-${u.id}`}
+                                >
+                                  <span className="text-xs">Silmeyi iptal</span>
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => islemAc(u, 'sil')}
+                                  className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                  title="Sil (anonimleştir)"
+                                  data-testid={`delete-user-${u.id}`}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              )}
                             </div>
                           )}
                         </div>
@@ -1375,6 +1485,9 @@ const AdminPanel = () => {
                             <p><span className="font-medium">Doğum:</span> {new Date(u.dogum_tarihi).toLocaleDateString('tr-TR')}</p>
                           )}
                           <p><span className="font-medium">Kayıt:</span> {new Date(u.created_at).toLocaleDateString('tr-TR')}</p>
+                          {hesapDurumu(u) === 'silinmek_uzere' && u.silme_tarihi && (
+                            <p className="text-amber-700"><span className="font-medium">Silinecek:</span> {new Date(u.silme_tarihi).toLocaleDateString('tr-TR')}</p>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -2467,6 +2580,14 @@ const AdminPanel = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <KullaniciIslemDialog
+        open={!!islemHedef}
+        onOpenChange={(o) => { if (!o) { setIslemHedef(null); setIslemTur(null); } }}
+        hedef={islemHedef}
+        islem={islemTur}
+        onDone={fetchUsers}
+      />
 
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>

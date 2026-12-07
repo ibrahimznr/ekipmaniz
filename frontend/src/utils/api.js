@@ -47,6 +47,17 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
     
+    // Hesap yönetici tarafından pasifleştirildi / silindi → oturumu kapat
+    if (errorDetail === 'HESAP_PASIF') {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      toast.error('Hesabınız pasif durumda. Yöneticinizle iletişime geçin.', { duration: 6000 });
+      setTimeout(() => {
+        window.location.href = '/login';
+      }, 1000);
+      return Promise.reject(error);
+    }
+
     // Handle other 401 errors (token expired, invalid token)
     if (error.response?.status === 401) {
       const detail = errorDetail || '';

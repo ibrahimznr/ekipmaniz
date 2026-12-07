@@ -150,6 +150,11 @@ app.add_middleware(
 async def startup_db():
     """Initialize database indexes and default data on startup"""
 
+    # 30 gün bekleyen kullanıcı silmelerini saatlik işle (services/user_lifecycle.py)
+    import asyncio
+    from services.user_lifecycle import zamanlanmis_silme_dongusu
+    app.state.silme_gorevi = asyncio.create_task(zamanlanmis_silme_dongusu(db))
+
     # Init object storage session (persistent uploads across redeploys)
     try:
         key = init_storage()
