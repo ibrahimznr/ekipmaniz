@@ -123,8 +123,12 @@ tek-oturum kuralı (`SESSION_EXPIRED_OTHER_DEVICE`) ve hız sınırı (429). Yen
    - Okuma/listeleme: Mongo filtresine `apply_firma_scope(flt, user)` uygula (legacy koleksiyonlarda alan adı `firma`:
      `apply_firma_scope(flt, user, "firma")`). Tekil kayıt başka firmaya aitse 404 dön.
    - Yazma: belgeye yazılacak firma her zaman `user_write_firma(user, istenen)` ile belirlenir; non-admin'in gönderdiği firma yok sayılır.
+     Oluşturma/güncelleme uç noktalarında `require_write_firma(user, istenen)` kullan (firmasız non-admin → 403). Güncelleme
+     gövdesindeki `firma_adi` de bundan geçmeli; aksi halde kayıt başka firmaya taşınabilir. Silme filtreleri de scope'lanmalı.
+   - `if role != "admin" and user.get("firma_adi"): ...` desenini KULLANMA: firmasız kullanıcıda filtre hiç uygulanmaz (sızıntı).
+     `?firma=` gibi filtre parametreleri yalnızca `firma_scope(user) is None` (admin) iken uygulanır.
    - Admin → filtre yok. `firma_adi` boş non-admin kullanıcı **hiçbir veriyi göremez** (`__NO_FIRMA_DENY__` sentinel) ve yazamaz (403).
-   - Yeni endpoint/koleksiyon eklerken bu kuralı uygula ve `tests/test_iter25_firma_scope_consolidation.py` tarzında çapraz-firma testi ekle.
+   - Yeni endpoint/koleksiyon eklerken bu kuralı uygula ve `tests/test_firma_iskele_isolation.py` tarzında çapraz-firma testi ekle.
 2. **Test verileri:** Yeni test/seed verilerinde yalnızca `@example.com` e-posta adresleri kullan. Şifreleri ve
    kimlik bilgilerini dosyalara (test, seed, md, json) yazma; ortam değişkeninden veya çalışma anında üret.
 3. **KVKK:** KVKK aydınlatma/açık rıza vb. metinlerin hukuki içeriğini yazma; `[KVKK METNİ — HUKUK BİRİMİ TARAFINDAN DOLDURULACAK]`
@@ -143,4 +147,5 @@ tek-oturum kuralı (`SESSION_EXPIRED_OTHER_DEVICE`) ve hız sınırı (429). Yen
 - `frontend/public/index.html`'e izleme/analitik script'i (Emergent, rrweb, PostHog vb.) eklemeyin; eklenecekse KVKK onayı gerekir.
 - `requirements.txt` Emergent imajından gelen kullanılmayan paketler içeriyor (litellm, openai, google-genai, stripe, boto3, huggingface…).
 - `frontend/plugins/visual-edits` ve `health-check` Emergent CRACO eklentileridir (env ile kapalı); visual-edits açılırsa otomatik git commit atar.
-- Bilinen firma izolasyonu açıkları (test_iter25): firmasız kullanıcı dashboard'da `total_raporlar` görüyor ve makineler Excel export'u diğer firmaların satırlarını döndürüyor — düzeltilmeli.
+- Firma izolasyonu denetimi 2026-12-07'de dashboard, makineler, iskele, yangın tüpü, raf, mekanik tesisat router'larında yapıldı;
+  `mek_*`, cephe, raporlar silme/güncelleme, trash, backup, sync, qr router'ları aynı gözle henüz denetlenmedi.

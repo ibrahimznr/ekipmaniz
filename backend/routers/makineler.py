@@ -142,8 +142,7 @@ async def bulk_delete_makineler(makine_ids: List[str], current_user: dict = Depe
 async def export_makineler_excel(current_user: dict = Depends(get_current_user)):
     """Tüm makineleri Excel'e aktar (admin dışı: kendi firmasınınkiler)"""
     query = {"is_deleted": {"$ne": True}}
-    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
-        query["firma"] = current_user["firma_adi"]
+    apply_firma_scope(query, current_user, "firma")
     makineler = await db.makineler.find(query, {"_id": 0}).to_list(10000)
     
     wb = Workbook()

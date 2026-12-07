@@ -127,7 +127,7 @@ def test_00_seed(admin):
     S["blok_other"] = _ins("mek_bloklar", {**base, "blok_adi": f"TEST_B_{RUN}", "katlar": []})
     S["pafta_other"] = _ins("mek_paftalar", {**base, "pafta_no": f"TEST_{RUN}", "pafta_adi": "TEST", "revizyonlar": []})
     S["imalat_other"] = _ins("mek_imalat_kayitlari", {**base, "blok_id": S["blok_other"], "tarih": "2026-12-01"})
-    S["test_other"] = _ins("mek_test_kayitlari", {**base, "konum": {}})
+    S["test_other"] = _ins("mek_testler", {**base, "konum": {}})
     S["onay_other"] = _ins("mek_onay_dosyalari", {**base, "dosya_adi": f"TEST_{RUN}"})
     S["mahal_other"] = _ins("mek_mahal_maddeleri", {**base, "daire_tipi": "TEST"})
     S["sev_other"] = _ins("mek_sevkiyatlar", {**base, "tarih": "2026-12-01"})

@@ -173,3 +173,17 @@ def user_write_firma(user: dict, requested_firma_adi=None):
     if not fa:
         return _NO_FIRMA_DENY
     return fa
+
+
+def require_write_firma(user: dict, requested_firma_adi=None):
+    """`user_write_firma` + deny-by-default: firması olmayan non-admin için 403.
+    Yeni kayıt oluştururken veya bir kaydın `firma_adi` alanını güncellerken kullanılır;
+    non-admin'in gönderdiği firma her zaman yok sayılır, kendi firması yazılır.
+    """
+    fa = user_write_firma(user, requested_firma_adi)
+    if fa == _NO_FIRMA_DENY:
+        raise HTTPException(
+            status_code=403,
+            detail="Hesabınız bir firmaya atanmamış; kayıt oluşturamaz veya değiştiremezsiniz. Yönetici ile iletişime geçin."
+        )
+    return fa

@@ -16,8 +16,9 @@ DORA_T = {"email": f"test_dora_{RUN}@example.com", "password": TEST_NEW_USER_PAS
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
 ADMIN = {"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD}
 INSPECTOR = {"email": TEST_INSPECTOR_EMAIL, "password": TEST_INSPECTOR_PASSWORD}
-OTHER_PROJE = "9aae2bde-67bf-47b1-b249-4b71dc898ed7"  # 'Test Proje' (firma: Test Firma)
-DORA_PROJE = "f15e9340-fd84-4ced-a810-4da6594fa34f"   # 'DORA YAPI EVLERİ' (firma: DORA YAPI)
+# Test projeleri modül başında DB'ye eklenir, sonunda silinir (ortamdan bağımsız)
+OTHER_PROJE = f"TEST_proje_other_{RUN}"  # firma: Test Firma
+DORA_PROJE = f"TEST_proje_dora_{RUN}"  # firma: DORA YAPI
 NOFIRMA = {"email": f"test_nofirma_{RUN}@example.com", "password": TEST_NEW_USER_PASSWORD}
 
 STATE: dict = {}
@@ -62,7 +63,13 @@ def dora():
 
 @pytest.fixture(scope="module", autouse=True)
 def cleanup(admin):
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
+    for pid, firma in ((OTHER_PROJE, "Test Firma"), (DORA_PROJE, "DORA YAPI")):
+        _DB.projeler.insert_one({"id": pid, "proje_adi": f"{pid}", "firma_adi": firma, "proje_kodu": pid[-8:],
+                                 "durum": "Aktif", "created_at": now})
     yield
+    _DB.projeler.delete_many({"id": {"$in": [OTHER_PROJE, DORA_PROJE]}})
     for i in CLEAN["ncr"]:
         admin.delete(f"{BASE_URL}/api/mek-ncr/{i}")
     for i in CLEAN["test"]:

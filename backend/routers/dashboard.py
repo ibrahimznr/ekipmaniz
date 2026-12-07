@@ -4,6 +4,7 @@ from typing import Optional
 import os
 
 from routers.auth import get_current_user
+from services.permissions import apply_firma_scope
 from database import db
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
@@ -30,9 +31,8 @@ async def get_dashboard_stats(
         raise HTTPException(status_code=403, detail="Dashboard'a erişim yetkiniz yok")
 
     base_query = {"is_deleted": {"$ne": True}}
-    user_firma = current_user.get("firma_adi")
-    if user_firma and current_user.get("role") != "admin":
-        base_query["firma"] = user_firma
+    # Legacy raporlar koleksiyonu firma alanı: "firma" (deny-by-default: firmasız non-admin hiçbir şey görmez)
+    apply_firma_scope(base_query, current_user, "firma")
     if project_id and project_id not in ("all", ""):
         base_query["proje_id"] = project_id
 
@@ -118,8 +118,7 @@ async def get_dashboard_stats(
 
     # İskele stats
     iskele_query = {"is_deleted": {"$ne": True}}
-    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
-        iskele_query["firma_adi"] = current_user.get("firma_adi")
+    apply_firma_scope(iskele_query, current_user)
     if project_id and project_id not in ("all", ""):
         iskele_query["proje_id"] = project_id
 
@@ -221,7 +220,9 @@ async def get_storage_usage(current_user: dict = Depends(get_current_user)):
         db_storage_bytes = 0
 
     # Rapor sayısı (silinmişler hariç)
-    rapor_count = await db.raporlar.count_documents({"is_deleted": {"$ne": True}})
+    rapor_count = await db.raporlar.count_documents(
+        apply_firma_scope({"is_deleted": {"$ne": True}}, current_user, "firma")
+    )
 
     # Kota — önce DB'deki admin ayarı, yoksa env fallback
     quota_setting = await db.ayarlar.find_one({"key": "storage_quota_mb"})

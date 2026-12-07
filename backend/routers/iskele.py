@@ -24,6 +24,7 @@ from openpyxl.chart.label import DataLabelList
 from models import IskeleBileseni, IskeleBileseniCreate
 from routers.auth import get_current_user
 from database import db
+from services.permissions import apply_firma_scope, firma_scope, require_write_firma, user_write_firma
 
 router = APIRouter(tags=["Iskele"])
 
@@ -329,9 +330,6 @@ async def get_iskele_bilesenleri(
     from services.permissions import require_permission
     require_permission(current_user, "iskele_view")
     query = {"is_deleted": {"$ne": True}}
-    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
-        query["firma_adi"] = current_user.get("firma_adi")
-    from services.permissions import apply_firma_scope
     apply_firma_scope(query, current_user, "firma_adi")
     
     bilesenleri = await db.iskele_bilesenleri.find(query, {"_id": 0}).to_list(limit)
@@ -363,6 +361,7 @@ async def create_iskele_bileseni(
         "updated_at": datetime.now(timezone.utc).isoformat()
     }
     
+    bilesen_data["firma_adi"] = require_write_firma(current_user, bilesen_data.get("firma_adi"))
     await db.iskele_bilesenleri.insert_one(bilesen_data)
     
     created = await db.iskele_bilesenleri.find_one({"id": bilesen_id}, {"_id": 0})
@@ -371,7 +370,10 @@ async def create_iskele_bileseni(
 @router.get("/iskele-bilesenleri/filter-options")
 async def get_iskele_filter_options(current_user: dict = Depends(get_current_user)):
     """Filtreleme için firma ve proje listesini getir"""
-    bilesenleri = await db.iskele_bilesenleri.find({}, {"_id": 0, "firma_adi": 1, "proje_id": 1, "proje_adi": 1}).to_list(100000)
+    bilesenleri = await db.iskele_bilesenleri.find(
+        apply_firma_scope({}, current_user, "firma_adi"),
+        {"_id": 0, "firma_adi": 1, "proje_id": 1, "proje_adi": 1},
+    ).to_list(100000)
     
     firmalar = set()
     projeler = {}
@@ -393,9 +395,6 @@ async def get_iskele_bileseni(
     current_user: dict = Depends(get_current_user)
 ):
     query = {"id": bilesen_id, "is_deleted": {"$ne": True}}
-    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
-        query["firma_adi"] = current_user["firma_adi"]
-    from services.permissions import apply_firma_scope
     apply_firma_scope(query, current_user, "firma_adi")
     bilesen = await db.iskele_bilesenleri.find_one(query, {"_id": 0})
     if not bilesen:
@@ -412,15 +411,13 @@ async def update_iskele_bileseni(
         raise HTTPException(status_code=403, detail="İskele bileşeni güncelleme yetkiniz yok")
     
     exist_query = {"id": bilesen_id, "is_deleted": {"$ne": True}}
-    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
-        exist_query["firma_adi"] = current_user["firma_adi"]
-    from services.permissions import apply_firma_scope
     apply_firma_scope(exist_query, current_user, "firma_adi")
     existing = await db.iskele_bilesenleri.find_one(exist_query, {"_id": 0})
     if not existing:
         raise HTTPException(status_code=404, detail="İskele bileşeni bulunamadı")
     
     update_data = bilesen_update.model_dump()
+    update_data["firma_adi"] = require_write_firma(current_user, update_data.get("firma_adi"))
     update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
     update_data["iskele_periyodu"] = "6 Aylık"
     
@@ -442,7 +439,7 @@ async def delete_iskele_bileseni(
 
     now_iso = datetime.now(timezone.utc).isoformat()
     result = await db.iskele_bilesenleri.update_one(
-        {"id": bilesen_id, "is_deleted": {"$ne": True}},
+        apply_firma_scope({"id": bilesen_id, "is_deleted": {"$ne": True}}, current_user, "firma_adi"),
         {"$set": {
             "is_deleted": True,
             "deleted_at": now_iso,
@@ -468,7 +465,7 @@ async def bulk_delete_iskele_bilesenleri_route(
 
     now_iso = datetime.now(timezone.utc).isoformat()
     result = await db.iskele_bilesenleri.update_many(
-        {"id": {"$in": bilesen_ids}, "is_deleted": {"$ne": True}},
+        apply_firma_scope({"id": {"$in": bilesen_ids}, "is_deleted": {"$ne": True}}, current_user, "firma_adi"),
         {"$set": {
             "is_deleted": True,
             "deleted_at": now_iso,
@@ -487,9 +484,6 @@ async def bulk_delete_iskele_bilesenleri_route(
 @router.get("/iskele-bilesenleri/excel/export")
 async def export_iskele_excel(current_user: dict = Depends(get_current_user)):
     query = {"is_deleted": {"$ne": True}}
-    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
-        query["firma_adi"] = current_user.get("firma_adi")
-    from services.permissions import apply_firma_scope
     apply_firma_scope(query, current_user, "firma_adi")
     
     bilesenleri = await db.iskele_bilesenleri.find(query, {"_id": 0}).to_list(1000)
@@ -572,15 +566,14 @@ def _build_iskele_query(
     search: Optional[str],
 ) -> Dict[str, Any]:
     query: Dict[str, Any] = {}
-    if current_user.get("role") == "viewer" and current_user.get("firma_adi"):
-        query["firma_adi"] = current_user.get("firma_adi")
-    from services.permissions import apply_firma_scope
-    if current_user.get("role") == "viewer":
+    # Deny-by-default: tüm non-admin roller kendi firmasıyla sınırlı; ?firma_adi= yalnızca admin için
+    if firma_scope(current_user) is None:
+        if firma_adi and firma_adi != "all":
+            query["firma_adi"] = firma_adi
+    else:
         apply_firma_scope(query, current_user, "firma_adi")
     if proje_id and proje_id != "all":
         query["proje_id"] = proje_id
-    if firma_adi and firma_adi != "all":
-        query["firma_adi"] = firma_adi
     if uygunluk and uygunluk != "all":
         query["uygunluk"] = uygunluk
     if search:
@@ -1001,6 +994,7 @@ async def import_iskele_excel(
 ):
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="İskele bileşeni içe aktarma yetkiniz yok")
+    require_write_firma(current_user)  # firması olmayan non-admin → 403
     
     if not file.filename.endswith(('.xlsx', '.xls')):
         raise HTTPException(status_code=400, detail="Sadece Excel dosyaları yüklenebilir")
@@ -1033,6 +1027,8 @@ async def import_iskele_excel(
                 malzeme_kodu = str(get_cell(1)) if get_cell(1) else ""
                 bilesen_adedi_raw = get_cell(2)
                 firma_adi = str(get_cell(3)) if get_cell(3) else ""
+                # Non-admin dosyadaki firmayı değil kendi firmasını yazar
+                firma_adi = user_write_firma(current_user, firma_adi) or ""
                 gecerlilik_tarihi = str(get_cell(4)) if get_cell(4) else None
                 uygunluk = str(get_cell(5)) if get_cell(5) else "Uygun"
                 aciklama = str(get_cell(6)) if get_cell(6) else None
@@ -1098,9 +1094,12 @@ async def get_iskele_bilesenleri_filtered_stats(
 ):
     """Filtrelenmiş iskele bileşenleri istatistiklerini getir"""
     query = {}
-    
-    if firma and firma != 'all':
-        query["firma_adi"] = firma
+    # Deny-by-default: ?firma= yalnızca admin için; diğerleri kendi firmasıyla sınırlı
+    if firma_scope(current_user) is None:
+        if firma and firma != 'all':
+            query["firma_adi"] = firma
+    else:
+        apply_firma_scope(query, current_user, "firma_adi")
     if proje_id and proje_id != 'all':
         query["proje_id"] = proje_id
     
@@ -1160,13 +1159,8 @@ async def get_iskele_bilesenleri_filtered_stats(
 
 async def _get_stok_detay_rows(current_user: dict) -> list:
     """Bileşen adına göre gruplanmış stok satırlarını döndürür."""
-    query = {}
-    # Viewer rolü sadece kendi firmasının stoğunu görür
-    if current_user.get("role") == "viewer" and current_user.get("firma_adi"):
-        query["firma_adi"] = current_user.get("firma_adi")
-    from services.permissions import apply_firma_scope
-    if current_user.get("role") == "viewer":
-        apply_firma_scope(query, current_user, "firma_adi")
+    # Deny-by-default: tüm non-admin roller yalnızca kendi firmasının stoğunu görür
+    query = apply_firma_scope({}, current_user, "firma_adi")
 
     pipeline = [
         {"$match": query},
@@ -1264,9 +1258,12 @@ async def export_iskele_bilesenleri_filtered(
 ):
     """Filtrelenmiş iskele bileşenlerini Dashboard görünümünde Excel'e aktar"""
     query = {}
-    
-    if request.firma and request.firma != 'all':
-        query["firma_adi"] = request.firma
+    # Deny-by-default: firma filtresi yalnızca admin için; diğerleri kendi firmasıyla sınırlı
+    if firma_scope(current_user) is None:
+        if request.firma and request.firma != 'all':
+            query["firma_adi"] = request.firma
+    else:
+        apply_firma_scope(query, current_user, "firma_adi")
     if request.proje_id and request.proje_id != 'all':
         query["proje_id"] = request.proje_id
     

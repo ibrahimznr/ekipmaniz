@@ -15,6 +15,7 @@ from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from database import db
+from services.permissions import require_write_firma
 from models.fire_extinguisher import FireExtInspectionCreate, FireExtInspectionUpdate
 from routers.auth import get_current_user
 from services.rapor_pdf import _register_unicode_font
@@ -38,8 +39,8 @@ async def create_inspection(payload: FireExtInspectionCreate, current_user: dict
     doc["updated_at"] = now
     doc["created_by"] = current_user.get("username") or current_user.get("email")
     doc["is_deleted"] = False
-    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
-        doc["firma_adi"] = current_user["firma_adi"]
+    # Firma izolasyonu (deny-by-default): non-admin daima kendi firmasına yazar; firmasızsa 403
+    doc["firma_adi"] = require_write_firma(current_user, doc.get("firma_adi"))
     await db[COLLECTION].insert_one(doc)
     doc.pop("_id", None)
     return doc
@@ -82,6 +83,8 @@ async def update_inspection(inspection_id: str, payload: FireExtInspectionUpdate
     if firma:
         query["firma_adi"] = firma
     update = {k: v for k, v in payload.model_dump(exclude_none=True).items()}
+    if "firma_adi" in update:  # kayıt başka firmaya taşınamaz
+        update["firma_adi"] = require_write_firma(current_user, update["firma_adi"])
     update["updated_at"] = datetime.now(timezone.utc).isoformat()
     res = await db[COLLECTION].update_one(query, {"$set": update})
     if res.matched_count == 0:
