@@ -83,7 +83,7 @@ Backend testleri **entegrasyon testidir**: çalışan bir backend'e (`REACT_APP_
 ```powershell
 cd backend
 $env:PYTHONIOENCODING = "utf-8"
-.env\Scripts\python.exe -m pytest tests -q -rfEs
+.\venv\Scripts\python.exe -m pytest tests -q -rfEs
 ```
 Tek dosya: `... -m pytest tests/test_iter25_firma_scope_consolidation.py -q`
 Frontend: `yarn test` (CRA/Jest; şu an anlamlı test yok).
