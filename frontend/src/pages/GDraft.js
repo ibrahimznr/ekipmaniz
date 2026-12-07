@@ -148,8 +148,9 @@ export default function GDraft() {
     toast.info('Yeni form açıldı');
   };
 
-  const openSavedPdf = (id) => {
-    window.open(`${BACKEND_URL}/api/gdraft/${id}/pdf`, '_blank');
+  const openSavedPdf = (g) => {
+    // Liste yanıtındaki pdf_url süreli imzalıdır (yeni sekme Authorization başlığı gönderemez)
+    if (g?.pdf_url) window.open(`${BACKEND_URL}${g.pdf_url}`, '_blank');
   };
 
   const deleteSaved = async (id) => {
@@ -453,7 +454,7 @@ export default function GDraft() {
                             ) : '-'}
                           </td>
                           <td className="p-2 text-right space-x-2">
-                            <Button size="sm" variant="outline" onClick={() => openSavedPdf(g.id)}>
+                            <Button size="sm" variant="outline" onClick={() => openSavedPdf(g)}>
                               <FileDown className="h-3.5 w-3.5 mr-1" /> PDF
                             </Button>
                             <Button size="sm" variant="ghost" className="text-red-600" onClick={() => deleteSaved(g.id)}>

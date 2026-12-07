@@ -4,7 +4,7 @@ G-Draft Router - Doğalgaz Röleve ve Çizim Modülü
 - PDF üretimi (reportlab)
 - Rapora otomatik ekleme
 """
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Query
 from fastapi.responses import FileResponse
 from typing import List, Optional
 from datetime import datetime, timezone
@@ -16,7 +16,27 @@ import io
 
 from models.gdraft import GDraft, GDraftCreate, GDraftUpdate
 from database import db
-from routers.auth import get_current_user
+from routers.auth import get_current_user, get_optional_user
+from services.permissions import apply_firma_scope, require_write_firma
+from services.file_access import signed_path, verify_resource
+
+
+def _with_signed_pdf(doc: dict) -> dict:
+    """pdf_url'i süreli imzalı hale getirir (yeni sekmede Authorization başlığı gönderilemez)."""
+    if doc and doc.get("id"):
+        doc["pdf_url"] = signed_path(f"/api/gdraft/{doc['id']}/pdf")
+    return doc
+
+
+async def _gdraft_firma(user: dict, rapor_id: Optional[str]) -> Optional[str]:
+    """G-Draft'ın firması: bağlı rapor kullanıcının firmasına ait olmalı (aksi 404)."""
+    hedef = None
+    if rapor_id:
+        rapor = await db.raporlar.find_one(apply_firma_scope({"id": rapor_id}, user, "firma"), {"_id": 0, "firma": 1})
+        if not rapor:
+            raise HTTPException(status_code=404, detail="Rapor bulunamadı")
+        hedef = rapor.get("firma")
+    return require_write_firma(user, hedef)
 
 router = APIRouter(prefix="/gdraft", tags=["G-Draft"])
 logger = logging.getLogger(__name__)
@@ -40,31 +60,36 @@ async def list_gdrafts(rapor_id: Optional[str] = None, current_user: dict = Depe
     query = {}
     if rapor_id:
         query["rapor_id"] = rapor_id
+    # Firma scope; firma_adi alanı olmayan eski kayıtlar yalnızca admin'e görünür (scripts/backfill_firma.py)
+    apply_firma_scope(query, current_user)
     items = await db.gdrafts.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
     # Strip large drawing data from list view to keep payload small
     for it in items:
         it.pop("drawing_data_url", None)
+        _with_signed_pdf(it)
     return items
 
 
 @router.get("/{gdraft_id}")
 async def get_gdraft(gdraft_id: str, current_user: dict = Depends(get_current_user)):
-    doc = await db.gdrafts.find_one({"id": gdraft_id}, {"_id": 0})
+    doc = await db.gdrafts.find_one(apply_firma_scope({"id": gdraft_id}, current_user), {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="G-Draft bulunamadı")
-    return doc
+    return _with_signed_pdf(doc)
 
 
 @router.post("")
 async def create_gdraft(payload: GDraftCreate, current_user: dict = Depends(get_current_user)):
     from services.permissions import require_permission
     require_permission(current_user, "gdraft_create")
+    firma_adi = await _gdraft_firma(current_user, payload.rapor_id)
     obj = GDraft(
         **payload.model_dump(),
         created_by=current_user.get("id"),
         created_by_username=current_user.get("username"),
     )
     doc = obj.model_dump()
+    doc["firma_adi"] = firma_adi
     doc["created_at"] = doc["created_at"].isoformat()
     doc["updated_at"] = doc["updated_at"].isoformat()
 
@@ -88,16 +113,20 @@ async def create_gdraft(payload: GDraftCreate, current_user: dict = Depends(get_
         )
 
     doc.pop("_id", None)
-    return doc
+    return _with_signed_pdf(doc)
 
 
 @router.put("/{gdraft_id}")
 async def update_gdraft(gdraft_id: str, payload: GDraftUpdate, current_user: dict = Depends(get_current_user)):
-    existing = await db.gdrafts.find_one({"id": gdraft_id}, {"_id": 0})
+    existing = await db.gdrafts.find_one(apply_firma_scope({"id": gdraft_id}, current_user), {"_id": 0})
     if not existing:
         raise HTTPException(status_code=404, detail="G-Draft bulunamadı")
 
     update_data = {k: v for k, v in payload.model_dump().items() if v is not None or k in ("symbols", "strokes")}
+    update_data.pop("firma_adi", None)
+    if "rapor_id" in update_data and update_data["rapor_id"] != existing.get("rapor_id"):
+        # Başka firmanın raporuna bağlanamaz
+        await _gdraft_firma(current_user, update_data["rapor_id"])
     update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
 
     merged = {**existing, **update_data}
@@ -112,12 +141,12 @@ async def update_gdraft(gdraft_id: str, payload: GDraftUpdate, current_user: dic
 
     await db.gdrafts.update_one({"id": gdraft_id}, {"$set": update_data})
     doc = await db.gdrafts.find_one({"id": gdraft_id}, {"_id": 0})
-    return doc
+    return _with_signed_pdf(doc)
 
 
 @router.delete("/{gdraft_id}")
 async def delete_gdraft(gdraft_id: str, current_user: dict = Depends(get_current_user)):
-    existing = await db.gdrafts.find_one({"id": gdraft_id}, {"_id": 0})
+    existing = await db.gdrafts.find_one(apply_firma_scope({"id": gdraft_id}, current_user), {"_id": 0})
     if not existing:
         raise HTTPException(status_code=404, detail="G-Draft bulunamadı")
 
@@ -141,9 +170,22 @@ async def delete_gdraft(gdraft_id: str, current_user: dict = Depends(get_current
 
 
 @router.get("/{gdraft_id}/pdf")
-async def get_gdraft_pdf(gdraft_id: str):
-    """Public PDF download (linked from rapor)"""
-    doc = await db.gdrafts.find_one({"id": gdraft_id}, {"_id": 0})
+async def get_gdraft_pdf(
+    gdraft_id: str,
+    exp: Optional[str] = Query(None),
+    sig: Optional[str] = Query(None),
+    current_user: Optional[dict] = Depends(get_optional_user),
+):
+    """PDF indirme. Süreli imzalı bağlantı (liste/detay yanıtındaki pdf_url) ya da Bearer token +
+    firma kontrolü gerekir; ikisi de yoksa 401."""
+    if verify_resource(f"/api/gdraft/{gdraft_id}/pdf", exp, sig):
+        flt = {"id": gdraft_id}
+    elif current_user is not None:
+        flt = apply_firma_scope({"id": gdraft_id}, current_user)
+    else:
+        raise HTTPException(status_code=401, detail="Kimlik doğrulaması gerekli",
+                            headers={"WWW-Authenticate": "Bearer"})
+    doc = await db.gdrafts.find_one(flt, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="G-Draft bulunamadı")
 

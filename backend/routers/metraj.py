@@ -14,6 +14,22 @@ import uuid
 
 from database import db
 from routers.auth import get_current_user
+from services.permissions import apply_firma_scope, require_write_firma, scoped_proje
+
+
+async def _cetvel_firma(user: dict, proje_id: Optional[str], rapor_id: Optional[str]) -> Optional[str]:
+    """Cetvelin firması: bağlı proje/rapor kullanıcının firmasına ait olmalı (aksi 404);
+    non-admin için her zaman kendi firması (firmasız → 403)."""
+    hedef_firma = None
+    if proje_id:
+        proje = await scoped_proje(user, proje_id, {"_id": 0, "firma_adi": 1})
+        hedef_firma = proje.get("firma_adi")
+    if rapor_id:
+        rapor = await db.raporlar.find_one(apply_firma_scope({"id": rapor_id}, user, "firma"), {"_id": 0, "firma": 1})
+        if not rapor:
+            raise HTTPException(status_code=404, detail="Rapor bulunamadı")
+        hedef_firma = hedef_firma or rapor.get("firma")
+    return require_write_firma(user, hedef_firma)
 
 router = APIRouter(prefix="/metraj", tags=["Metraj Cetveli"])
 
@@ -119,11 +135,13 @@ async def create_metraj_cetveli(
     from services.permissions import require_permission
     require_permission(current_user, "metraj_create")
     
+    firma_adi = await _cetvel_firma(current_user, data.proje_id, data.rapor_id)
     cetvel_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc).isoformat()
     
     cetvel = {
         "id": cetvel_id,
+        "firma_adi": firma_adi,
         "proje_id": data.proje_id,
         "rapor_id": data.rapor_id,
         "baslik": data.baslik,
@@ -156,6 +174,9 @@ async def list_metraj_cetvelleri(
         query["proje_id"] = proje_id
     if rapor_id:
         query["rapor_id"] = rapor_id
+    # Firma scope (deny-by-default). firma_adi alanı olmayan eski cetveller yalnızca admin'e görünür;
+    # scripts/backfill_firma.py ile proje/rapor firmasından doldurulabilir.
+    apply_firma_scope(query, current_user)
     
     cetveller = await db.metraj_cetvelleri.find(query, {"_id": 0}).to_list(None)
     
@@ -169,7 +190,7 @@ async def get_metraj_cetveli(
 ):
     """Get a specific metraj cetveli"""
     
-    cetvel = await db.metraj_cetvelleri.find_one({"id": cetvel_id}, {"_id": 0})
+    cetvel = await db.metraj_cetvelleri.find_one(apply_firma_scope({"id": cetvel_id}, current_user), {"_id": 0})
     
     if not cetvel:
         raise HTTPException(status_code=404, detail="Metraj cetveli bulunamadı")
@@ -185,10 +206,13 @@ async def update_metraj_cetveli(
 ):
     """Update metraj cetveli metadata"""
     
-    cetvel = await db.metraj_cetvelleri.find_one({"id": cetvel_id})
+    cetvel = await db.metraj_cetvelleri.find_one(apply_firma_scope({"id": cetvel_id}, current_user))
     if not cetvel:
         raise HTTPException(status_code=404, detail="Metraj cetveli bulunamadı")
     
+    if data.proje_id != cetvel.get("proje_id") or data.rapor_id != cetvel.get("rapor_id"):
+        # Başka firmanın projesine/raporuna bağlanamaz
+        await _cetvel_firma(current_user, data.proje_id, data.rapor_id)
     update_data = {
         "baslik": data.baslik,
         "aciklama": data.aciklama,
@@ -209,7 +233,7 @@ async def delete_metraj_cetveli(
 ):
     """Delete a metraj cetveli"""
     
-    result = await db.metraj_cetvelleri.delete_one({"id": cetvel_id})
+    result = await db.metraj_cetvelleri.delete_one(apply_firma_scope({"id": cetvel_id}, current_user))
     
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Metraj cetveli bulunamadı")
@@ -227,7 +251,7 @@ async def add_satir(
 ):
     """Add a new row to metraj cetveli"""
     
-    cetvel = await db.metraj_cetvelleri.find_one({"id": cetvel_id})
+    cetvel = await db.metraj_cetvelleri.find_one(apply_firma_scope({"id": cetvel_id}, current_user))
     if not cetvel:
         raise HTTPException(status_code=404, detail="Metraj cetveli bulunamadı")
     
@@ -281,7 +305,7 @@ async def update_satir(
 ):
     """Update a specific row"""
     
-    cetvel = await db.metraj_cetvelleri.find_one({"id": cetvel_id})
+    cetvel = await db.metraj_cetvelleri.find_one(apply_firma_scope({"id": cetvel_id}, current_user))
     if not cetvel:
         raise HTTPException(status_code=404, detail="Metraj cetveli bulunamadı")
     
@@ -329,7 +353,7 @@ async def delete_satir(
 ):
     """Delete a specific row"""
     
-    cetvel = await db.metraj_cetvelleri.find_one({"id": cetvel_id})
+    cetvel = await db.metraj_cetvelleri.find_one(apply_firma_scope({"id": cetvel_id}, current_user))
     if not cetvel:
         raise HTTPException(status_code=404, detail="Metraj cetveli bulunamadı")
     
@@ -366,7 +390,7 @@ async def duplicate_satir(
 ):
     """Duplicate a specific row"""
     
-    cetvel = await db.metraj_cetvelleri.find_one({"id": cetvel_id})
+    cetvel = await db.metraj_cetvelleri.find_one(apply_firma_scope({"id": cetvel_id}, current_user))
     if not cetvel:
         raise HTTPException(status_code=404, detail="Metraj cetveli bulunamadı")
     
@@ -410,7 +434,7 @@ async def bulk_update_satirlar(
 ):
     """Bulk update all rows at once (for frontend table sync)"""
     
-    cetvel = await db.metraj_cetvelleri.find_one({"id": cetvel_id})
+    cetvel = await db.metraj_cetvelleri.find_one(apply_firma_scope({"id": cetvel_id}, current_user))
     if not cetvel:
         raise HTTPException(status_code=404, detail="Metraj cetveli bulunamadı")
     
@@ -458,7 +482,7 @@ async def export_metraj_excel(
     from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
     from openpyxl.utils import get_column_letter
     
-    cetvel = await db.metraj_cetvelleri.find_one({"id": cetvel_id}, {"_id": 0})
+    cetvel = await db.metraj_cetvelleri.find_one(apply_firma_scope({"id": cetvel_id}, current_user), {"_id": 0})
     if not cetvel:
         raise HTTPException(status_code=404, detail="Metraj cetveli bulunamadı")
     

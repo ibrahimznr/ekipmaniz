@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from database import db
 from routers.auth import get_current_user
-from services.permissions import require_permission
+from services.permissions import apply_firma_scope, apply_proje_scope, require_permission, require_write_firma
 from services.rapor_service import (
     create_rapor_from_dict,
     update_rapor_from_dict,
@@ -57,8 +57,21 @@ def _strip_offline_fields(data: Dict[str, Any]) -> None:
             data.pop(key, None)
 
 
-def _firma_of(user: dict) -> str:
-    return (user.get("firma") or user.get("firma_adi") or "").strip()
+# entity → firma alanı (None: kendi firma alanı yok, proje üzerinden scope'lanır)
+ENTITY_FIRMA_FIELD: Dict[str, Optional[str]] = {
+    "makineler": "firma",
+    "iskele_bilesenleri": "firma_adi",
+    "cephe_iskeleleri": None,
+    "metraj": "firma_adi",
+    "gdraft": "firma_adi",
+}
+
+
+async def _scoped(entity: str, flt: Dict[str, Any], user: dict) -> Dict[str, Any]:
+    field = ENTITY_FIRMA_FIELD.get(entity)
+    if field:
+        return apply_firma_scope(flt, user, field)
+    return await apply_proje_scope(flt, user)
 
 
 async def _apply_generic(entity: str, op: SyncOperation, user: dict) -> Dict[str, Any]:
@@ -70,26 +83,36 @@ async def _apply_generic(entity: str, op: SyncOperation, user: dict) -> Dict[str
     if not doc_id:
         return {"op_id": op.op_id, "status": "invalid", "detail": "data.id (uuid) zorunlu"}
 
-    is_admin = user.get("role") == "admin"
-    firma = _firma_of(user)
+    field = ENTITY_FIRMA_FIELD.get(entity)
     now_iso = datetime.now(timezone.utc).isoformat()
 
     try:
         require_permission(user, meta["create"])
-    except HTTPException:
-        return {"op_id": op.op_id, "status": "forbidden", "detail": "yetki yok"}
+        require_write_firma(user)  # firmasız non-admin hiçbir şey yazamaz
+    except HTTPException as e:
+        return {"op_id": op.op_id, "status": "forbidden", "detail": e.detail or "yetki yok"}
+
+    async def _check_proje(proje_id) -> bool:
+        if not proje_id:
+            return True
+        return bool(await db.projeler.find_one(apply_firma_scope({"id": proje_id}, user), {"_id": 1}))
 
     _strip_offline_fields(op.data)
 
     try:
         if action == "create":
-            existing = await coll.find_one({"id": doc_id})
-            if existing:
+            if await coll.find_one({"id": doc_id}, {"_id": 1}):
+                existing = await coll.find_one(await _scoped(entity, {"id": doc_id}, user))
+                if not existing:  # başka firmanın kaydı: içeriği döndürme
+                    return {"op_id": op.op_id, "status": "forbidden", "detail": "id başka bir kayıtta kullanılıyor"}
                 existing.pop("_id", None)
                 return {"op_id": op.op_id, "status": "skipped", "detail": "id mevcut", "server_doc": existing}
-            if not is_admin and firma:
-                op.data["firma"] = firma
-                op.data.setdefault("firma_adi", firma)
+            if not await _check_proje(op.data.get("proje_id")):
+                return {"op_id": op.op_id, "status": "forbidden", "detail": "proje bulunamadı"}
+            if field:
+                op.data[field] = require_write_firma(user, op.data.get(field))
+            elif not op.data.get("proje_id") and user.get("role") != "admin":
+                return {"op_id": op.op_id, "status": "invalid", "detail": "proje_id zorunlu"}
             op.data.setdefault("created_at", now_iso)
             op.data["updated_at"] = now_iso
             op.data.setdefault("is_deleted", False)
@@ -99,18 +122,21 @@ async def _apply_generic(entity: str, op: SyncOperation, user: dict) -> Dict[str
             return {"op_id": op.op_id, "status": "ok", "detail": "created", "server_doc": doc}
 
         if action == "update":
-            existing = await coll.find_one({"id": doc_id})
+            existing = await coll.find_one(await _scoped(entity, {"id": doc_id}, user))
             if not existing:
                 return {"op_id": op.op_id, "status": "invalid", "detail": "kayıt bulunamadı"}
-            efirma = existing.get("firma") or existing.get("firma_adi")
-            if not is_admin and efirma and efirma != firma:
-                return {"op_id": op.op_id, "status": "forbidden", "detail": "farklı firmaya ait kayıt"}
             if not op.force and op.base_updated_at:
                 if existing.get("updated_at") and str(existing["updated_at"]) != op.base_updated_at:
                     existing.pop("_id", None)
                     return {"op_id": op.op_id, "status": "conflict",
                             "detail": "sunucudaki updated_at farklı", "server_doc": existing}
             upd = {k: v for k, v in op.data.items() if k not in ("id", "_id")}
+            # Başka firmaya / başka firmanın projesine taşınamaz
+            if field and field in upd:
+                upd[field] = require_write_firma(user, upd[field])
+            if upd.get("proje_id") and upd["proje_id"] != existing.get("proje_id"):
+                if not await _check_proje(upd["proje_id"]):
+                    return {"op_id": op.op_id, "status": "forbidden", "detail": "proje bulunamadı"}
             upd["updated_at"] = now_iso
             await coll.update_one({"id": doc_id}, {"$set": upd})
             doc = await coll.find_one({"id": doc_id})
@@ -118,12 +144,9 @@ async def _apply_generic(entity: str, op: SyncOperation, user: dict) -> Dict[str
             return {"op_id": op.op_id, "status": "ok", "detail": "updated", "server_doc": doc}
 
         if action == "delete":
-            existing = await coll.find_one({"id": doc_id})
+            existing = await coll.find_one(await _scoped(entity, {"id": doc_id}, user))
             if not existing:
                 return {"op_id": op.op_id, "status": "skipped", "detail": "kayıt yok"}
-            efirma = existing.get("firma") or existing.get("firma_adi")
-            if not is_admin and efirma and efirma != firma:
-                return {"op_id": op.op_id, "status": "forbidden", "detail": "farklı firmaya ait kayıt"}
             await coll.update_one({"id": doc_id}, {"$set": {
                 "is_deleted": True, "deleted_at": now_iso,
                 "deleted_by": user.get("username") or user.get("id"),

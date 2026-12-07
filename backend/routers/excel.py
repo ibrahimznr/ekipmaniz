@@ -15,6 +15,7 @@ from openpyxl.chart.label import DataLabelList
 
 from models import Rapor
 from routers.auth import get_current_user
+from services.permissions import require_write_firma, scoped_proje
 from database import db
 from utils import generate_rapor_no
 from constants import SEHIRLER
@@ -576,9 +577,8 @@ async def import_excel(
     if not file.filename.endswith(('.xlsx', '.xls')):
         raise HTTPException(status_code=400, detail="Sadece Excel dosyaları yüklenebilir")
     
-    proje = await db.projeler.find_one({"id": proje_id}, {"_id": 0})
-    if not proje:
-        raise HTTPException(status_code=404, detail="Proje bulunamadı")
+    require_write_firma(current_user)
+    proje = await scoped_proje(current_user, proje_id)
     
     proje_adi = proje.get("proje_adi", "")
     
@@ -604,6 +604,8 @@ async def import_excel(
                 ekipman_adi = str(get_cell(1)) if get_cell(1) else ""
                 kategori = str(get_cell(2)) if get_cell(2) else ""
                 firma = str(get_cell(3)) if get_cell(3) else ""
+                # Non-admin: Excel'deki firma yok sayılır, kendi firması yazılır
+                firma = require_write_firma(current_user, firma or proje.get("firma_adi")) or firma
                 lokasyon = str(get_cell(4)) if get_cell(4) else None
                 marka_model = str(get_cell(5)) if get_cell(5) else None
                 seri_no = str(get_cell(6)) if get_cell(6) else None

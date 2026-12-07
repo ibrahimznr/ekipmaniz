@@ -10,7 +10,7 @@ from openpyxl.styles import Font, PatternFill, Alignment
 
 from models.makine import Makine, MakineCreate, MakineUpdate
 from routers.auth import get_current_user
-from services.permissions import apply_firma_scope
+from services.permissions import apply_firma_scope, require_write_firma, scoped_proje
 from database import db
 
 router = APIRouter(prefix="/makineler", tags=["Makineler"])
@@ -47,13 +47,19 @@ async def create_makine(makine_create: MakineCreate, current_user: dict = Depend
     """Yeni makine ekle"""
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
+    # Proje kullanıcının firmasına ait olmalı; firma non-admin için her zaman kendi firması
+    proje = await scoped_proje(current_user, makine_create.proje_id)
+    makine_firma = require_write_firma(current_user, makine_create.firma or proje.get("firma_adi"))
     
     # Aynı plaka/seri numarası var mı kontrol et (soft-delete edilenler hariç)
     existing = await db.makineler.find_one({"plaka_seri_no": makine_create.plaka_seri_no, "is_deleted": {"$ne": True}})
     if existing:
         raise HTTPException(status_code=400, detail="Bu plaka/seri numarası zaten kayıtlı")
     
-    makine = Makine(**makine_create.model_dump())
+    data = makine_create.model_dump()
+    data["firma"] = makine_firma
+    data["proje_adi"] = proje.get("proje_adi") or data.get("proje_adi")
+    makine = Makine(**data)
     doc = makine.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
     if doc.get('updated_at'):
@@ -81,6 +87,12 @@ async def update_makine(makine_id: str, makine_update: MakineUpdate, current_use
             raise HTTPException(status_code=400, detail="Bu plaka/seri numarası zaten kayıtlı")
     
     update_data = makine_update.model_dump(exclude_unset=True)
+    # Başka firmaya / başka firmanın projesine taşınamaz
+    if "firma" in update_data:
+        update_data["firma"] = require_write_firma(current_user, update_data["firma"])
+    if update_data.get("proje_id") and update_data["proje_id"] != existing.get("proje_id"):
+        yeni = await scoped_proje(current_user, update_data["proje_id"])
+        update_data["proje_adi"] = yeni.get("proje_adi")
     update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
     
     # Yazarken de firma scope uygula — başka firmaya dokunulmasın
@@ -266,9 +278,8 @@ async def import_makineler_excel(
     if not file.filename.endswith(('.xlsx', '.xls')):
         raise HTTPException(status_code=400, detail="Sadece Excel dosyaları yüklenebilir")
     
-    proje = await db.projeler.find_one({"id": proje_id}, {"_id": 0})
-    if not proje:
-        raise HTTPException(status_code=404, detail="Proje bulunamadı")
+    require_write_firma(current_user)
+    proje = await scoped_proje(current_user, proje_id)
     
     proje_adi = proje.get("proje_adi", "")
     
@@ -292,6 +303,8 @@ async def import_makineler_excel(
                 
                 makine_turu = str(get_cell(0)) if get_cell(0) else ""
                 firma = str(get_cell(1)) if get_cell(1) else ""
+                # Non-admin: Excel'deki firma yok sayılır, kendi firması yazılır
+                firma = require_write_firma(current_user, firma or proje.get("firma_adi")) or firma
                 plaka_seri_no = str(get_cell(2)) if get_cell(2) else ""
                 sasi_motor_no = str(get_cell(3)) if get_cell(3) else None
                 imalat_yili = str(get_cell(4)) if get_cell(4) else None

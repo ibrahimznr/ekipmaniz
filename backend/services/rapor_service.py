@@ -8,7 +8,7 @@ from fastapi import HTTPException
 
 from database import db
 from utils import generate_rapor_no
-from services.permissions import require_permission
+from services.permissions import apply_firma_scope, require_permission, require_write_firma
 
 
 class ServiceError(Exception):
@@ -26,8 +26,17 @@ except Exception:
     _SEHIRLER = []
 
 
-def _firma_of(user: dict) -> str:
-    return (user.get("firma") or user.get("firma_adi") or "").strip()
+def _write_firma(user: dict, requested=None) -> Optional[str]:
+    """require_write_firma'nın ServiceError karşılığı (firmasız non-admin → forbidden)."""
+    try:
+        return require_write_firma(user, requested)
+    except HTTPException as e:
+        raise ServiceError("forbidden", e.detail)
+
+
+async def _scoped_existing(rapor_id: str, user: dict) -> Optional[Dict[str, Any]]:
+    """Raporu firma scope'u ile getirir (başka firmanınki → None, varlığı sızdırılmaz)."""
+    return await db.raporlar.find_one(apply_firma_scope({"id": rapor_id}, user, "firma"))
 
 
 async def create_rapor_from_dict(data: Dict[str, Any], user: dict) -> Dict[str, Any]:
@@ -39,9 +48,12 @@ async def create_rapor_from_dict(data: Dict[str, Any], user: dict) -> Dict[str, 
     proje_id = data.get("proje_id")
     if not proje_id:
         raise ServiceError("invalid", "proje_id zorunlu")
-    proje = await db.projeler.find_one({"id": proje_id}, {"_id": 0})
+    _write_firma(user)
+    # Proje kullanıcının firmasına ait olmalı
+    proje = await db.projeler.find_one(apply_firma_scope({"id": proje_id}, user), {"_id": 0})
     if not proje:
         raise ServiceError("invalid", "Proje bulunamadi")
+    rapor_firma = _write_firma(user, data.get("firma") or proje.get("firma_adi"))
 
     sehir = data.get("sehir") or ""
     sehir_kodu = None
@@ -67,7 +79,7 @@ async def create_rapor_from_dict(data: Dict[str, Any], user: dict) -> Dict[str, 
         "ekipman_adi": data.get("ekipman_adi"),
         "kategori": data.get("kategori"),
         "alt_kategori": data.get("alt_kategori"),
-        "firma": data.get("firma") or _firma_of(user),
+        "firma": rapor_firma,
         "lokasyon": data.get("lokasyon"),
         "marka_model": data.get("marka_model"),
         "seri_no": data.get("seri_no"),
@@ -82,8 +94,11 @@ async def create_rapor_from_dict(data: Dict[str, Any], user: dict) -> Dict[str, 
         "updated_at": now,
     }
 
-    existing = await db.raporlar.find_one({"id": doc_id})
-    if existing:
+    if await db.raporlar.find_one({"id": doc_id}, {"_id": 1}):
+        existing = await _scoped_existing(doc_id, user)
+        if not existing:
+            # Aynı id başka firmanın kaydı: içeriği döndürme
+            raise ServiceError("forbidden", "id baska bir kayitta kullaniliyor")
         existing.pop("_id", None)
         return existing  # idempotent: zaten varsa onu dondur
 
@@ -116,15 +131,10 @@ async def update_rapor_from_dict(
 
     if not rapor_id:
         raise ServiceError("invalid", "rapor_id zorunlu")
-    existing = await db.raporlar.find_one({"id": rapor_id})
+    _write_firma(user)
+    existing = await _scoped_existing(rapor_id, user)
     if not existing:
         raise ServiceError("invalid", "Rapor bulunamadi")
-
-    is_admin = user.get("role") == "admin"
-    firma = _firma_of(user)
-    efirma = existing.get("firma") or existing.get("firma_adi")
-    if not is_admin and efirma and efirma != firma:
-        raise ServiceError("forbidden", "farkli firmaya ait kayit")
 
     if not force and base_updated_at:
         if existing.get("updated_at") and str(existing["updated_at"]) != base_updated_at:
@@ -134,6 +144,15 @@ async def update_rapor_from_dict(
     # rapor_no asla istemciden alinmaz
     data.pop("rapor_no", None)
     upd = {k: v for k, v in data.items() if k not in ("id", "_id", "created_at")}
+    # Başka firmaya / başka firmanın projesine taşınamaz
+    if "firma" in upd:
+        upd["firma"] = _write_firma(user, upd["firma"])
+    upd.pop("firma_adi", None)
+    if upd.get("proje_id") and upd["proje_id"] != existing.get("proje_id"):
+        proje = await db.projeler.find_one(apply_firma_scope({"id": upd["proje_id"]}, user), {"_id": 0})
+        if not proje:
+            raise ServiceError("invalid", "Proje bulunamadi")
+        upd["proje_adi"] = proje.get("proje_adi")
     upd["updated_at"] = datetime.now(timezone.utc).isoformat()
     await db.raporlar.update_one({"id": rapor_id}, {"$set": upd})
     doc = await db.raporlar.find_one({"id": rapor_id})
@@ -147,15 +166,10 @@ async def soft_delete_rapor(rapor_id: str, user: dict) -> Dict[str, Any]:
     except HTTPException:
         raise ServiceError("forbidden", "rapor_create yetkisi yok")
 
-    existing = await db.raporlar.find_one({"id": rapor_id})
+    _write_firma(user)
+    existing = await _scoped_existing(rapor_id or "", user)
     if not existing:
         raise ServiceError("invalid", "Rapor bulunamadi")
-
-    is_admin = user.get("role") == "admin"
-    firma = _firma_of(user)
-    efirma = existing.get("firma") or existing.get("firma_adi")
-    if not is_admin and efirma and efirma != firma:
-        raise ServiceError("forbidden", "farkli firmaya ait kayit")
 
     now = datetime.now(timezone.utc).isoformat()
     await db.raporlar.update_one({"id": rapor_id}, {"$set": {

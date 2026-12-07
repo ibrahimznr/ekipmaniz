@@ -114,3 +114,9 @@ async def assert_storage_access(
             return
 
     raise HTTPException(status_code=404, detail="Dosya bulunamadı")
+
+
+def signed_path(path: str, ttl: int = DEFAULT_TTL) -> str:
+    """Herhangi bir göreli API yolu için süreli imzalı URL (ör. `/api/gdraft/{id}/pdf`)."""
+    exp, sig = sign_resource(path, ttl)
+    return f"{path}?exp={exp}&sig={sig}"

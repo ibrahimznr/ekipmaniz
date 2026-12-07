@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from models import Proje, ProjeCreate
 from routers.auth import get_current_user
 from database import db
+from services.permissions import apply_firma_scope
 
 router = APIRouter(prefix="/projeler", tags=["Projeler"])
 
@@ -24,7 +25,8 @@ class ProjeMigration(BaseModel):
 
 @router.get("", response_model=List[Proje])
 async def get_projeler(current_user: dict = Depends(get_current_user)):
-    projeler = await db.projeler.find({}, {"_id": 0}).to_list(1000)
+    # Admin dışı yalnızca kendi firmasının projeleri (firmasız kullanıcı → boş liste)
+    projeler = await db.projeler.find(apply_firma_scope({}, current_user), {"_id": 0}).to_list(1000)
     for proje in projeler:
         if isinstance(proje['created_at'], str):
             proje['created_at'] = datetime.fromisoformat(proje['created_at'])
@@ -33,7 +35,7 @@ async def get_projeler(current_user: dict = Depends(get_current_user)):
 @router.get("/{proje_id}", response_model=Proje)
 async def get_proje(proje_id: str, current_user: dict = Depends(get_current_user)):
     """Tek bir projeyi ID ile getir"""
-    proje = await db.projeler.find_one({"id": proje_id}, {"_id": 0})
+    proje = await db.projeler.find_one(apply_firma_scope({"id": proje_id}, current_user), {"_id": 0})
     if not proje:
         raise HTTPException(status_code=404, detail="Proje bulunamadı")
     if isinstance(proje['created_at'], str):

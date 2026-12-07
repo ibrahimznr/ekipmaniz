@@ -5,13 +5,14 @@ from datetime import datetime, timezone
 from models.operator import Operator, OperatorCreate, OperatorUpdate
 from routers.auth import get_current_user
 from database import db
+from services.permissions import apply_proje_scope, require_write_firma, scoped_proje
 
 router = APIRouter(prefix="/operatorler", tags=["Operatorler"])
 
 @router.get("", response_model=List[Operator])
 async def get_operatorler(current_user: dict = Depends(get_current_user)):
-    """Tüm operatörleri listele"""
-    operatorler = await db.operatorler.find({}, {"_id": 0}).to_list(1000)
+    """Operatörleri listele (admin dışı: kullanıcının firmasının projelerine bağlı olanlar)"""
+    operatorler = await db.operatorler.find(await apply_proje_scope({}, current_user), {"_id": 0}).to_list(1000)
     for operator in operatorler:
         if isinstance(operator.get('created_at'), str):
             operator['created_at'] = datetime.fromisoformat(operator['created_at'])
@@ -22,7 +23,7 @@ async def get_operatorler(current_user: dict = Depends(get_current_user)):
 @router.get("/{operator_id}", response_model=Operator)
 async def get_operator(operator_id: str, current_user: dict = Depends(get_current_user)):
     """Tek bir operatörü ID ile getir"""
-    operator = await db.operatorler.find_one({"id": operator_id}, {"_id": 0})
+    operator = await db.operatorler.find_one(await apply_proje_scope({"id": operator_id}, current_user), {"_id": 0})
     if not operator:
         raise HTTPException(status_code=404, detail="Operatör bulunamadı")
     if isinstance(operator.get('created_at'), str):
@@ -36,13 +37,17 @@ async def create_operator(operator_create: OperatorCreate, current_user: dict = 
     """Yeni operatör ekle"""
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
+    require_write_firma(current_user)
+    proje = await scoped_proje(current_user, operator_create.proje_id)
     
     # Aynı belge numarası var mı kontrol et
     existing = await db.operatorler.find_one({"belge_no": operator_create.belge_no})
     if existing:
         raise HTTPException(status_code=400, detail="Bu belge numarası zaten kayıtlı")
     
-    operator = Operator(**operator_create.model_dump())
+    data = operator_create.model_dump()
+    data["proje_adi"] = proje.get("proje_adi") or data.get("proje_adi")
+    operator = Operator(**data)
     doc = operator.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
     if doc.get('updated_at'):
@@ -56,7 +61,8 @@ async def update_operator(operator_id: str, operator_update: OperatorUpdate, cur
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Bu işlem için yetkiniz yok")
     
-    existing = await db.operatorler.find_one({"id": operator_id}, {"_id": 0})
+    require_write_firma(current_user)
+    existing = await db.operatorler.find_one(await apply_proje_scope({"id": operator_id}, current_user), {"_id": 0})
     if not existing:
         raise HTTPException(status_code=404, detail="Operatör bulunamadı")
     
@@ -67,6 +73,10 @@ async def update_operator(operator_id: str, operator_update: OperatorUpdate, cur
             raise HTTPException(status_code=400, detail="Bu belge numarası zaten kayıtlı")
     
     update_data = operator_update.model_dump(exclude_unset=True)
+    # Başka firmanın projesine taşınamaz
+    if update_data.get("proje_id") and update_data["proje_id"] != existing.get("proje_id"):
+        yeni = await scoped_proje(current_user, update_data["proje_id"])
+        update_data["proje_adi"] = yeni.get("proje_adi")
     update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
     
     await db.operatorler.update_one({"id": operator_id}, {"$set": update_data})
