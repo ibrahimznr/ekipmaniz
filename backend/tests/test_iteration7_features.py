@@ -34,7 +34,7 @@ API = f"{BASE_URL}/api"
 
 ADMIN_EMAIL = TEST_ADMIN_EMAIL
 ADMIN_PASS = TEST_ADMIN_PASSWORD
-SEED_RAPOR_ID = "94a60e02-e328-4a66-a4e1-428709cfcc81"
+SEED_RAPOR_ID = os.environ["TEST_SEED_RAPOR_ID"]  # conftest seed
 TEST_LINK = "https://example.com/it7-fiziki-qr-test-link"
 
 
@@ -200,7 +200,12 @@ class TestQrRebindRedirect:
                          headers=auth_headers, timeout=30)
         qr_id = r.json()["qr_id"]
 
-        new_target = "test-rebind-iter7"
+        new_target = f"test-rebind-iter7-{os.getpid()}"
+        from pymongo import MongoClient
+        _db = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
+        # rebind hedefi var olmalı ve aynı firmaya ait olmalı
+        _db.iskele_bilesenleri.insert_one({"id": new_target, "bileşen_adi": "TEST rebind",
+                                           "firma_adi": os.environ["TEST_SEED_FIRMA"], "is_deleted": False})
         rb = requests.put(f"{API}/qr/rebind",
                           json={"qr_id": qr_id, "hedef_tipi": "iskele", "hedef_id": new_target},
                           headers=auth_headers, timeout=30)
@@ -217,6 +222,7 @@ class TestQrRebindRedirect:
         requests.put(f"{API}/qr/rebind",
                      json={"qr_id": qr_id, "hedef_tipi": "rapor", "hedef_id": SEED_RAPOR_ID},
                      headers=auth_headers, timeout=30)
+        _db.iskele_bilesenleri.delete_one({"id": new_target})
 
 
 # ---------------- (F) sehirler duplicate kod regression ----------------

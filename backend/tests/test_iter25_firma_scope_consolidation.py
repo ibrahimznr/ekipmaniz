@@ -59,7 +59,7 @@ def cleanup(admin):
     for col, i in DB_CLEAN:
         _DB[col].delete_one({"id": i})
     for i in USERS:
-        admin.delete(f"{BASE_URL}/api/users/{i}")
+        _DB.users.delete_one({"id": i})  # API silmesi artık anonimleştirir; test kullanıcısı doğrudan kaldırılır
     # hard-remove soft-deleted test docs created via API (by id only)
     for col, i in S.get("api_docs", []):
         _DB[col].delete_one({"id": i})

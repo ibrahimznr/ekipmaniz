@@ -44,7 +44,7 @@ ADMIN_EMAIL = TEST_ADMIN_EMAIL
 ADMIN_PASSWORD = TEST_ADMIN_PASSWORD
 
 # Seed rapor (production): 1 görsel (image.png)
-SEED_RAPOR_ID = "94a60e02-e328-4a66-a4e1-428709cfcc81"
+SEED_RAPOR_ID = os.environ["TEST_SEED_RAPOR_ID"]  # conftest seed
 
 TEST_PREFIX = "test-grid-"  # medya dosya adı prefix (temizlik için)
 

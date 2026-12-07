@@ -66,7 +66,7 @@ DB_NAME = _read_env("DB_NAME")
 ADMIN_EMAIL = TEST_ADMIN_EMAIL
 ADMIN_PASS = TEST_ADMIN_PASSWORD
 
-SEED_RAPOR_ID = "94a60e02-e328-4a66-a4e1-428709cfcc81"  # gerçek rapor + 1 medya görseli
+SEED_RAPOR_ID = os.environ["TEST_SEED_RAPOR_ID"]  # conftest seed
 QR_TITLE_TEXT = "Fiziki QR Kodu"  # Türkçe "ç,ı" varyantı için lower + substring kontrolü kullanacağız
 
 
@@ -225,7 +225,7 @@ class TestBaselineNoQr:
 
 class TestSeedRaporQrEmbedded:
     def test_qr_title_and_url_present_in_pdf(self, auth_headers, set_seed_qr):
-        test_url = "https://ekipmaniz.com/rapor/94a60e02-e328-4a66-a4e1-428709cfcc81"
+        test_url = "https://example.com/rapor/seed-rapor"
         set_seed_qr(test_url)
 
         r = _post_bulk_pdf(auth_headers, [SEED_RAPOR_ID])

@@ -16,8 +16,9 @@ BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
 ADMIN = {"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD}
 INSPECTOR = {"email": TEST_INSPECTOR_EMAIL, "password": TEST_INSPECTOR_PASSWORD}
 RUN = uuid.uuid4().hex[:8]
-PROJE = f"TEST_PROJE_{RUN}"  # fake project id -> no pollution of real projects
-TEST_PROJE_REAL = "9aae2bde-67bf-47b1-b249-4b71dc898ed7"  # 'Test Proje' (firma: Test Firma)
+PROJE = f"TEST_PROJE_{RUN}"  # geçici proje; mek oluşturma uçları projenin var olmasını şart koşuyor
+PROJE_FIRMA = f"TEST PhaseReg Firma {RUN}"
+TEST_PROJE_REAL = os.environ["TEST_SEED_PROJE_ID"]  # conftest seed
 
 MINI_PDF = (b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
             b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n")
@@ -57,6 +58,8 @@ def insp():
 
 @pytest.fixture(scope="module", autouse=True)
 def cleanup(admin):
+    _DB.projeler.insert_one({"id": PROJE, "proje_adi": f"TEST PhaseReg {RUN}", "firma_adi": PROJE_FIRMA,
+                             "durum": "Aktif", "created_at": date.today().isoformat()})
     yield
     a = admin
     for i in CLEAN["bloklar"]:
@@ -80,7 +83,8 @@ def cleanup(admin):
         a.delete(f"{BASE_URL}/api/{t}/{i}")
         a.delete(f"{BASE_URL}/api/admin/trash/permanent/{tmap[t]}/{i}")
     for i in CLEAN["users"]:
-        a.delete(f"{BASE_URL}/api/users/{i}")
+        _DB.users.delete_one({"id": i})  # API silmesi artık anonimleştirir; test kullanıcısı doğrudan kaldırılır
+    _DB.projeler.delete_one({"id": PROJE})
 
 
 # ---------------- Auth / 401 ----------------
@@ -330,7 +334,8 @@ class TestIsolation:
         # inspector has no *_create perms -> 403
         assert insp.delete(f"{BASE_URL}/api/mek/bloklar/{STATE['blok_id']}").status_code == 403
         assert insp.put(f"{BASE_URL}/api/mek-ncr/{STATE['ncr_id']}", json={"durum": "Acik"}).status_code == 403
-        assert insp.post(f"{BASE_URL}/api/mek/onay-dosyalari", json={"proje_id": PROJE, "dosya_adi": "TEST_x"}).status_code == 403
+        # başka firmanın projesi: proje görünmediği için 404 (yetki kontrolünden önce) ya da 403
+        assert insp.post(f"{BASE_URL}/api/mek/onay-dosyalari", json={"proje_id": PROJE, "dosya_adi": "TEST_x"}).status_code in (403, 404)
 
     def test_admin_sees_all(self, admin):
         ids = [x["id"] for x in admin.get(f"{BASE_URL}/api/mek/bloklar").json()]

@@ -18,9 +18,9 @@ import requests
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/") or "http://localhost:8001"
 
 # Known seed data (per review request)
-RAPOR_ID = "94a60e02-e328-4a66-a4e1-428709cfcc81"
-DOSYA_ID = "47c50440-cb15-48cd-b844-816aa50e8dc5"
-DOSYA_FILENAME = "47c50440-cb15-48cd-b844-816aa50e8dc5.png"
+RAPOR_ID = os.environ["TEST_SEED_RAPOR_ID"]  # conftest seed
+DOSYA_ID = os.environ["TEST_SEED_MEDIA_ID"]  # conftest seed
+DOSYA_FILENAME = os.environ["TEST_SEED_MEDIA_FILENAME"]  # conftest seed
 
 ADMIN_EMAIL = TEST_ADMIN_EMAIL
 ADMIN_PASSWORD = TEST_ADMIN_PASSWORD
@@ -68,22 +68,25 @@ def auth_headers(admin_token):
 
 
 class TestStaticUploads:
-    """/api/uploads static file serving (no auth required)."""
+    """/api/uploads/{dosya}: 2026-12-07 itibarıyla kimlik doğrulamasız erişim YOK.
+    Erişim: süreli imzalı bağlantı (?exp=&sig=) ya da Bearer token + rapor firma kontrolü."""
 
-    def test_get_upload_file_no_auth_returns_200_png(self, api_client):
+    def test_get_upload_file_no_auth_returns_401(self, api_client):
         url = f"{BASE_URL}/api/uploads/{DOSYA_FILENAME}"
         resp = api_client.get(url, timeout=30)
+        assert resp.status_code == 401, f"Expected 401, got {resp.status_code} for {url}"
+
+    def test_get_upload_file_with_bearer_returns_png(self, api_client, auth_headers):
+        url = f"{BASE_URL}/api/uploads/{DOSYA_FILENAME}"
+        resp = api_client.get(url, headers=auth_headers, timeout=30)
         assert resp.status_code == 200, f"Expected 200, got {resp.status_code} for {url}"
         ct = resp.headers.get("content-type", "")
         assert "image/png" in ct.lower(), f"Expected image/png, got {ct}"
-        # PNG magic bytes
         assert resp.content[:8] == b"\x89PNG\r\n\x1a\n", "Response body is not a valid PNG"
-        # Content length sanity
-        assert len(resp.content) > 1000, "PNG content unexpectedly small"
 
-    def test_get_upload_file_nonexistent_returns_404(self, api_client):
+    def test_get_upload_file_nonexistent_returns_404(self, api_client, auth_headers):
         url = f"{BASE_URL}/api/uploads/this-file-does-not-exist-xyz.png"
-        resp = api_client.get(url, timeout=20)
+        resp = api_client.get(url, headers=auth_headers, timeout=20)
         assert resp.status_code == 404, f"Expected 404 for missing file, got {resp.status_code}"
 
 

@@ -78,7 +78,7 @@ def cleanup(admin):
     for i in CLEAN["bloklar"]:
         admin.delete(f"{BASE_URL}/api/mek/bloklar/{i}")
     for i in CLEAN["users"]:
-        admin.delete(f"{BASE_URL}/api/users/{i}")
+        _DB.users.delete_one({"id": i})  # API silmesi artık anonimleştirir; test kullanıcısı doğrudan kaldırılır
 
 
 def _sablon(s):

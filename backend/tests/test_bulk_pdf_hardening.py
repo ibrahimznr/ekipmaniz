@@ -63,9 +63,9 @@ DB_NAME = _read_env("DB_NAME")
 ADMIN_EMAIL = TEST_ADMIN_EMAIL
 ADMIN_PASS = TEST_ADMIN_PASSWORD
 
-SEED_RAPOR_ID = "94a60e02-e328-4a66-a4e1-428709cfcc81"
-SEED_MEDIA_ID = "47c50440-cb15-48cd-b844-816aa50e8dc5"
-SEED_MEDIA_ORIGINAL_PATH = "/app/uploads/47c50440-cb15-48cd-b844-816aa50e8dc5.png"
+SEED_RAPOR_ID = os.environ["TEST_SEED_RAPOR_ID"]  # conftest seed
+SEED_MEDIA_ID = os.environ["TEST_SEED_MEDIA_ID"]  # conftest seed
+SEED_MEDIA_ORIGINAL_PATH = os.environ["TEST_SEED_MEDIA_PATH"]  # conftest seed
 
 
 # ---------------------------------------------------------------------------
@@ -270,9 +270,13 @@ class TestResilienceUnknownBasename:
 # ---------------------------------------------------------------------------
 
 class TestUploadsStaticRegression:
-    def test_seed_media_reachable_via_uploads_route(self):
+    def test_seed_media_reachable_via_uploads_route(self, auth_headers):
+        url = f"{BASE_URL}/api/uploads/{os.environ['TEST_SEED_MEDIA_FILENAME']}"
+        # kimliksiz erişim kapalı (imzalı bağlantı ya da Bearer gerekir)
+        assert requests.get(url, timeout=30).status_code == 401
         r = requests.get(
-            f"{BASE_URL}/api/uploads/{SEED_MEDIA_ID}.png",
+            url,
+            headers=auth_headers,
             timeout=30,
             stream=True,
         )

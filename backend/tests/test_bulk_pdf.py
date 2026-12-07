@@ -45,7 +45,7 @@ DB_NAME = _read_env("DB_NAME")
 ADMIN_EMAIL = TEST_ADMIN_EMAIL
 ADMIN_PASS = TEST_ADMIN_PASSWORD
 
-SEED_RAPOR_ID = "94a60e02-e328-4a66-a4e1-428709cfcc81"  # gerçek rapor + 1 görsel
+SEED_RAPOR_ID = os.environ["TEST_SEED_RAPOR_ID"]  # conftest seed
 
 # ---------- Fixtures ----------
 

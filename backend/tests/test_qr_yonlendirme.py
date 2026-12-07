@@ -37,7 +37,7 @@ API = f"{BASE_URL}/api"
 ADMIN_EMAIL = TEST_ADMIN_EMAIL
 ADMIN_PASS = TEST_ADMIN_PASSWORD
 
-RAPOR_ID = "94a60e02-e328-4a66-a4e1-428709cfcc81"  # PK2026-BAY001
+RAPOR_ID = os.environ["TEST_SEED_RAPOR_ID"]  # conftest seed
 
 
 # ---------- Fixtures ----------
@@ -106,8 +106,10 @@ class TestCreateQrBinding:
 # ---------- 2) GET /api/qr/{qr_id}/info ----------
 
 class TestQrInfo:
-    def test_info_public_no_auth(self, created_qr):
-        r = requests.get(f"{API}/qr/{created_qr['qr_id']}/info", timeout=30)
+    def test_info_requires_auth(self, created_qr, auth_headers):
+        # QR info artık giriş ister ve hedef kaydın firmasına göre scope'lanır
+        assert requests.get(f"{API}/qr/{created_qr['qr_id']}/info", timeout=30).status_code == 401
+        r = requests.get(f"{API}/qr/{created_qr['qr_id']}/info", headers=auth_headers, timeout=30)
         assert r.status_code == 200
         data = r.json()
         assert data["qr_id"] == created_qr["qr_id"]
@@ -117,8 +119,8 @@ class TestQrInfo:
         # _id mongodb alanı sızmamalı
         assert "_id" not in data
 
-    def test_info_404(self):
-        r = requests.get(f"{API}/qr/does-not-exist-zzz/info", timeout=30)
+    def test_info_404(self, auth_headers):
+        r = requests.get(f"{API}/qr/does-not-exist-zzz/info", headers=auth_headers, timeout=30)
         assert r.status_code == 404
 
 
@@ -146,9 +148,19 @@ class TestQrRedirect:
 
 # ---------- 4) PUT /api/qr/rebind ----------
 
+def _gecici_iskele(hedef_id):
+    """Rebind hedefi artık var olmalı ve kullanıcının firmasına ait olmalı → geçici iskele kaydı."""
+    from pymongo import MongoClient
+    db = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
+    db.iskele_bilesenleri.insert_one({"id": hedef_id, "bileşen_adi": "TEST rebind", "firma_adi": os.environ["TEST_SEED_FIRMA"],
+                                      "is_deleted": False})
+    return lambda: db.iskele_bilesenleri.delete_one({"id": hedef_id})
+
+
 class TestQrRebind:
     def test_rebind_updates_target(self, auth_headers, created_qr):
-        new_hedef_id = "test-rebind-target-1"
+        new_hedef_id = f"test-rebind-target-{os.getpid()}"
+        temizle = _gecici_iskele(new_hedef_id)
         r = requests.put(
             f"{API}/qr/rebind",
             json={"qr_id": created_qr["qr_id"], "hedef_tipi": "iskele", "hedef_id": new_hedef_id},
@@ -157,7 +169,7 @@ class TestQrRebind:
         )
         assert r.status_code == 200, f"Rebind failed: {r.status_code} {r.text}"
         # info güncellenmiş mi?
-        info = requests.get(f"{API}/qr/{created_qr['qr_id']}/info", timeout=30).json()
+        info = requests.get(f"{API}/qr/{created_qr['qr_id']}/info", headers=auth_headers, timeout=30).json()
         assert info["hedef_tipi"] == "iskele"
         assert info["hedef_id"] == new_hedef_id
 
@@ -177,6 +189,7 @@ class TestQrRebind:
             headers=auth_headers,
             timeout=30,
         )
+        temizle()
 
     def test_rebind_requires_auth(self, created_qr):
         r = requests.put(
@@ -225,11 +238,10 @@ class TestRaporFizikiQrLinki:
         assert g.status_code == 200
         assert g.json().get("fiziki_qr_linki") == self.TEST_LINK
 
-        # Public GET: alan dönüyor mu?
+        # Public GET: 2026-12-07 itibarıyla yalnızca doğrulama alanları döner (fiziki_qr_linki dahil değil)
         p = requests.get(f"{API}/raporlar/public/{RAPOR_ID}", timeout=30)
         assert p.status_code == 200
-        pdata = p.json()
-        assert pdata["rapor"].get("fiziki_qr_linki") == self.TEST_LINK
+        assert "fiziki_qr_linki" not in p.json()["rapor"]
 
     def test_clear_fiziki_qr_linki(self, auth_headers):
         # Temizle (empty string kabul edilmeli — Optional[str])

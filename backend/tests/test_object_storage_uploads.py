@@ -27,9 +27,9 @@ from pymongo import MongoClient
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/") or \
     "http://localhost:8001"
 
-RAPOR_ID = "94a60e02-e328-4a66-a4e1-428709cfcc81"
-DOSYA_ID_LEGACY = "47c50440-cb15-48cd-b844-816aa50e8dc5"
-LEGACY_FILENAME = "47c50440-cb15-48cd-b844-816aa50e8dc5.png"
+RAPOR_ID = os.environ["TEST_SEED_RAPOR_ID"]  # conftest seed
+DOSYA_ID_LEGACY = os.environ["TEST_SEED_MEDIA_ID"]  # conftest seed
+LEGACY_FILENAME = os.environ["TEST_SEED_MEDIA_FILENAME"]  # conftest seed
 UPLOAD_DIR = "/app/uploads"
 
 ADMIN_EMAIL = TEST_ADMIN_EMAIL
@@ -138,14 +138,16 @@ class TestUploadPersistence:
 # ============================ Serve upload endpoint ============================
 
 class TestServeUpload:
-    def test_disk_backward_compat_200(self, api_client):
-        r = api_client.get(f"{BASE_URL}/api/uploads/{LEGACY_FILENAME}", timeout=30)
+    def test_disk_backward_compat_200(self, api_client, auth_headers):
+        # /api/uploads artık imza ya da Bearer + rapor firması ister
+        assert api_client.get(f"{BASE_URL}/api/uploads/{LEGACY_FILENAME}", timeout=30).status_code == 401
+        r = api_client.get(f"{BASE_URL}/api/uploads/{LEGACY_FILENAME}", headers=auth_headers, timeout=30)
         assert r.status_code == 200
         assert r.content[:8] == b"\x89PNG\r\n\x1a\n"
         assert "image/png" in r.headers.get("content-type", "").lower()
 
-    def test_nonexistent_returns_404(self, api_client):
-        r = api_client.get(f"{BASE_URL}/api/uploads/definitely-not-exists-abc123.png", timeout=15)
+    def test_nonexistent_returns_404(self, api_client, auth_headers):
+        r = api_client.get(f"{BASE_URL}/api/uploads/definitely-not-exists-abc123.png", headers=auth_headers, timeout=15)
         assert r.status_code == 404
 
     def test_path_traversal_returns_400(self, api_client):
@@ -172,7 +174,7 @@ class TestServeUpload:
             basename = os.path.basename(disk_path)
 
             # First: with disk present, GET works
-            r1 = api_client.get(f"{BASE_URL}/api/uploads/{basename}", timeout=30)
+            r1 = api_client.get(f"{BASE_URL}/api/uploads/{basename}", headers=auth_headers, timeout=30)
             assert r1.status_code == 200
             assert r1.content[:8] == b"\x89PNG\r\n\x1a\n"
 
@@ -182,7 +184,7 @@ class TestServeUpload:
             assert not os.path.exists(disk_path)
 
             # Second: storage fallback must serve it
-            r2 = api_client.get(f"{BASE_URL}/api/uploads/{basename}", timeout=60)
+            r2 = api_client.get(f"{BASE_URL}/api/uploads/{basename}", headers=auth_headers, timeout=60)
             assert r2.status_code == 200, f"Storage fallback failed: {r2.status_code} {r2.text[:200]}"
             assert r2.content[:8] == b"\x89PNG\r\n\x1a\n", "Not a valid PNG from storage"
             assert "image/png" in r2.headers.get("content-type", "").lower()
