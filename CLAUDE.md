@@ -18,7 +18,7 @@ React 19 PWA (CRA + CRACO, Tailwind, shadcn/ui)  ──HTTP/JSON + Bearer JWT─
   (`PERMISSION_KEYS`, frontend UI ile birebir eşleşmeli) + **firma izolasyonu** (aşağıdaki kurallara bakın).
 - **Router kaydı:** `backend/server.py`. Bir kısmı `/api` prefix'li `api_router` altında, `mek_*`, `sync`, `backup`,
   `ayarlar`, `raf_inspection`, `fire_extinguisher` router'ları doğrudan `app`'e eklenir (prefix'lerini kendi tanımlar).
-- **Startup:** `server.py` `startup_db` → object storage init, index oluşturma, varsayılan admin/kategori/proje seed'i.
+- **Startup:** `server.py` `startup_db` → object storage init, index oluşturma, varsayılan kategori/proje seed'i (admin OLUŞTURMAZ; bkz. `scripts/create_admin.py`).
 - **PDF/Excel:** ReportLab (Türkçe font LiberationSans: `frontend/public/fonts/`), openpyxl, zipstream-ng; DXF: ezdxf (backend), dxf-viewer (frontend, web worker).
 - **Çevrimdışı:** `frontend/src/services/` (`offlineDB.js`, `offlineAwareApi.js`, `offlineReadApi.js`, `syncEngine.js`, `prefetchRefData.js`), `src/service-worker.js`.
 
@@ -32,7 +32,8 @@ React 19 PWA (CRA + CRACO, Tailwind, shadcn/ui)  ──HTTP/JSON + Bearer JWT─
 | `backend/models/` | Pydantic modelleri |
 | `backend/services/` | `permissions.py` (yetki + firma scope), `object_storage.py`, `mail.py` (SMTP), `rapor_pdf.py`, `rapor_service.py` |
 | `backend/tests/` | pytest entegrasyon testleri (çalışan backend'e HTTP + doğrudan Mongo) |
-| `backend/seed_admin.py`, `create_admin.py`, `update_projects.py` | Bakım scriptleri |
+| `backend/scripts/create_admin.py` | İlk admin'i oluşturan tek seferlik komut (`python -m scripts.create_admin`) |
+| `backend/seed_admin.py`, `update_projects.py` | Bakım scriptleri (`seed_admin.py --list` / `--reset`) |
 | `frontend/src/pages/` | Sayfalar (`Mek*` = mekanik tesisat, `cekilis/` = çekiliş/oyun/kelime modülleri) |
 | `frontend/src/components/` | Uygulama bileşenleri; `components/ui/` = shadcn/ui (elle düzenleme gerekmedikçe dokunma) |
 | `frontend/src/i18n/locales/` | `tr.json`, `en.json` |
@@ -52,7 +53,14 @@ cd backend
 python -m venv venv            # ilk kez
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+Copy-Item .env.example .env     # ilk kez; SECRET_KEY'i doldurun (≥32 karakter, yoksa backend başlamaz)
 uvicorn server:app --reload --host 127.0.0.1 --port 8001
+```
+İlk admin (veritabanında hiç admin yokken, tek seferlik):
+```powershell
+$env:ADMIN_EMAIL = "..."; $env:ADMIN_PASSWORD = "..."   # en az 12 karakter
+python -m scripts.create_admin
+Remove-Item env:ADMIN_PASSWORD
 ```
 Sağlık kontrolü: `GET http://localhost:8001/health`
 
@@ -66,18 +74,16 @@ yarn start
 
 ## Testler
 
-Backend testleri **entegrasyon testidir**: çalışan bir backend'e (`REACT_APP_BACKEND_URL`) HTTP ile gider ve
-`MONGO_URL`/`DB_NAME` ile doğrudan Mongo'ya yazar/siler. Önce backend ve MongoDB çalışıyor olmalı.
-Testler `load_dotenv("/app/backend/.env")` (Emergent yolu) kullanıyor; Windows'ta bu dosya bulunmaz, bu yüzden
-değişkenleri ortamdan verin. **`REACT_APP_BACKEND_URL`'i mutlaka localhost'a ayarlayın** — bazı testlerin varsayılanı
-Emergent preview URL'idir.
+Backend testleri **entegrasyon testidir**: çalışan bir backend'e (`REACT_APP_BACKEND_URL`, varsayılan
+`http://localhost:8001`) HTTP ile gider ve `MONGO_URL`/`DB_NAME` ile doğrudan Mongo'ya yazar/siler. Önce backend ve MongoDB çalışıyor olmalı.
+`tests/conftest.py` otomatik olarak `backend/.env` ve `backend/.env.test` dosyalarını yükler. Test hesapları
+`tests/_creds.py` üzerinden **yalnızca** ortamdan okunur (`TEST_ADMIN_EMAIL`, `TEST_ADMIN_PASSWORD`, `TEST_INSPECTOR_*`, …);
+şablon: `backend/.env.test.example`. `TEST_ADMIN_*` eksikse pytest açık bir hatayla durur.
 
 ```powershell
 cd backend
-Get-Content .env | ForEach-Object { if ($_ -match '^\s*([^#=]+)=(.*)$') { Set-Item "env:$($matches[1].Trim())" $matches[2].Trim('"') } }
-$env:REACT_APP_BACKEND_URL = "http://localhost:8001"
 $env:PYTHONIOENCODING = "utf-8"
-.\venv\Scripts\python.exe -m pytest tests -q -rfEs
+.env\Scripts\python.exe -m pytest tests -q -rfEs
 ```
 Tek dosya: `... -m pytest tests/test_iter25_firma_scope_consolidation.py -q`
 Frontend: `yarn test` (CRA/Jest; şu an anlamlı test yok).
@@ -88,7 +94,7 @@ tek-oturum kuralı (`SESSION_EXPIRED_OTHER_DEVICE`) ve hız sınırı (429). Yen
 
 ## Ortam değişkenleri
 
-Repoda `.env.example` **yok**; aşağıdaki liste koddan çıkarıldı. Gerçek değerleri buraya veya commit'e yazma
+Şablonlar: `backend/.env.example`, `backend/.env.test.example`, `frontend/.env.example`. Gerçek değerleri buraya veya commit'e yazma
 (`.env` dosyaları `.gitignore`'da).
 
 `backend/.env`
@@ -97,7 +103,8 @@ Repoda `.env.example` **yok**; aşağıdaki liste koddan çıkarıldı. Gerçek 
 | `MONGO_URL` | evet | Mongo bağlantı adresi (yerelde `mongodb://localhost:27017`) |
 | `DB_NAME` | evet | Veritabanı adı |
 | `CORS_ORIGINS` | hayır | Tanımlı ama kod şu an `allow_origins=["*"]` kullanıyor |
-| `SECRET_KEY` | **üretimde evet** | JWT imza anahtarı; yoksa kodda sabit güvensiz varsayılan kullanılır |
+| `SECRET_KEY` | **evet** | JWT imza anahtarı, ≥32 karakter; yoksa/kısaysa backend başlamaz. Değiştirmek tüm oturumları düşürür |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_USERNAME` | hayır | Yalnızca `scripts.create_admin` okur; iş bitince kaldırın |
 | `ADMIN_BOOTSTRAP_TOKEN` | hayır | `POST /api/auth/admin/bootstrap` için |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_USE_TLS`, `EMAILS_FROM_NAME` | hayır | E-posta gönderimi (`services/mail.py`); boşsa mail özellikleri hata verir |
 | `STORAGE_QUOTA_MB` | hayır | Dashboard depolama göstergesi kotası |
@@ -133,7 +140,7 @@ Repoda `.env.example` **yok**; aşağıdaki liste koddan çıkarıldı. Gerçek 
   dosya içeriğini **hiçbir yere yazmadan** `persisted: false` ile başarılı döner. Okuma yolu önce yerel `uploads/`a bakar.
 - Sabit `/app/...` yolları: `services/rapor_pdf.py` (`/app/uploads` adayı — diğer adaylar göreli, sorun değil),
   `routers/mek_sevkiyat.py` (font yolu `/app/frontend/public/fonts/...` — Windows'ta Türkçe font bulunamayabilir), testler (`/app/backend/.env`).
-- `server.py` startup'ı her açılışta varsayılan admin kullanıcıları oluşturur (kimlik bilgileri kodda sabit) — yeniden düzenlenmeli.
-- `frontend/public/index.html` Emergent script'lerini (`emergent-main.js`) ve rrweb oturum kayıt script'lerini yükler.
+- `frontend/public/index.html`'e izleme/analitik script'i (Emergent, rrweb, PostHog vb.) eklemeyin; eklenecekse KVKK onayı gerekir.
 - `requirements.txt` Emergent imajından gelen kullanılmayan paketler içeriyor (litellm, openai, google-genai, stripe, boto3, huggingface…).
-- Bazı eski testler gerçek e-posta adresleri ve sabit şifreler içeriyor; dokunduğunda kural 2'ye göre düzelt.
+- `frontend/plugins/visual-edits` ve `health-check` Emergent CRACO eklentileridir (env ile kapalı); visual-edits açılırsa otomatik git commit atar.
+- Bilinen firma izolasyonu açıkları (test_iter25): firmasız kullanıcı dashboard'da `total_raporlar` görüyor ve makineler Excel export'u diğer firmaların satırlarını döndürüyor — düzeltilmeli.
