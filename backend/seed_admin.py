@@ -2,7 +2,7 @@
 seed_admin.py — Ekipmanİz Production Admin Seed/Reset Script
 
 Kullanım:
-    python3 seed_admin.py                          # Varsayılan: admin@ekipmaniz.com / ***KALDIRILDI***
+    (İlk admin için tercih edilen yol: python -m scripts.create_admin)
     python3 seed_admin.py <email> <password>       # Özel email + şifre
     python3 seed_admin.py <email> <password> <username>
     python3 seed_admin.py --list                   # Mevcut tüm admin kullanıcılarını listele
@@ -109,7 +109,6 @@ async def create_or_update_admin(db, email: str, password: str, username: str = 
         print(f"✓ Yeni admin OLUŞTURULDU: {email} (username: {username})")
 
     print(f"\n  Email   : {email}")
-    print(f"  Şifre   : {password}")
     print(f"  Username: {username}")
     print(f"  Rol     : admin\n")
 
@@ -131,9 +130,7 @@ async def main():
     args = sys.argv[1:]
 
     if not args:
-        # Varsayılan admin oluştur
-        await create_or_update_admin(db, "admin@ekipmaniz.com", "***KALDIRILDI***", "admin")
-        await create_or_update_admin(db, "admin@ekos.com", "***KALDIRILDI***", "admin_ekos")
+        # Varsayılan (sabit şifreli) admin oluşturma kaldırıldı
         await list_admins(db)
     elif args[0] == "--list":
         await list_admins(db)
@@ -146,7 +143,7 @@ async def main():
         await list_admins(db)
     else:
         print("\nKullanım:")
-        print("  python3 seed_admin.py                                 # varsayılan adminler")
+        print("  python3 seed_admin.py                                 # adminleri listele")
         print("  python3 seed_admin.py <email> <password> [username]   # özel admin oluştur/güncelle")
         print("  python3 seed_admin.py --list                          # adminleri listele")
         print("  python3 seed_admin.py --reset <email> <new_password>  # şifre sıfırla")

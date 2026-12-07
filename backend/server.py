@@ -23,8 +23,7 @@ from services.object_storage import init_storage
 
 from database import db
 from constants import KATEGORI_ALT_KATEGORI
-from models import User, Kategori, Proje
-from routers.auth import get_password_hash
+from models import Kategori, Proje
 
 # Routers
 from routers import (
@@ -184,36 +183,11 @@ async def startup_db():
     except Exception as e:
         logger.warning(f"Index creation error (may already exist): {e}")
     
-    # Create default admin if not exists
-    admin_exists = await db.users.find_one({"email": "admin@example.com"})
-    if not admin_exists:
-        admin = User(
-            username="miharbirnz",
-            email="admin@example.com",
-            password=get_password_hash("***KALDIRILDI***"),
-            role="admin",
-            email_verified=True
-        )
-        doc = admin.model_dump()
-        doc['created_at'] = doc['created_at'].isoformat()
-        await db.users.insert_one(doc)
-        logger.info("Default admin created")
+    # NOT: Sabit kimlik bilgileriyle admin oluşturma kaldırıldı. İlk admin için:
+    #   ADMIN_EMAIL / ADMIN_PASSWORD ortam değişkenleriyle `python -m scripts.create_admin`
+    if not await db.users.find_one({"role": "admin"}, {"_id": 1}):
+        logger.warning("Veritabanında hiç admin yok. `python -m scripts.create_admin` ile oluşturun.")
 
-    # Create simple 'admin' user with password ***KALDIRILDI*** for easy access
-    simple_admin_exists = await db.users.find_one({"username": "admin"})
-    if not simple_admin_exists:
-        simple_admin = User(
-            username="admin",
-            email="admin@ekos.com",
-            password=get_password_hash("***KALDIRILDI***"),
-            role="admin",
-            email_verified=True
-        )
-        doc = simple_admin.model_dump()
-        doc['created_at'] = doc['created_at'].isoformat()
-        await db.users.insert_one(doc)
-        logger.info("Simple admin user created (admin@ekos.com / ***KALDIRILDI***)")
-    
     # Create default categories with subcategories
     for cat_name, alt_kats in KATEGORI_ALT_KATEGORI.items():
         exists = await db.kategoriler.find_one({"isim": cat_name})

@@ -501,7 +501,7 @@ async def bootstrap_admin(payload: dict):
     Kullanım:
         curl -X POST https://ekipmaniz.com/api/auth/admin/bootstrap \
           -H "Content-Type: application/json" \
-          -d '{"token":"<ADMIN_BOOTSTRAP_TOKEN>","email":"admin@ekipmaniz.com","password":"<güçlü-şifre>","username":"admin"}'
+          -d '{"token":"<ADMIN_BOOTSTRAP_TOKEN>","email":"admin@example.com","password":"<güçlü-şifre>","username":"admin"}'
 
     Eğer kullanıcı varsa: rolünü 'admin' yapar + email_verified=True + şifresini günceller.
     Yoksa: yeni admin oluşturur.
