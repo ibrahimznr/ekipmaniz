@@ -16,7 +16,22 @@ router = APIRouter(prefix="/auth", tags=["Auth"])
 logger = logging.getLogger(__name__)
 
 # JWT & Password Config
-SECRET_KEY = os.environ.get('SECRET_KEY', 'your-secret-key-change-in-production')
+SECRET_KEY_MIN_LENGTH = 32
+
+
+def _load_secret_key() -> str:
+    """JWT imza anahtarını ortamdan okur. Yoksa veya kısaysa uygulama BAŞLAMAZ (güvenli varsayılan yok)."""
+    key = (os.environ.get("SECRET_KEY") or "").strip()
+    if len(key) < SECRET_KEY_MIN_LENGTH:
+        raise RuntimeError(
+            "SECRET_KEY ortam değişkeni tanımlı değil veya "
+            f"{SECRET_KEY_MIN_LENGTH} karakterden kısa. backend/.env dosyasına güçlü, rastgele bir değer ekleyin; "
+            "örn. üretmek için: python -c \"import secrets; print(secrets.token_urlsafe(48))\""
+        )
+    return key
+
+
+SECRET_KEY = _load_secret_key()
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 1440  # 24 hours
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
