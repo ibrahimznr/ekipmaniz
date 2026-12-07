@@ -55,6 +55,15 @@ def _basename(dosya: dict) -> str:
     return os.path.basename((dosya.get("dosya_yolu") or "").replace("\\", "/"))
 
 
+def _local_path(dosya: dict) -> Path:
+    """dosya_yolu göreli ("uploads/x.png") ya da eski mutlak yol olabilir; önce olduğu gibi,
+    sonra UPLOAD_DIR altında dosya adıyla aranır (çalışma dizininden bağımsız)."""
+    raw = Path(dosya.get("dosya_yolu") or "")
+    if raw.is_absolute() and raw.exists():
+        return raw
+    return UPLOAD_DIR / _basename(dosya)
+
+
 @router.post("/upload/{rapor_id}")
 async def upload_file(
     rapor_id: str,
@@ -191,8 +200,8 @@ async def download_dosya(dosya_id: str, current_user: dict = Depends(get_current
         media_type = dosya.get("dosya_tipi", "application/octet-stream")
 
     # 1) Disk
-    dosya_path = Path(dosya.get("dosya_yolu") or "")
-    if dosya_path.exists():
+    dosya_path = _local_path(dosya)
+    if _basename(dosya) and dosya_path.is_file():
         return FileResponse(
             path=str(dosya_path),
             filename=dosya["dosya_adi"],
@@ -231,8 +240,8 @@ async def delete_dosya(dosya_id: str, current_user: dict = Depends(get_current_u
 
     # Diskten sil (varsa)
     try:
-        p = Path(dosya.get("dosya_yolu") or "")
-        if p.exists():
+        p = _local_path(dosya)
+        if _basename(dosya) and p.is_file():
             p.unlink()
     except Exception:
         pass
