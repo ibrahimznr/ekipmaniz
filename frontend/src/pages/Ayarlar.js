@@ -293,7 +293,7 @@ const Ayarlar = () => {
                                     <div className="p-4 bg-gray-50 rounded-lg">
                                         <Label className="text-xs text-gray-500">Rol</Label>
                                         <p className="font-medium text-gray-800">
-                                            {user.role === 'admin' ? 'Yönetici' : user.role === 'inspector' ? 'Müfettiş' : 'Görüntüleyici'}
+                                            {user.role === 'admin' ? 'Platform Yöneticisi' : user.role === 'inspector' ? 'Müfettiş' : 'Görüntüleyici'}
                                         </p>
                                     </div>
                                     <div className="p-4 bg-gray-50 rounded-lg">

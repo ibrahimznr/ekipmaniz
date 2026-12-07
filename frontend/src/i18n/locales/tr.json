@@ -287,9 +287,9 @@
     "agreement": "Kullanıcı Sözleşmesi",
     "newUser": "Yeni Kullanıcı",
     "role": "Rol",
-    "admin": "Yönetici",
-    "inspector": "Denetçi",
-    "viewer": "İzleyici"
+    "admin": "Platform Yöneticisi",
+    "inspector": "Müfettiş",
+    "viewer": "Görüntüleyici"
   },
   "files": {
     "upload": "Dosya Yükle",

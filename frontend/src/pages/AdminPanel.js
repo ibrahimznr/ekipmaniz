@@ -866,7 +866,7 @@ const AdminPanel = () => {
   const getRoleLabel = (role) => {
     switch (role) {
       case 'admin':
-        return 'Yönetici';
+        return 'Platform Yöneticisi';
       case 'inspector':
         return 'Müfettiş';
       default:
@@ -1864,7 +1864,7 @@ const AdminPanel = () => {
                 <SelectContent>
                   <SelectItem value="viewer">Görüntüleyici</SelectItem>
                   <SelectItem value="inspector">Müfettiş</SelectItem>
-                  <SelectItem value="admin">Yönetici</SelectItem>
+                  <SelectItem value="admin">Platform Yöneticisi</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -1879,7 +1879,7 @@ const AdminPanel = () => {
                 required={userFirmaRequired}
               />
               {!userFirmaRequired && (
-                <p className="text-xs text-gray-500">Yönetici tüm firmaların verilerini görür; firma isteğe bağlıdır.</p>
+                <p className="text-xs text-gray-500">Platform Yöneticisi tüm firmaların verilerini görür; firma isteğe bağlıdır.</p>
               )}
             </div>
           </div>
@@ -2571,14 +2571,14 @@ const AdminPanel = () => {
                         </p>
                         <p className="text-xs text-gray-500 truncate">{u.email}</p>
                       </div>
-                      <span className={`text-xs px-2 py-0.5 rounded ${
+                      <span className={`shrink-0 whitespace-nowrap text-xs px-2 py-0.5 rounded ${
                         u.role === 'admin' 
                           ? 'bg-purple-100 text-purple-700' 
                           : u.role === 'inspector' 
                             ? 'bg-blue-100 text-blue-700' 
                             : 'bg-gray-100 text-gray-700'
                       }`}>
-                        {u.role === 'admin' ? 'Admin' : u.role === 'inspector' ? 'Müfettiş' : 'Görüntüleyici'}
+                        {u.role === 'admin' ? 'Platform Yöneticisi' : u.role === 'inspector' ? 'Müfettiş' : 'Görüntüleyici'}
                       </span>
                     </div>
                   ))
