@@ -1,0 +1,139 @@
+# CLAUDE.md — Ekipmanİz
+
+Ekipmanİz ("Ekipmanın Dijital İzi"): inşaat şantiyeleri için saha ekipmanı ve mekanik tesisat kontrol PWA'sı.
+Arayüz dili **Türkçe** (i18n ile İngilizce de var). Proje önce Emergent platformunda geliştirildi;
+artık yerelde (Windows) geliştiriliyor. Emergent kalıntıları için aşağıdaki "Emergent kalıntıları" bölümüne bakın.
+
+## Mimari özet
+
+```
+React 19 PWA (CRA + CRACO, Tailwind, shadcn/ui)  ──HTTP/JSON + Bearer JWT──►  FastAPI (uvicorn)  ──Motor──►  MongoDB
+   │ IndexedDB (idb) + Workbox service worker                                  │
+   └─ çevrimdışı okuma önbelleği + bekleyen işlemler kuyruğu (/api/sync)          └─ dosyalar: Object Storage (Emergent) veya yerel uploads/
+```
+
+- **Kimlik doğrulama:** Kendi JWT'si (`backend/routers/auth.py`, PyJWT HS256, bcrypt/passlib). Clerk vb. harici auth **yok**.
+  Token frontend'de `localStorage.token` içinde tutulur; `frontend/src/utils/api.js` ve `utils/axios.js` header'a ekler.
+- **Yetki:** `backend/services/permissions.py` — rol (`admin` / diğerleri) + kullanıcı bazlı `*_view` / `*_create` izinleri
+  (`PERMISSION_KEYS`, frontend UI ile birebir eşleşmeli) + **firma izolasyonu** (aşağıdaki kurallara bakın).
+- **Router kaydı:** `backend/server.py`. Bir kısmı `/api` prefix'li `api_router` altında, `mek_*`, `sync`, `backup`,
+  `ayarlar`, `raf_inspection`, `fire_extinguisher` router'ları doğrudan `app`'e eklenir (prefix'lerini kendi tanımlar).
+- **Startup:** `server.py` `startup_db` → object storage init, index oluşturma, varsayılan admin/kategori/proje seed'i.
+- **PDF/Excel:** ReportLab (Türkçe font LiberationSans: `frontend/public/fonts/`), openpyxl, zipstream-ng; DXF: ezdxf (backend), dxf-viewer (frontend, web worker).
+- **Çevrimdışı:** `frontend/src/services/` (`offlineDB.js`, `offlineAwareApi.js`, `offlineReadApi.js`, `syncEngine.js`, `prefetchRefData.js`), `src/service-worker.js`.
+
+## Klasörler
+
+| Yol | İçerik |
+|---|---|
+| `backend/server.py` | FastAPI app, CORS, router kaydı, startup seed |
+| `backend/database.py` | Motor client (`MONGO_URL`, `DB_NAME`) |
+| `backend/routers/` | Endpoint modülleri (raporlar, iskele, cephe_iskeleleri, makineler, metraj, gdraft, duyurular, trash, backup, sync, `mek_*` mekanik tesisat modülleri…) |
+| `backend/models/` | Pydantic modelleri |
+| `backend/services/` | `permissions.py` (yetki + firma scope), `object_storage.py`, `mail.py` (SMTP), `rapor_pdf.py`, `rapor_service.py` |
+| `backend/tests/` | pytest entegrasyon testleri (çalışan backend'e HTTP + doğrudan Mongo) |
+| `backend/seed_admin.py`, `create_admin.py`, `update_projects.py` | Bakım scriptleri |
+| `frontend/src/pages/` | Sayfalar (`Mek*` = mekanik tesisat, `cekilis/` = çekiliş/oyun/kelime modülleri) |
+| `frontend/src/components/` | Uygulama bileşenleri; `components/ui/` = shadcn/ui (elle düzenleme gerekmedikçe dokunma) |
+| `frontend/src/i18n/locales/` | `tr.json`, `en.json` |
+| `frontend/plugins/` | Emergent'e özel CRACO eklentileri (visual-edits, health-check) — env ile kapalı |
+| `uploads/` | Yerel dosya deposu (backend `ROOT/uploads`; git'te değil, kişisel veri içerebilir) |
+| `memory/PRD.md` | Emergent dönemi ürün gereksinim/iş günlüğü |
+| `test_reports/`, `test_result.md`, `backend_test.py`, `tests/` (kök) | Emergent test ajanı çıktıları/eski scriptler |
+| `.emergent/` | Emergent pod yapılandırması (cron vb.) — yerelde kullanılmaz |
+
+## Yerelde çalıştırma (Windows, PowerShell)
+
+Ön koşullar: Python 3.11, Node (yarn 1.22), MongoDB servisi `localhost:27017`'de çalışıyor.
+
+Backend (port 8001):
+```powershell
+cd backend
+python -m venv venv            # ilk kez
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn server:app --reload --host 127.0.0.1 --port 8001
+```
+Sağlık kontrolü: `GET http://localhost:8001/health`
+
+Frontend (port 3000):
+```powershell
+cd frontend
+yarn install
+yarn start
+```
+`yarn build` → üretim derlemesi (service worker yalnızca production build'de devrede).
+
+## Testler
+
+Backend testleri **entegrasyon testidir**: çalışan bir backend'e (`REACT_APP_BACKEND_URL`) HTTP ile gider ve
+`MONGO_URL`/`DB_NAME` ile doğrudan Mongo'ya yazar/siler. Önce backend ve MongoDB çalışıyor olmalı.
+Testler `load_dotenv("/app/backend/.env")` (Emergent yolu) kullanıyor; Windows'ta bu dosya bulunmaz, bu yüzden
+değişkenleri ortamdan verin. **`REACT_APP_BACKEND_URL`'i mutlaka localhost'a ayarlayın** — bazı testlerin varsayılanı
+Emergent preview URL'idir.
+
+```powershell
+cd backend
+Get-Content .env | ForEach-Object { if ($_ -match '^\s*([^#=]+)=(.*)$') { Set-Item "env:$($matches[1].Trim())" $matches[2].Trim('"') } }
+$env:REACT_APP_BACKEND_URL = "http://localhost:8001"
+$env:PYTHONIOENCODING = "utf-8"
+.\venv\Scripts\python.exe -m pytest tests -q -rfEs
+```
+Tek dosya: `... -m pytest tests/test_iter25_firma_scope_consolidation.py -q`
+Frontend: `yarn test` (CRA/Jest; şu an anlamlı test yok).
+
+Yerel başlangıç durumu (2026-12-07): 162 geçti, 77 başarısız, 59 hata, 9 atlandı (~17 dk). Başarısızlıkların çoğu ortam kaynaklı:
+Emergent object storage yok, SMTP yok, testlerin beklediği gerçek kullanıcı hesapları/seed veriler yerel DB'de yok,
+tek-oturum kuralı (`SESSION_EXPIRED_OTHER_DEVICE`) ve hız sınırı (429). Yeni bir hatayı bu başlangıç durumuna göre değerlendir.
+
+## Ortam değişkenleri
+
+Repoda `.env.example` **yok**; aşağıdaki liste koddan çıkarıldı. Gerçek değerleri buraya veya commit'e yazma
+(`.env` dosyaları `.gitignore`'da).
+
+`backend/.env`
+| Değişken | Zorunlu | Açıklama |
+|---|---|---|
+| `MONGO_URL` | evet | Mongo bağlantı adresi (yerelde `mongodb://localhost:27017`) |
+| `DB_NAME` | evet | Veritabanı adı |
+| `CORS_ORIGINS` | hayır | Tanımlı ama kod şu an `allow_origins=["*"]` kullanıyor |
+| `SECRET_KEY` | **üretimde evet** | JWT imza anahtarı; yoksa kodda sabit güvensiz varsayılan kullanılır |
+| `ADMIN_BOOTSTRAP_TOKEN` | hayır | `POST /api/auth/admin/bootstrap` için |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_USE_TLS`, `EMAILS_FROM_NAME` | hayır | E-posta gönderimi (`services/mail.py`); boşsa mail özellikleri hata verir |
+| `STORAGE_QUOTA_MB` | hayır | Dashboard depolama göstergesi kotası |
+| `EMERGENT_LLM_KEY` | hayır | Emergent Object Storage anahtarı; yoksa object storage kapalı (bkz. aşağı) |
+
+`frontend/.env`
+| Değişken | Açıklama |
+|---|---|
+| `REACT_APP_BACKEND_URL` | Backend kök adresi (yerelde `http://localhost:8001`) |
+| `REACT_APP_ENABLE_VISUAL_EDITS`, `ENABLE_HEALTH_CHECK`, `DISABLE_HOT_RELOAD` | Emergent CRACO eklentileri; yerelde boş/false bırak |
+
+## Kalıcı kurallar (her oturumda uy)
+
+1. **Firma izolasyonu (deny-by-default).** Tüm veri erişimi `backend/services/permissions.py` içindeki
+   `firma_scope` / `apply_firma_scope` / `user_write_firma` ile yapılır. Router içinde kendi firma filtresini yazma.
+   - Okuma/listeleme: Mongo filtresine `apply_firma_scope(flt, user)` uygula (legacy koleksiyonlarda alan adı `firma`:
+     `apply_firma_scope(flt, user, "firma")`). Tekil kayıt başka firmaya aitse 404 dön.
+   - Yazma: belgeye yazılacak firma her zaman `user_write_firma(user, istenen)` ile belirlenir; non-admin'in gönderdiği firma yok sayılır.
+   - Admin → filtre yok. `firma_adi` boş non-admin kullanıcı **hiçbir veriyi göremez** (`__NO_FIRMA_DENY__` sentinel) ve yazamaz (403).
+   - Yeni endpoint/koleksiyon eklerken bu kuralı uygula ve `tests/test_iter25_firma_scope_consolidation.py` tarzında çapraz-firma testi ekle.
+2. **Test verileri:** Yeni test/seed verilerinde yalnızca `@example.com` e-posta adresleri kullan. Şifreleri ve
+   kimlik bilgilerini dosyalara (test, seed, md, json) yazma; ortam değişkeninden veya çalışma anında üret.
+3. **KVKK:** KVKK aydınlatma/açık rıza vb. metinlerin hukuki içeriğini yazma; `[KVKK METNİ — HUKUK BİRİMİ TARAFINDAN DOLDURULACAK]`
+   gibi açık bir yer tutucu bırak.
+4. **Tasarım:** Mobil öncelikli tasarla (sahada telefonla kullanılıyor), ama masaüstü görünümünü bozma; değişiklikleri
+   hem dar (≈375px) hem geniş ekranda kontrol et. Tailwind breakpoint'leri (`sm:`/`md:`/`lg:`) ile genişlet.
+5. **Git:** Her anlamlı iş adımından sonra açıklayıcı bir commit at (küçük, odaklı commit'ler; `.env`/sırları commit'leme).
+
+## Bilinen tuzaklar / Emergent kalıntıları
+
+- **Object storage:** `services/object_storage.py` Emergent'in `integrations.emergentagent.com` servisine bağlı ve
+  `EMERGENT_LLM_KEY` ister. Anahtar yokken: `mek_*` yüklemeleri 500 döner; `routers/files.py` rapor medyası yüklemesi
+  dosya içeriğini **hiçbir yere yazmadan** `persisted: false` ile başarılı döner. Okuma yolu önce yerel `uploads/`a bakar.
+- Sabit `/app/...` yolları: `services/rapor_pdf.py` (`/app/uploads` adayı — diğer adaylar göreli, sorun değil),
+  `routers/mek_sevkiyat.py` (font yolu `/app/frontend/public/fonts/...` — Windows'ta Türkçe font bulunamayabilir), testler (`/app/backend/.env`).
+- `server.py` startup'ı her açılışta varsayılan admin kullanıcıları oluşturur (kimlik bilgileri kodda sabit) — yeniden düzenlenmeli.
+- `frontend/public/index.html` Emergent script'lerini (`emergent-main.js`) ve rrweb oturum kayıt script'lerini yükler.
+- `requirements.txt` Emergent imajından gelen kullanılmayan paketler içeriyor (litellm, openai, google-genai, stripe, boto3, huggingface…).
+- Bazı eski testler gerçek e-posta adresleri ve sabit şifreler içeriyor; dokunduğunda kural 2'ye göre düzelt.
