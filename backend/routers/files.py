@@ -1,14 +1,17 @@
-from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Query
 from fastapi.responses import FileResponse, Response
-from typing import List
+from typing import List, Optional
 from pathlib import Path
 from datetime import datetime, timezone
 import os
+import re
 import uuid
 
-from routers.auth import get_current_user
+from routers.auth import get_current_user, get_optional_user
 from database import db
 from services.object_storage import put_object, get_object, build_upload_path
+from services.permissions import apply_firma_scope, require_write_firma
+from services.file_access import signed_upload_url, verify_resource
 
 router = APIRouter(tags=["Files"])
 
@@ -30,6 +33,28 @@ def _mime_from_ext(ext: str) -> str:
     }.get(ext.lower(), 'application/octet-stream')
 
 
+async def _scoped_rapor(rapor_id: str, user: dict, projection: Optional[dict] = None) -> dict:
+    """Raporu firma scope'u ile getirir; başka firmaya aitse veya yoksa 404."""
+    flt = apply_firma_scope({"id": rapor_id}, user, "firma")
+    rapor = await db.raporlar.find_one(flt, projection or {"_id": 0, "id": 1, "firma": 1})
+    if not rapor:
+        raise HTTPException(status_code=404, detail="Rapor bulunamadı")
+    return rapor
+
+
+async def _scoped_medya(dosya_id: str, user: dict) -> dict:
+    """Medya kaydını, bağlı olduğu raporun firması üzerinden scope'lar; erişim yoksa 404."""
+    dosya = await db.medya_dosyalari.find_one({"id": dosya_id}, {"_id": 0})
+    if not dosya:
+        raise HTTPException(status_code=404, detail="Dosya bulunamadı")
+    await _scoped_rapor(dosya.get("rapor_id") or "", user)
+    return dosya
+
+
+def _basename(dosya: dict) -> str:
+    return os.path.basename((dosya.get("dosya_yolu") or "").replace("\\", "/"))
+
+
 @router.post("/upload/{rapor_id}")
 async def upload_file(
     rapor_id: str,
@@ -38,6 +63,8 @@ async def upload_file(
 ):
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Dosya yükleme yetkiniz yok")
+    require_write_firma(current_user)
+    await _scoped_rapor(rapor_id, current_user)
 
     content = await file.read()
     if len(content) > 4 * 1024 * 1024 * 1024:
@@ -46,10 +73,6 @@ async def upload_file(
     allowed_types = ["image/jpeg", "image/jpg", "image/png", "application/pdf"]
     if file.content_type not in allowed_types:
         raise HTTPException(status_code=400, detail="Sadece JPG, PNG ve PDF formatları desteklenir")
-
-    rapor = await db.raporlar.find_one({"id": rapor_id})
-    if not rapor:
-        raise HTTPException(status_code=404, detail="Rapor bulunamadı")
 
     file_ext = file.filename.split(".")[-1]
     file_id = str(uuid.uuid4())
@@ -77,17 +100,38 @@ async def upload_file(
 
 
 @router.get("/uploads/{filename}")
-async def serve_upload(filename: str):
+async def serve_upload(
+    filename: str,
+    exp: Optional[str] = Query(None),
+    sig: Optional[str] = Query(None),
+    current_user: Optional[dict] = Depends(get_optional_user),
+):
     """
-    Public medya sunucu — /api/uploads/{filename} yolunu karşılar.
-    Sırayla dener:
-      1) Yerel disk (/app/uploads/<filename>)
-      2) Object storage (DB'de storage_path olan kayıt)
-    Kubernetes ingress /api/* backend'e yönlendiriyor.
+    Rapor medyası — /api/uploads/{filename}.
+    Erişim iki yoldan biriyle verilir:
+      a) Süreli imzalı bağlantı (?exp=&sig=): `/api/dosyalar/{rapor_id}` veya public rapor yanıtı,
+         raporun firmasını kontrol ettikten sonra üretir (<img src> başlık gönderemediği için).
+      b) Authorization: Bearer — dosyanın bağlı olduğu raporun firması kontrol edilir.
+    İkisi de yoksa 401; başka firmanın dosyasıysa 404.
+    Sırayla dener: 1) yerel disk (uploads/), 2) object storage.
     """
     # Path traversal koruması
     if "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="Geçersiz dosya adı")
+
+    if not verify_resource(f"uploads/{filename}", exp, sig):
+        if current_user is None:
+            raise HTTPException(status_code=401, detail="Kimlik doğrulaması gerekli",
+                                headers={"WWW-Authenticate": "Bearer"})
+        owner = await db.medya_dosyalari.find_one(
+            {"$or": [{"dosya_yolu": f"uploads/{filename}"},
+                     {"dosya_yolu": {"$regex": f"[/\\\\]{re.escape(filename)}$"}},
+                     {"storage_path": {"$regex": f"/{re.escape(filename)}$"}}]},
+            {"_id": 0, "rapor_id": 1},
+        )
+        if not owner:
+            raise HTTPException(status_code=404, detail="Dosya bulunamadı")
+        await _scoped_rapor(owner.get("rapor_id") or "", current_user)
 
     ext = filename.rsplit(".", 1)[-1] if "." in filename else "bin"
     mime = _mime_from_ext(ext)
@@ -98,15 +142,15 @@ async def serve_upload(filename: str):
         return FileResponse(
             path=str(disk_path),
             media_type=mime,
-            headers={"Cache-Control": "public, max-age=3600"},
+            headers={"Cache-Control": "private, max-age=600"},
         )
 
     # 2) Object storage — filename → storage_path (bulmak için basename match)
     # DB'de storage_path'i bu dosya adına sahip olan kaydı ara
     medya = await db.medya_dosyalari.find_one(
         {"$or": [
-            {"storage_path": {"$regex": f"/{filename}$"}},
-            {"dosya_yolu": {"$regex": f"/{filename}$"}},
+            {"storage_path": {"$regex": f"/{re.escape(filename)}$"}},
+            {"dosya_yolu": {"$regex": f"/{re.escape(filename)}$"}},
         ]},
         {"_id": 0, "storage_path": 1, "dosya_tipi": 1},
     )
@@ -117,7 +161,7 @@ async def serve_upload(filename: str):
             return Response(
                 content=data,
                 media_type=medya.get("dosya_tipi") or ct or mime,
-                headers={"Cache-Control": "public, max-age=3600"},
+                headers={"Cache-Control": "private, max-age=600"},
             )
 
     raise HTTPException(status_code=404, detail="Dosya bulunamadı")
@@ -125,22 +169,21 @@ async def serve_upload(filename: str):
 
 @router.get("/dosyalar/{rapor_id}")
 async def get_dosyalar(rapor_id: str, current_user: dict = Depends(get_current_user)):
+    await _scoped_rapor(rapor_id, current_user)
     dosyalar = await db.medya_dosyalari.find({"rapor_id": rapor_id}, {"_id": 0}).to_list(100)
     for dosya in dosyalar:
         if isinstance(dosya['created_at'], str):
             dosya['created_at'] = datetime.fromisoformat(dosya['created_at'])
-        dosya_yolu = dosya.get("dosya_yolu", "")
-        if dosya_yolu:
-            normalized = dosya_yolu.replace("\\", "/")
-            dosya["url"] = f"/api/uploads/{os.path.basename(normalized)}"
+        name = _basename(dosya)
+        if name:
+            # Süreli imzalı bağlantı: <img src> ile kullanılabilir, firma kontrolü burada yapıldı.
+            dosya["url"] = signed_upload_url(name)
     return dosyalar
 
 
 @router.get("/dosyalar/{dosya_id}/indir")
 async def download_dosya(dosya_id: str, current_user: dict = Depends(get_current_user)):
-    dosya = await db.medya_dosyalari.find_one({"id": dosya_id}, {"_id": 0})
-    if not dosya:
-        raise HTTPException(status_code=404, detail="Dosya bulunamadı")
+    dosya = await _scoped_medya(dosya_id, current_user)
 
     file_ext = dosya["dosya_adi"].lower().split('.')[-1]
     media_type = _mime_from_ext(file_ext)
@@ -156,7 +199,7 @@ async def download_dosya(dosya_id: str, current_user: dict = Depends(get_current
             media_type=media_type,
             headers={
                 "Content-Disposition": f'inline; filename="{dosya["dosya_adi"]}"',
-                "Cache-Control": "public, max-age=3600"
+                "Cache-Control": "private, max-age=600"
             }
         )
 
@@ -171,7 +214,7 @@ async def download_dosya(dosya_id: str, current_user: dict = Depends(get_current
                 media_type=media_type,
                 headers={
                     "Content-Disposition": f'inline; filename="{dosya["dosya_adi"]}"',
-                    "Cache-Control": "public, max-age=3600",
+                    "Cache-Control": "private, max-age=600",
                 },
             )
 
@@ -182,10 +225,9 @@ async def download_dosya(dosya_id: str, current_user: dict = Depends(get_current
 async def delete_dosya(dosya_id: str, current_user: dict = Depends(get_current_user)):
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Dosya silme yetkiniz yok")
+    require_write_firma(current_user)
 
-    dosya = await db.medya_dosyalari.find_one({"id": dosya_id}, {"_id": 0})
-    if not dosya:
-        raise HTTPException(status_code=404, detail="Dosya bulunamadı")
+    dosya = await _scoped_medya(dosya_id, current_user)
 
     # Diskten sil (varsa)
     try:

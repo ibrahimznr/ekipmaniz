@@ -23,7 +23,8 @@ from models.mek_imalat import (
 )
 from routers.auth import get_current_user
 from services.object_storage import build_upload_path, get_object, put_object
-from services.permissions import require_permission
+from services.permissions import require_permission, scoped_proje
+from services.file_access import assert_storage_access, register_upload, require_upload_firma
 from services.rapor_pdf import _register_unicode_font
 
 router = APIRouter(prefix="/api/mek-imalat", tags=["Mekanik İmalat (Faz 2)"])
@@ -356,6 +357,7 @@ async def upload_foto(
     user: dict = Depends(get_current_user),
 ):
     require_permission(user, "mek_imalat_create")
+    require_upload_firma(user)
     content = await file.read()
     if len(content) > 15 * 1024 * 1024:
         raise HTTPException(413, "Max 15 MB")
@@ -369,6 +371,7 @@ async def upload_foto(
     if not put_result:
         raise HTTPException(500, "Yüklenemedi")
     stored = put_result.get("path") or storage_path
+    await register_upload(user, stored, "mek_imalat_foto")
     return {
         "dosya_id": file_id,
         "storage_path": stored,
@@ -382,6 +385,7 @@ async def get_foto(
     user: dict = Depends(get_current_user),
 ):
     require_permission(user, "mek_imalat_view")
+    await assert_storage_access(user, p, [("mek_imalat_kayitlari", ["fotograflar.storage_path"])])
     got = get_object(p)
     if not got:
         raise HTTPException(404, "Foto yok")
@@ -415,6 +419,8 @@ async def upload_vaziyet(
     user: dict = Depends(get_current_user),
 ):
     require_permission(user, "mek_imalat_create")
+    require_upload_firma(user)
+    proje = await scoped_proje(user, proje_id, {"_id": 0, "firma_adi": 1})
     content = await file.read()
     if len(content) > 30 * 1024 * 1024:
         raise HTTPException(413, "Max 30 MB")
@@ -428,6 +434,7 @@ async def upload_vaziyet(
     if not r:
         raise HTTPException(500, "Yüklenemedi")
     stored = r.get("path") or storage_path
+    await register_upload(user, stored, "mek_vaziyet", proje.get("firma_adi"))
     now = datetime.now(timezone.utc).isoformat()
     scope = _firma_scope(user)
     flt = {"proje_id": proje_id}
@@ -459,6 +466,7 @@ async def get_vaziyet_image(
     user: dict = Depends(get_current_user),
 ):
     require_permission(user, "mek_imalat_view")
+    await assert_storage_access(user, p, [("mek_vaziyet_plan", ["storage_path"])])
     got = get_object(p)
     if not got:
         raise HTTPException(404, "Görsel yok")

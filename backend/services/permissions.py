@@ -187,3 +187,43 @@ def require_write_firma(user: dict, requested_firma_adi=None):
             detail="Hesabınız bir firmaya atanmamış; kayıt oluşturamaz veya değiştiremezsiniz. Yönetici ile iletişime geçin."
         )
     return fa
+
+
+# ───────────────────── Proje üzerinden firma scope'u ─────────────────────
+# Kendi firma alanı olmayan koleksiyonlar (operatorler, metraj_cetvelleri, cephe_iskeleleri…)
+# kaydın `proje_id`'si üzerinden scope'lanır: projeler.firma_adi kullanıcının firmasıyla eşleşmeli.
+
+async def scoped_proje_ids(user: dict):
+    """Admin → None (filtre yok). Diğerleri → kullanıcının firmasına ait proje id listesi
+    (firmasız non-admin için boş liste)."""
+    scope = firma_scope(user)
+    if scope is None:
+        return None
+    from database import db
+    docs = await db.projeler.find({"firma_adi": scope}, {"_id": 0, "id": 1}).to_list(None)
+    return [d["id"] for d in docs if d.get("id")]
+
+
+async def apply_proje_scope(flt: dict, user: dict, field_name: str = "proje_id") -> dict:
+    """Filtreyi, `field_name` kullanıcının firmasının projelerinden biri olacak şekilde daraltır."""
+    ids = await scoped_proje_ids(user)
+    if ids is None:
+        return flt
+    cur = flt.get(field_name)
+    if cur is None:
+        flt[field_name] = {"$in": ids}
+    elif isinstance(cur, dict):
+        flt.setdefault("$and", []).append({field_name: {"$in": ids}})
+    elif cur not in ids:
+        flt[field_name] = _NO_FIRMA_DENY
+    return flt
+
+
+async def scoped_proje(user: dict, proje_id, projection: dict = None) -> dict:
+    """Projeyi firma scope'u ile getirir; başka firmanınsa veya yoksa 404."""
+    from database import db
+    flt = apply_firma_scope({"id": proje_id or ""}, user)
+    proje = await db.projeler.find_one(flt, projection or {"_id": 0})
+    if not proje:
+        raise HTTPException(status_code=404, detail="Proje bulunamadı")
+    return proje

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Depends
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import EmailStr
+from typing import Optional
 import jwt
 from datetime import datetime, timezone, timedelta
 from passlib.context import CryptContext
@@ -35,7 +36,8 @@ SECRET_KEY = _load_secret_key()
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 1440  # 24 hours
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-security = HTTPBearer()
+# auto_error=False: başlık yoksa FastAPI 403 yerine biz 401 döndürelim (kimlik doğrulanmamış ≠ yetkisiz).
+security = HTTPBearer(auto_error=False)
 
 def verify_password(plain_password, hashed_password):
     return pwd_context.verify(plain_password, hashed_password)
@@ -50,7 +52,13 @@ def create_access_token(data: dict):
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
-async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
+async def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)):
+    if credentials is None or not credentials.credentials:
+        raise HTTPException(
+            status_code=401,
+            detail="Kimlik doğrulaması gerekli",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     try:
         token = credentials.credentials
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
@@ -78,8 +86,16 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
     
     if "username" not in user:
         user["username"] = user["email"].split("@")[0]
-    
+
     return user
+
+
+async def get_optional_user(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)) -> Optional[dict]:
+    """Authorization başlığı varsa ve geçerliyse kullanıcıyı, yoksa None döndürür.
+    Başlık var ama geçersizse 401 (sessizce anonim sayılmaz)."""
+    if credentials is None or not credentials.credentials:
+        return None
+    return await get_current_user(credentials)
 
 @router.post("/register")
 async def register(user_create: UserCreate):

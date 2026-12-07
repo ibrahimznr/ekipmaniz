@@ -328,7 +328,7 @@ async def get_foto(sid: str, fid: str, user: dict = Depends(get_current_user)):
     got = get_object(foto["storage_path"])
     if not got:
         raise HTTPException(404, "Dosya storage'da bulunamadı")
-    return Response(content=got, media_type="image/jpeg")
+    return Response(content=got[0], media_type=got[1] or "image/jpeg")
 
 
 # ============== Numune CRUD ==============

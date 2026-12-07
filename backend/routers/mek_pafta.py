@@ -33,6 +33,7 @@ from models.mek_pafta import (
 from routers.auth import get_current_user
 from services.object_storage import build_upload_path, get_object, put_object
 from services.permissions import require_permission
+from services.file_access import assert_storage_access, register_upload, require_upload_firma
 
 router = APIRouter(prefix="/api/mek", tags=["Mekanik Tesisat — Faz 1"])
 
@@ -500,6 +501,7 @@ async def upload_foto(
 ):
     require_permission(user, "mek_pafta_create")
     """Nota eklenecek fotoğrafı storage'a yükler ve referansını döner."""
+    require_upload_firma(user)
     content = await file.read()
     if len(content) > 30 * 1024 * 1024:  # 30 MB
         raise HTTPException(413, "Fotoğraf boyutu 30 MB'dan büyük olamaz")
@@ -513,6 +515,7 @@ async def upload_foto(
     if not put_result:
         raise HTTPException(500, "Fotoğraf yüklenemedi")
     stored = put_result.get("path") or storage_path
+    await register_upload(user, stored, "mek_pafta_notu_foto")
     return {
         "dosya_id": file_id,
         "storage_path": stored,
@@ -526,6 +529,7 @@ async def get_foto(
     user: dict = Depends(get_current_user),
 ):
     require_permission(user, "mek_pafta_view")
+    await assert_storage_access(user, p, [("mek_pafta_notlari", ["fotograflar.storage_path"])])
     got = get_object(p)
     if not got:
         raise HTTPException(404, "Fotoğraf bulunamadı")

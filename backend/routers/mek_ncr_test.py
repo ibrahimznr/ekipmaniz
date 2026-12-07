@@ -34,6 +34,7 @@ from models.mek_ncr_test import (
 from routers.auth import get_current_user
 from services.object_storage import get_object, put_object
 from services.permissions import assert_same_firma, require_permission
+from services.file_access import assert_storage_access, register_upload, require_upload_firma
 from services.rapor_pdf import _register_unicode_font
 
 
@@ -292,6 +293,7 @@ async def delete_ncr(ncr_id: str, user: dict = Depends(get_current_user)):
 @router.post("/mek-ncr/upload-foto")
 async def upload_ncr_foto(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
     require_permission(user, "mek_ncr_create")
+    require_upload_firma(user)
     data = await file.read()
     if len(data) > 15 * 1024 * 1024:
         raise HTTPException(413, "Dosya 15MB'ı aşıyor")
@@ -303,12 +305,17 @@ async def upload_ncr_foto(file: UploadFile = File(...), user: dict = Depends(get
     if not put_result:
         raise HTTPException(500, "Fotoğraf yüklenemedi")
     storage_path = put_result.get("path") or storage_path
+    await register_upload(user, storage_path, "mek_ncr_foto")
     return {"storage_path": storage_path, "url": f"/api/mek-ncr/foto?p={storage_path}"}
 
 
 @router.get("/mek-ncr/foto")
 async def get_ncr_foto(p: str = Query(...), user: dict = Depends(get_current_user)):
     require_permission(user, "mek_ncr_view")
+    await assert_storage_access(user, p, [
+        ("mek_uygunsuzluklar", ["tespit_fotograflari.storage_path", "kapanis_fotograflari.storage_path"]),
+        ("mek_testler", ["fotograflar.storage_path"]),
+    ])
     got = get_object(p)
     if not got:
         raise HTTPException(404, "Foto bulunamadı")
