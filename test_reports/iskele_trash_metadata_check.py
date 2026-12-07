@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Focused regression check for İskele Bileşeni Trash metadata fields."""
+import os
 import json, time, requests
 from pathlib import Path
 
-BASE = "https://bio-nexus-2.preview.emergentagent.com/api"
+BASE = os.environ.get("REACT_APP_BACKEND_URL", "http://localhost:8001") + "/api"
 OUT = Path("/app/test_reports/iskele_trash_metadata_check_result.json")
 
 def req(method, path, token=None, **kwargs):
@@ -12,7 +13,7 @@ def req(method, path, token=None, **kwargs):
         headers["Authorization"] = f"Bearer {token}"
     return requests.request(method, f"{BASE}{path}", headers=headers, timeout=20, **kwargs)
 
-token = req("POST", "/auth/login", json={"email": "admin@ekos.com", "password": "***KALDIRILDI***"}).json()["access_token"]
+token = req("POST", "/auth/login", json={"email": os.environ["TEST_ADMIN_EMAIL"], "password": os.environ["TEST_ADMIN_PASSWORD"]}).json()["access_token"]
 projects = req("GET", "/projeler", token=token).json()
 p = projects[0]
 run = int(time.time())

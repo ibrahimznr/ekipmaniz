@@ -15,6 +15,7 @@ Covers (from review_request):
 - Regression: backward compat file 47c50440-cb15-... still returns 200
 """
 
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD
 import io
 import os
 import re
@@ -24,15 +25,15 @@ import requests
 from pymongo import MongoClient
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/") or \
-    "https://bio-nexus-2.preview.emergentagent.com"
+    "http://localhost:8001"
 
 RAPOR_ID = "94a60e02-e328-4a66-a4e1-428709cfcc81"
 DOSYA_ID_LEGACY = "47c50440-cb15-48cd-b844-816aa50e8dc5"
 LEGACY_FILENAME = "47c50440-cb15-48cd-b844-816aa50e8dc5.png"
 UPLOAD_DIR = "/app/uploads"
 
-ADMIN_EMAIL = "admin@ekos.com"
-ADMIN_PASSWORD = "***KALDIRILDI***"
+ADMIN_EMAIL = TEST_ADMIN_EMAIL
+ADMIN_PASSWORD = TEST_ADMIN_PASSWORD
 
 # Valid 100x100 red PNG (Pillow-generated for reportlab compat)
 def _make_valid_png() -> bytes:

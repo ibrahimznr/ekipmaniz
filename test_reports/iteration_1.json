@@ -31,7 +31,7 @@
     "backend": "100% (14/14)",
     "frontend": "100% (verified flows)"
   },
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (admin); tests create a temporary inspector user @example.com via direct DB insert and tear down after the run.",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> (admin); tests create a temporary inspector user @example.com via direct DB insert and tear down after the run.",
   "seed_data_creation": "Temporarily created one iskele bileseni with malzeme_kodu=TEST-DIK-200 and bileşen_adedi=25 to verify card adet/image display; deleted in cleanup. Temporary inspector user also created+deleted by pytest fixture.",
   "retest_needed": false,
   "main_agent_can_self_test": true,

@@ -44,7 +44,7 @@
     "backend": "100% (10/10 tests)",
     "frontend": "100% (all requested testids + interaction flows verified)"
   },
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (from /app/memory/test_credentials.md) - login OK",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> (from /app/memory/test_credentials.md) - login OK",
   "seed_data_creation": "None - used existing data (1 Forklift/Elektrikli Forklift rapor in DORA YAPI EVLERİ project, 4 projects total).",
   "retest_needed": false,
   "should_main_agent_self_test": false,

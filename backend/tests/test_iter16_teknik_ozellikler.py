@@ -2,6 +2,7 @@
 Iteration 16 tests: Rapor teknik özellikleri (6 yeni alan), seri_no filtresi,
 Excel template & import 18 sütun.
 """
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD
 import os
 import io
 import uuid
@@ -18,8 +19,8 @@ if not BASE_URL:
                 BASE_URL = line.split("=", 1)[1].strip().strip('"').rstrip("/")
                 break
 
-ADMIN_EMAIL = "admin@ekos.com"
-ADMIN_PASSWORD = "***KALDIRILDI***"
+ADMIN_EMAIL = TEST_ADMIN_EMAIL
+ADMIN_PASSWORD = TEST_ADMIN_PASSWORD
 
 TECHNICAL_FIELDS = {
     "uretim_yili": "2022",

@@ -31,9 +31,9 @@ def read_backend_url() -> str:
 
 
 BASE = f"{read_backend_url()}/api"
-ADMIN_EMAIL = "admin@ekos.com"
-ADMIN_PASSWORD = "***KALDIRILDI***"
-TEST_PASSWORD = "test234"
+ADMIN_EMAIL = os.environ["TEST_ADMIN_EMAIL"]
+ADMIN_PASSWORD = os.environ["TEST_ADMIN_PASSWORD"]
+TEST_PASSWORD = os.environ.get("TEST_NEW_USER_PASSWORD", "")
 RUN = int(time.time())
 
 results = {"base": BASE, "checks": [], "created": {}, "left_for_ui": {}}

@@ -23,7 +23,7 @@
   ],
   "updated_files": ["/app/backend/tests/test_iter19_smtp_titan.py (yeni)"],
   "success_rate": {"backend": "89% (8/9) — tek fail SMTP dışı JWT handling bug'ını ortaya çıkardı", "frontend": "N/A (backend-only test)"},
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (OK)",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> (OK)",
   "seed_data_creation": "2 test ziyaretçi mesajı üretildi ve testler sırasında DELETE ile temizlendi.",
   "retest_needed": false,
   "should_main_agent_self_test": true,

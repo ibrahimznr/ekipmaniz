@@ -15,7 +15,7 @@
   ],
   "updated_files": ["/app/backend/tests/test_iter18_visitor_notif_sync.py (yeni)"],
   "success_rate": {"backend": "100% (7/7)", "frontend": "100% (bell→nav→highlight→no-delete→cleanup)"},
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (OK)",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> (OK)",
   "seed_data_creation": "Testler sırasında ~5 public visitor mesajı üretildi; tümü DELETE ile temizlendi (backend + frontend cleanup).",
   "retest_needed": false,
   "should_main_agent_self_test": false,

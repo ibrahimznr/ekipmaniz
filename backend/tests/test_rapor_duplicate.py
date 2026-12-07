@@ -1,4 +1,5 @@
 """Tests for POST /api/raporlar/{rapor_id}/duplicate endpoint."""
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD, TEST_NEW_USER_PASSWORD
 import os
 import io
 import time
@@ -15,8 +16,8 @@ if not BASE_URL:
 
 API = f"{BASE_URL}/api"
 
-ADMIN_EMAIL = "admin@ekos.com"
-ADMIN_PASSWORD = "***KALDIRILDI***"
+ADMIN_EMAIL = TEST_ADMIN_EMAIL
+ADMIN_PASSWORD = TEST_ADMIN_PASSWORD
 
 
 # --- Helpers / fixtures ---
@@ -256,7 +257,7 @@ class TestDuplicateRaporAuth:
 
         uname = f"TEST_viewer_{uuid.uuid4().hex[:6]}"
         email = f"{uname}@example.com"
-        pwd = "***KALDIRILDI***"
+        pwd = TEST_NEW_USER_PASSWORD
 
         async def _seed():
             doc = {

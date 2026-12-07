@@ -52,7 +52,7 @@ def main() -> int:
     try:
         login = requests.post(
             f"{api}/auth/login",
-            json={"email": "admin@ekos.com", "password": "***KALDIRILDI***"},
+            json={"email": os.environ["TEST_ADMIN_EMAIL"], "password": os.environ["TEST_ADMIN_PASSWORD"]},
             timeout=20,
         )
         result["steps"].append({"step": "admin_login", "status_code": login.status_code})

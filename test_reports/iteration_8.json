@@ -15,7 +15,7 @@
   ],
   "updated_files": [],
   "success_rate": {"backend": "N/A (not tested)", "frontend": "100% (4/4 scenarios pass)"},
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (from /app/memory/test_credentials.md) — login worked",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> (from /app/memory/test_credentials.md) — login worked",
   "seed_data_creation": "Used existing 'Elektirkli Forklift' report in DORA YAPI project (edit mode) to access QRScanInput without going through locked-header create flow. Created /tmp/qr_test/qr.webp (downloaded from user's asset URL, 138914 bytes), /tmp/qr_test/no_qr.png (300x300 blank white), /tmp/qr_test/fake.pdf (14 bytes).",
   "retest_needed": false,
   "main_agent_can_self_test": true,

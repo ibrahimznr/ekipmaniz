@@ -27,7 +27,7 @@
     "/app/backend/tests/test_iteration7_features.py (yeni)"
   ],
   "success_rate": {"backend": "100% (15/15 iter7 + 42/42 regression = 57/57)", "frontend": "100% (19/19 UI checkpoint)"},
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (from /app/memory/test_credentials.md)",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> (from /app/memory/test_credentials.md)",
   "seed_data_creation": "Seed rapor 94a60e02: fiziki_qr_linki test sırasında set edildi ve modül teardown ile temizlendi (pdf_qr_boyutu='orta', fiziki_qr_linki=''). QR yönlendirmeleri koleksiyonuna idempotency + rebind testleri sırasında (rapor, 94a60e02) ve (iskele, test-rebind-iter7) kayıtları eklendi; test sonunda rapora geri sarıldı. Kalıntı temizliği: qr_yonlendirmeleri koleksiyonunda test-rebind-iter7 hedefli kayıt bırakılmadı (rebind ile rapora döndü).",
   "retest_needed": false,
   "should_main_agent_self_test": false,

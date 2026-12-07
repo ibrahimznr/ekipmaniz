@@ -26,7 +26,7 @@
     "/app/backend/tests/test_bulk_pdf_qr_embed.py (yeni)"
   ],
   "success_rate": {"backend": "100% (28/28: 7 yeni QR + 21 regression)", "frontend": "N/A (frontend değişikliği yok)"},
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (from /app/memory/test_credentials.md)",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> (from /app/memory/test_credentials.md)",
   "seed_data_creation": "Modül scope'lu 5+6=11 TEST-BULK-QR-* rapor oluşturuldu, testler bitince temizlendi (module teardown). Seed rapor 94a60e02'nin fiziki_qr_linki'si her testten sonra set_seed_qr fixture teardown ile ve modül sonu safety cleanup ile boş stringe geri döndürüldü. Kalıntı doğrulandı: 0 TEST-BULK-QR- rapor, seed rapor fiziki_qr_linki=''.",
   "retest_needed": false,
   "should_main_agent_self_test": false,

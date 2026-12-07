@@ -6,6 +6,7 @@ Iteration 18 — Ziyaretçi mesajları ↔ notifications senkronizasyon bug fix 
 - DELETE /admin/mesajlar/{id} cascade → notification silinir.
 - PUT /admin/mesajlar/{id}/okundu → notification is_read=true olur.
 """
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD
 import os
 import time
 import uuid
@@ -13,8 +14,8 @@ import pytest
 import requests
 
 BASE_URL = os.environ["REACT_APP_BACKEND_URL"].rstrip("/")
-ADMIN_EMAIL = "admin@ekos.com"
-ADMIN_PASSWORD = "***KALDIRILDI***"
+ADMIN_EMAIL = TEST_ADMIN_EMAIL
+ADMIN_PASSWORD = TEST_ADMIN_PASSWORD
 
 
 @pytest.fixture(scope="module")

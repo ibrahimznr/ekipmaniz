@@ -4,6 +4,7 @@ Iteration 17 — Ziyaretçi mesajları yanıt (SMTP reply) ve mail-config testle
 - POST /api/admin/mesajlar/{id}/yanitla (503 when SMTP unconfigured, 422/404/403 edge cases)
 - SMTP configured happy-path: aiosmtpd sahte SMTP ile 200 dönüşü, DB yanitlandi=true, yanitlar[]
 """
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD
 import os
 import time
 import asyncio
@@ -14,8 +15,8 @@ from aiosmtpd.controller import Controller
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
 assert BASE_URL, "REACT_APP_BACKEND_URL is required"
 
-ADMIN_EMAIL = "admin@ekos.com"
-ADMIN_PASSWORD = "***KALDIRILDI***"
+ADMIN_EMAIL = TEST_ADMIN_EMAIL
+ADMIN_PASSWORD = TEST_ADMIN_PASSWORD
 
 
 # ─── Fixtures ────────────────────────────────────────────────────────────

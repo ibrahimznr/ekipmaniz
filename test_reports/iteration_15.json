@@ -30,7 +30,7 @@
     "backend": "100% (7/7)",
     "frontend": "100% (buton görünürlük + tıklama + toast + refresh + cleanup akışının tamamı doğrulandı)"
   },
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (test_credentials.md) - OK",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> (test_credentials.md) - OK",
   "seed_data_creation": "Test sırasında bir viewer user (TEST_viewer_*) DB'ye seed edildi ve testten sonra silindi. Duplicate test raporları test sonunda API üzerinden temizlendi.",
   "retest_needed": false,
   "should_main_agent_self_test": false,

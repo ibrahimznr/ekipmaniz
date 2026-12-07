@@ -115,7 +115,7 @@ backend:
     status_history:
       - working: true
         agent: "testing"
-        comment: "Authentication endpoint working correctly. Successfully obtained JWT token using admin@ekos.com / ***KALDIRILDI*** credentials."
+        comment: "Authentication endpoint working correctly. Successfully obtained JWT token using admin@ekos.com / <şifre-kaldırıldı> credentials."
 
   - task: "Create G-Draft (POST /api/gdraft)"
     implemented: true

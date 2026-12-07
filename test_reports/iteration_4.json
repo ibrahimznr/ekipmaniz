@@ -28,7 +28,7 @@
     "/app/backend/tests/test_bulk_pdf_hardening.py (new — 9 tests: image-embedded regression, basename fallback (unix + windows-style path), missing-media resilience (no 500), /api/uploads static regression, 1/5/6 trigger regression)"
   ],
   "success_rate": {"backend": "100% (21/21 across both test files: 9 new hardening + 12 existing)", "frontend": "N/A (backend-only per request)"},
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (from /app/memory/test_credentials.md)",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> (from /app/memory/test_credentials.md)",
   "seed_data_creation": "Fixture `seed_hard_raporlar` inserts 8 lightweight TEST-HARD-*** raporlar (no media) for the 1/5/6 trigger regression. Fixture `set_media_path` temporarily mutates the seed media's dosya_yolu and restores it in a try/finally. All TEST-HARD-* raporlar and dosya_yolu are cleaned up in module teardown. Post-run verified: seed media dosya_yolu == '/app/uploads/47c50440-cb15-48cd-b844-816aa50e8dc5.png' and 0 TEST-HARD-* / TEST-BULK-* leftovers.",
   "retest_needed": false,
   "should_main_agent_self_test": false,

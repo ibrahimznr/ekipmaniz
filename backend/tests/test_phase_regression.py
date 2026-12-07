@@ -1,4 +1,5 @@
 # Mekanik Tesisat FAZ 1-4 backend regression + firma isolation + RBAC + smoke tests
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD, TEST_INSPECTOR_EMAIL, TEST_INSPECTOR_PASSWORD, TEST_NEW_USER_PASSWORD
 import io
 import os
 import uuid
@@ -9,8 +10,8 @@ import pytest
 import requests
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
-ADMIN = {"email": "admin@ekos.com", "password": "***KALDIRILDI***"}
-INSPECTOR = {"email": "inspector@example.com", "password": "***KALDIRILDI***"}
+ADMIN = {"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD}
+INSPECTOR = {"email": TEST_INSPECTOR_EMAIL, "password": TEST_INSPECTOR_PASSWORD}
 RUN = uuid.uuid4().hex[:8]
 PROJE = f"TEST_PROJE_{RUN}"  # fake project id -> no pollution of real projects
 TEST_PROJE_REAL = "9aae2bde-67bf-47b1-b249-4b71dc898ed7"  # 'Test Proje' (firma: Test Firma)
@@ -338,13 +339,13 @@ class TestRBAC:
     def test_user_without_firma_leak_and_onay_view_false(self, admin):
         email = f"test_nofirma_{RUN}@example.com"
         r = admin.post(f"{BASE_URL}/api/users", json={"username": f"TEST_nofirma_{RUN}", "email": email,
-                                                       "password": "***KALDIRILDI***", "password_confirm": "***KALDIRILDI***", "role": "inspector"})
+                                                       "password": TEST_NEW_USER_PASSWORD, "password_confirm": TEST_NEW_USER_PASSWORD, "role": "inspector"})
         assert r.status_code == 200, r.text
         uid = r.json()["id"]
         CLEAN["users"].append(uid)
         p = admin.put(f"{BASE_URL}/api/auth/admin/users/{uid}/permissions", json={"permissions": {"mek_onay_view": False}})
         assert p.status_code == 200
-        s, u = _login({"email": email, "password": "***KALDIRILDI***"})
+        s, u = _login({"email": email, "password": TEST_NEW_USER_PASSWORD})
         assert s
         assert s.get(f"{BASE_URL}/api/mek/onay-dosyalari").status_code == 403
         assert s.get(f"{BASE_URL}/api/mek/onay/belge-ozet").status_code == 403
@@ -356,7 +357,7 @@ class TestRBAC:
         email = f"test_firma_{RUN}@example.com"
         firma = f"TEST_FIRMA_{RUN}"
         r = requests.post(f"{BASE_URL}/api/auth/register", json={"username": f"TEST_firma_{RUN}", "email": email,
-                          "password": "***KALDIRILDI***", "password_confirm": "***KALDIRILDI***", "firma_adi": firma})
+                          "password": TEST_NEW_USER_PASSWORD, "password_confirm": TEST_NEW_USER_PASSWORD, "firma_adi": firma})
         assert r.status_code == 200, r.text
         pend = admin.get(f"{BASE_URL}/api/auth/admin/pending-users").json()
         pend = pend if isinstance(pend, list) else pend.get("users", [])
@@ -365,7 +366,7 @@ class TestRBAC:
         assert admin.post(f"{BASE_URL}/api/auth/admin/pending-users/{uid}/approve").status_code == 200
         admin.put(f"{BASE_URL}/api/auth/admin/users/{uid}/permissions", json={"permissions": {
             "mek_imalat_create": True, "mek_test_create": True, "mek_ncr_create": True}})
-        s, u = _login({"email": email, "password": "***KALDIRILDI***"})
+        s, u = _login({"email": email, "password": TEST_NEW_USER_PASSWORD})
         assert s and u["firma_adi"] == firma
         errors = []
         # 1) imalat upsert with same key as admin's record must NOT modify admin's record

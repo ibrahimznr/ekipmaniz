@@ -9,6 +9,7 @@ Kapsam:
 
 Not: pypdf ile PDF text extraction.
 """
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD
 import os
 import io
 import pytest
@@ -31,8 +32,8 @@ if not BASE_URL:
 BASE_URL = (BASE_URL or "").rstrip("/")
 API = f"{BASE_URL}/api"
 
-ADMIN_EMAIL = "admin@ekos.com"
-ADMIN_PASS = "***KALDIRILDI***"
+ADMIN_EMAIL = TEST_ADMIN_EMAIL
+ADMIN_PASS = TEST_ADMIN_PASSWORD
 SEED_RAPOR_ID = "94a60e02-e328-4a66-a4e1-428709cfcc81"
 TEST_LINK = "https://example.com/it7-fiziki-qr-test-link"
 

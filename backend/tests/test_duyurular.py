@@ -1,8 +1,9 @@
 """
 Duyurular CRUD tests
-- Admin login: admin@ekos.com / ***KALDIRILDI***
+- Admin login: TEST_ADMIN_EMAIL / TEST_ADMIN_PASSWORD (.env.test)
 - Non-admin: dynamically created 'inspector' role user via direct DB insert
 """
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD, TEST_NEW_USER_PASSWORD
 import os
 import uuid
 import asyncio
@@ -14,14 +15,14 @@ from dotenv import load_dotenv
 
 load_dotenv("/app/backend/.env")
 
-BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://bio-nexus-2.preview.emergentagent.com").rstrip("/")
+BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "http://localhost:8001").rstrip("/")
 API = f"{BASE_URL}/api"
 
-ADMIN_EMAIL = "admin@ekos.com"
-ADMIN_PASSWORD = "***KALDIRILDI***"
+ADMIN_EMAIL = TEST_ADMIN_EMAIL
+ADMIN_PASSWORD = TEST_ADMIN_PASSWORD
 
 NON_ADMIN_EMAIL = f"test_viewer_{uuid.uuid4().hex[:6]}@example.com"
-NON_ADMIN_PASSWORD = "***KALDIRILDI***"
+NON_ADMIN_PASSWORD = TEST_NEW_USER_PASSWORD
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 

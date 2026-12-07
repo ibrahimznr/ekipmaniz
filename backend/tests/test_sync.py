@@ -1,12 +1,13 @@
 """Sync router pytest tests — idempotency, conflict, forbidden, rapor_no."""
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD, TEST_INSPECTOR_PASSWORD
 import os
 import uuid
 import requests
 
-BACKEND = os.environ.get("REACT_APP_BACKEND_URL") or "https://bio-nexus-2.preview.emergentagent.com"
+BACKEND = os.environ.get("REACT_APP_BACKEND_URL") or "http://localhost:8001"
 API = f"{BACKEND}/api"
 
-ADMIN = {"email": "admin@ekos.com", "password": "***KALDIRILDI***"}
+ADMIN = {"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD}
 
 
 def _login(creds=ADMIN):
@@ -120,9 +121,9 @@ def test_forbidden_without_create_perm():
 
     # Inspector ile login
     # NOT: test_credentials'ten gercek password cekilebilir; burada password reset edilebiliyor sadece admin tarafindan.
-    # Ortak test password: '***KALDIRILDI***'
+    # Ortak test şifresi: TEST_INSPECTOR_PASSWORD (.env.test)
     try:
-        itok = _login({"email": insp["email"], "password": "***KALDIRILDI***"})
+        itok = _login({"email": insp["email"], "password": TEST_INSPECTOR_PASSWORD})
     except AssertionError:
         return  # giris yapilamadi → atla
 

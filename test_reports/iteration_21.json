@@ -61,6 +61,6 @@
   "seed_data_creation": "Created isolated reports, machine, iskele component, cephe scaffold, and visitor messages via API/UI. The UI empty-trash test purged prior soft-deleted test items. Current evidence left: one mobile report in trash and one iskele metadata-check item in trash for repro evidence.",
   "retest_needed": true,
   "should_main_agent_self_test": true,
-  "context_for_next_testing_agent": "Use admin@ekos.com / ***KALDIRILDI***. Re-run /app/test_reports/iskele_trash_metadata_check.py after fixing trash.py to confirm İskele Bileşeni name/code are no longer '(başlıksız)'/blank. Core report Trash UI flows passed in browser automation.",
+  "context_for_next_testing_agent": "Use admin@ekos.com / <şifre-kaldırıldı>. Re-run /app/test_reports/iskele_trash_metadata_check.py after fixing trash.py to confirm İskele Bileşeni name/code are no longer '(başlıksız)'/blank. Core report Trash UI flows passed in browser automation.",
   "rca_of_the_issue": "The Trash module's serializer maps item types to display name/code fields. For iskele, the mapping uses non-existent ASCII/legacy keys ('bilesen_adi', 'seri_no'), while create/list endpoints store Unicode/current keys ('bileşen_adi', 'malzeme_kodu'). Therefore soft-delete works, but the Trash page cannot identify scaffold component items."
 }

@@ -5,7 +5,7 @@ Bug: RaporDetailModal custom red/white X close button was hidden by a broad
 `[&>button.absolute]:hidden` selector.
 
 Manual automation steps executed through the browser harness:
-1. Login as admin@ekos.com / ***KALDIRILDI***.
+1. Login as TEST_ADMIN_EMAIL / TEST_ADMIN_PASSWORD (.env.test).
 2. Desktop viewport 1920x800: open /raporlar, click first `view-report-*`,
    validate `rapor-detail-close-btn` is visible, red background, white icon,
    unique visible absolute close button, non-overlapping with `share-rapor-btn`,

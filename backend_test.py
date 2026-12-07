@@ -3,17 +3,18 @@
 Backend Test Suite for EKOS G-Draft Module
 Tests all G-Draft endpoints with authentication
 """
+import os
 import requests
 import json
 import sys
 from datetime import datetime
 
 # Backend URL from environment
-BACKEND_URL = "https://bio-nexus-2.preview.emergentagent.com/api"
+BACKEND_URL = os.environ.get("REACT_APP_BACKEND_URL", "http://localhost:8001") + "/api"
 
 # Test credentials
-TEST_EMAIL = "admin@ekos.com"
-TEST_PASSWORD = "***KALDIRILDI***"
+TEST_EMAIL = os.environ["TEST_ADMIN_EMAIL"]
+TEST_PASSWORD = os.environ["TEST_ADMIN_PASSWORD"]
 
 # Color codes for output
 GREEN = '\033[92m'

@@ -2,6 +2,7 @@
 Test cases for Excel Export functionality with filters
 Tests the /api/excel/export-filtered endpoint
 """
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD
 import pytest
 import requests
 import os
@@ -16,7 +17,7 @@ class TestExcelExportFiltered:
         """Setup - get auth token"""
         login_response = requests.post(
             f"{BASE_URL}/api/auth/login",
-            json={"email": "admin@example.com", "password": "***KALDIRILDI***"}
+            json={"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD}
         )
         assert login_response.status_code == 200, "Login failed"
         self.token = login_response.json()["access_token"]
@@ -135,7 +136,7 @@ class TestDashboardStats:
         """Setup - get auth token"""
         login_response = requests.post(
             f"{BASE_URL}/api/auth/login",
-            json={"email": "admin@example.com", "password": "***KALDIRILDI***"}
+            json={"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD}
         )
         assert login_response.status_code == 200, "Login failed"
         self.token = login_response.json()["access_token"]

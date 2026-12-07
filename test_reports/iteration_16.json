@@ -32,7 +32,7 @@
     "backend": "100% (8/8 pytest)",
     "frontend": "100% (Seri No filter + debounce + clear + Edit modal 6 alan görünüm + persistence + Yeni Rapor before-lock gizleme akışı doğrulandı)"
   },
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (test_credentials.md) — OK",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> (test_credentials.md) — OK",
   "seed_data_creation": "Test sırasında birkaç TEST_ prefixli rapor oluşturuldu; pytest teardown fixture ile tümü DELETE /api/raporlar/{id} çağrısı ile temizlendi. Frontend Edit persistence testi mevcut bir raporun uretim_yili/kapasite alanlarını 2027/TEST_240903 olarak güncelledi (temizlenmedi — düşük etkili, gerçek veri değil örnek alan).",
   "retest_needed": false,
   "should_main_agent_self_test": false,

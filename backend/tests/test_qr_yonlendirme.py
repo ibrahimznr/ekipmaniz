@@ -14,6 +14,7 @@ Playbook:
 - Redirect testlerinde curl -L kullanmıyoruz. requests ile allow_redirects=False + Location header doğrulaması.
 """
 
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD
 import os
 import pytest
 import requests
@@ -33,8 +34,8 @@ if BASE_URL is None:
 BASE_URL = (BASE_URL or "").rstrip("/")
 API = f"{BASE_URL}/api"
 
-ADMIN_EMAIL = "admin@ekos.com"
-ADMIN_PASS = "***KALDIRILDI***"
+ADMIN_EMAIL = TEST_ADMIN_EMAIL
+ADMIN_PASS = TEST_ADMIN_PASSWORD
 
 RAPOR_ID = "94a60e02-e328-4a66-a4e1-428709cfcc81"  # PK2026-BAY001
 

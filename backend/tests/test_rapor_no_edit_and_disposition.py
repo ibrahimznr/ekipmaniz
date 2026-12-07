@@ -9,6 +9,7 @@ Tests for iteration_12 features:
 2) Bulk-PDF Content-Disposition RFC 5987 (Türkçe filename)
    - Single rapor with Turkish ekipman_adi → 200, header has both filename= and filename*=UTF-8''
 """
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD
 import os
 import re
 import uuid
@@ -32,8 +33,8 @@ def _load_backend_url() -> str:
 BASE_URL = _load_backend_url()
 assert BASE_URL, "REACT_APP_BACKEND_URL missing"
 
-ADMIN_EMAIL = "admin@ekos.com"
-ADMIN_PASSWORD = "***KALDIRILDI***"
+ADMIN_EMAIL = TEST_ADMIN_EMAIL
+ADMIN_PASSWORD = TEST_ADMIN_PASSWORD
 
 
 # ---------- Fixtures ----------

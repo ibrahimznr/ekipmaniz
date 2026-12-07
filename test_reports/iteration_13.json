@@ -16,7 +16,7 @@
   ],
   "updated_files": [],
   "success_rate": {"backend": "N/A (frontend-only test)", "frontend": "100% (13/13 pagination checks)"},
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** — from /app/memory/test_credentials.md, login OK",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> — from /app/memory/test_credentials.md, login OK",
   "seed_data_creation": "105 rapor seed edildi (proje_id=DORA YAPI EVLERİ, ekipman_adi=TEST_Pagination_Ekipman_001..105). Test tamamlandıktan sonra POST /api/raporlar/bulk-delete ile 105/105'i silindi. Kalan: 1 orijinal rapor (PK2026-BAY001 Elektirkli Forklift).",
   "retest_needed": false,
   "should_main_agent_self_test": false,

@@ -33,7 +33,7 @@
     "backend": "100% (69/69 — 9 new + 60 regression)",
     "frontend": "100% (3/3 Playwright checks: create-hidden, edit-visible-prefilled, update-persist)"
   },
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** — login successful (from /app/memory/test_credentials.md)",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> — login successful (from /app/memory/test_credentials.md)",
   "seed_data_creation": "Tüm yeni test'ler kendi TEST_ prefix'li raporlarını modul/test-scope'ta yaratıp finally bloğunda _delete_rapor() ile siliyor. Frontend testi mevcut Elektirkli Forklift raporunu (id=94a60e02-...) geçici olarak CUSTOM-TEST-782 yaptı, sonra orijinal PK2026-BAY001 rapor_no'suna restore etti — final DB durumu değişmedi.",
   "retest_needed": false,
   "should_main_agent_self_test": false,

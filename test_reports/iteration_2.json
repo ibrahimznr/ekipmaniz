@@ -24,7 +24,7 @@
     "/app/backend/tests/test_uploads_static.py (new)"
   ],
   "success_rate": {"backend": "100%", "frontend": "not tested (per request)"},
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (from /app/memory/test_credentials.md) — login worked via POST /api/auth/login with {email, password} returning access_token.",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> (from /app/memory/test_credentials.md) — login worked via POST /api/auth/login with {email, password} returning access_token.",
   "seed_data_creation": "No new seed data required. Test used existing rapor_id=94a60e02-e328-4a66-a4e1-428709cfcc81 and dosya_id=47c50440-cb15-48cd-b844-816aa50e8dc5 (verified in DB). TEST_upload_static.png created during upload regression and cleaned up via DELETE.",
   "retest_needed": false,
   "should_main_agent_self_test": false,

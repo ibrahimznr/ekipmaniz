@@ -109,3 +109,6 @@ frontend/node_modules/.cache/default-development/24.pack
 *.env
 node_modules/
 .emergent/
+
+# Yerel test kimlik bilgileri (asla commit edilmez)
+.env.test

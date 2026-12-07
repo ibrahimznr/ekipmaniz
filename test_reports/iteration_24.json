@@ -29,7 +29,7 @@
     "FIX-4": "PARTIAL - firma_adi persisted on create ('' -> field absent; 'Test Firma' stored), PUT updates it and '' resets to null (DB-verified). Admin list visibility blocked by GET /api/users 500."
   },
   "seed_data_creation": "Created and deleted: 3 TEST users (test_nofirma_/test_firma_/test_dora_<run>@example.com), 1 TEST blok + NCRs + test kayitlar (soft-deleted via API). No seed/real data modified.",
-  "test_credentials": "admin@ekos.com/***KALDIRILDI***, inspector@example.com/***KALDIRILDI*** from /app/memory/test_credentials.md worked",
+  "test_credentials": "admin@ekos.com/<şifre-kaldırıldı>, inspector@example.com/<şifre-kaldırıldı> from /app/memory/test_credentials.md worked",
   "retest_needed": false,
   "should_main_agent_self_test": true,
   "context_for_next_testing_agent": "Run tests/test_iter24_firma_fixes.py with -p no:xdist (order-dependent). Admin user CRUD is /api/users (not /api/auth/admin/users); permissions via PUT /api/auth/admin/users/{id}/permissions. aslankral has only rapor_view/mekanik_view perms.",

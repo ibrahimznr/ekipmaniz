@@ -2,17 +2,18 @@
 Metraj Cetveli (Bill of Quantities) Module Tests
 Tests all CRUD operations for metraj cetvelleri and satirlar (rows)
 """
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD
 import pytest
 import requests
 import os
 import uuid
 
 # Use the public URL for testing
-BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://bill-of-quantities-3.preview.emergentagent.com')
+BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', "http://localhost:8001")
 
 # Test credentials
-TEST_EMAIL = "admin@example.com"
-TEST_PASSWORD = "***KALDIRILDI***"
+TEST_EMAIL = TEST_ADMIN_EMAIL
+TEST_PASSWORD = TEST_ADMIN_PASSWORD
 
 
 @pytest.fixture(scope="module")

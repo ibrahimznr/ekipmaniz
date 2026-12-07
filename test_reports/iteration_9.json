@@ -29,7 +29,7 @@
     "backend": "100% (56/56 pytest — 15 new + 41 regression)",
     "frontend": "N/A (not requested)"
   },
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (from /app/memory/test_credentials.md) — login worked",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> (from /app/memory/test_credentials.md) — login worked",
   "seed_data_creation": "Test uploads created via POST /api/upload/{RAPOR_ID=94a60e02-...} with TEST_-prefixed filenames (Pillow-generated 100x100 PNG). Each test cleans up via DELETE /api/dosyalar/{id}. Verified no leftover TEST_ docs in medya_dosyalari after run.",
   "retest_needed": false,
   "main_agent_can_self_test": true,

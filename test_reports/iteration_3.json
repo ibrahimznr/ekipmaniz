@@ -26,7 +26,7 @@
     "/app/backend/tests/test_bulk_pdf.py (new — 12 tests: happy path, validation, regression)"
   ],
   "success_rate": {"backend": "100% (12/12)", "frontend": "100% (all UI+integration checks pass)"},
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (from /app/memory/test_credentials.md) — used for both backend token and frontend login. Login button text is 'Login' (English), not 'Giriş'.",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> (from /app/memory/test_credentials.md) — used for both backend token and frontend login. Login button text is 'Login' (English), not 'Giriş'.",
   "seed_data_creation": "Test fixture creates 8 raporlar with rapor_no prefix 'TEST-BULK-' (auto cleaned up in module teardown). For frontend testing, seeded 7 additional 'TEST-BULK-UI-*' raporlar directly in MongoDB and cleaned up after test. Preview DB now back to original state (1 real rapor: 94a60e02).",
   "retest_needed": false,
   "should_main_agent_self_test": false,

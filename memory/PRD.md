@@ -2,7 +2,7 @@
 
 ## Orijinal Problem Bildirimi
 GitHub deposunun (`ibrahimznr/ekos2.git`) tam klonu: React frontend + FastAPI backend + MongoDB.
-Email/şifre kaydı (Google login yok), varsayılan admin (`admin`/`***KALDIRILDI***`).
+Email/şifre kaydı (Google login yok), varsayılan admin (`admin`/`<şifre-kaldırıldı>`).
 Modüller: ekipman periyodik kontrol takibi, doğalgaz röleve (G-Draft) çizimleri, çekiliş, zeka oyunları, İngilizce kelime havuzu.
 3. parti API bağımlılığı yok. Marka: "Ekipmanİz - Ekipmanın Dijital İzi". Production: https://ekipmaniz.com
 

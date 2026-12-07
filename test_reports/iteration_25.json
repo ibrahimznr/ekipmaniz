@@ -36,7 +36,7 @@
     "dashboard.py stats: apply_firma_scope(base_query, user, 'firma') and apply_firma_scope(iskele_query, user, 'firma_adi').",
     "Remove the remaining `role != admin and firma_adi` duplicates in fire_extinguisher/mekanik_tesisat/raf_inspection/iskele/excel/sync. Add deny-by-default to sync.py push for no-firma non-admin users.",
     "mek_pafta create_blok/create_pafta: derive firma_adi from the project (like NCR) so admin-created rows are visible to the owning firm.",
-    "Fix or update /app/memory/test_credentials.md: inspector@example.com / ***KALDIRILDI*** returns 'Email veya şifre hatalı' (and email_verified=False in the DB)."
+    "Fix or update /app/memory/test_credentials.md: inspector@example.com / <şifre-kaldırıldı> returns 'Email veya şifre hatalı' (and email_verified=False in the DB)."
   ],
   "critical_code_review_comments": [
     "The consolidation is incomplete. apply_firma_scope was added below the old fail-open block in some places (raporlar get_rapor L137-141, iskele L332-335) but is missing from the list/update/delete paths. Grep `and current_user.get(\"firma_adi\")` to find the remaining spots.",
@@ -44,7 +44,7 @@
   ],
   "updated_files": ["/app/backend/tests/test_iter25_firma_scope_consolidation.py"],
   "success_rate": {"backend": "68% (19/28; 1 skipped)", "frontend": "not tested (backend only)"},
-  "test_credentials": "admin@ekos.com/***KALDIRILDI*** works. inspector@example.com/***KALDIRILDI*** FAILS login (401 'Email veya şifre hatalı'). The account was not modified; an equivalent TEST DORA YAPI inspector was created and deleted instead.",
+  "test_credentials": "admin@ekos.com/<şifre-kaldırıldı> works. inspector@example.com/<şifre-kaldırıldı> FAILS login (401 'Email veya şifre hatalı'). The account was not modified; an equivalent TEST DORA YAPI inspector was created and deleted instead.",
   "seed_data_creation": "Per-run TEST_ projects, makineler, iskele, cephe and NCR were created via the API. raporlar and mek_* docs were inserted directly into Mongo. 3 TEST users were created. All were deleted by id in teardown, and counts were verified back to baseline.",
   "retest_needed": true,
   "should_main_agent_self_test": true,

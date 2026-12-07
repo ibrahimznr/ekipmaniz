@@ -23,6 +23,7 @@ Test kapsamı (review_request birebir):
  8) Storage fallback + grid      → diskten silinmiş 3 medya bulk-pdf'te storage'dan gömülür
 """
 
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD
 import io
 import os
 import re
@@ -37,10 +38,10 @@ from PIL import Image
 from PyPDF2 import PdfReader
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/") or \
-    "https://bio-nexus-2.preview.emergentagent.com"
+    "http://localhost:8001"
 
-ADMIN_EMAIL = "admin@ekos.com"
-ADMIN_PASSWORD = "***KALDIRILDI***"
+ADMIN_EMAIL = TEST_ADMIN_EMAIL
+ADMIN_PASSWORD = TEST_ADMIN_PASSWORD
 
 # Seed rapor (production): 1 görsel (image.png)
 SEED_RAPOR_ID = "94a60e02-e328-4a66-a4e1-428709cfcc81"

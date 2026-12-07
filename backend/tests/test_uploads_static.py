@@ -9,20 +9,21 @@ Covers:
 - Regression: GET /api/dosyalar/{dosya_id}/indir still returns 200 (backwards compat)
 """
 
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD
 import io
 import os
 import pytest
 import requests
 
-BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/") or "https://bio-nexus-2.preview.emergentagent.com"
+BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/") or "http://localhost:8001"
 
 # Known seed data (per review request)
 RAPOR_ID = "94a60e02-e328-4a66-a4e1-428709cfcc81"
 DOSYA_ID = "47c50440-cb15-48cd-b844-816aa50e8dc5"
 DOSYA_FILENAME = "47c50440-cb15-48cd-b844-816aa50e8dc5.png"
 
-ADMIN_EMAIL = "admin@ekos.com"
-ADMIN_PASSWORD = "***KALDIRILDI***"
+ADMIN_EMAIL = TEST_ADMIN_EMAIL
+ADMIN_PASSWORD = TEST_ADMIN_PASSWORD
 
 
 # ============================ Fixtures ============================

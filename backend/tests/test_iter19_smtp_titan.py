@@ -4,6 +4,7 @@ Verifies endpoint wiring, env parsing, and error paths (auth failure → 502).
 Real SMTP send is EXPECTED TO FAIL (Titan rejects password).
 Tests target localhost:8001 to bypass ingress timeout.
 """
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD, TEST_SMTP_USER, TEST_MAIL_RECIPIENT
 import os
 import sys
 import uuid
@@ -25,7 +26,7 @@ BASE_URL = "http://localhost:8001"
 def admin_token():
     r = requests.post(
         f"{BASE_URL}/api/auth/login",
-        json={"email": "admin@ekos.com", "password": "***KALDIRILDI***"},
+        json={"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD},
         timeout=15,
     )
     assert r.status_code == 200, f"admin login failed: {r.status_code} {r.text}"
@@ -43,10 +44,10 @@ def admin_headers(admin_token):
 def test_mail_service_cfg_reads_env():
     from services.mail import _cfg, is_configured
     host, port, user, password, from_name, use_tls = _cfg()
-    assert host == "smtp.titan.email"
+    assert host  # SMTP_HOST tanımlı olmalı
     assert port == 587
-    assert user == "smtp-user@example.com"
-    assert password == "***KALDIRILDI***"
+    assert user == TEST_SMTP_USER
+    assert password  # gerçek şifre test dosyasına yazılmaz
     assert use_tls is True
     assert from_name  # not empty
     assert is_configured() is True
@@ -99,7 +100,7 @@ def test_test_email_actually_calls_smtp_and_fails_auth(admin_headers):
     r = requests.post(
         f"{BASE_URL}/api/admin/mesajlar/test-email",
         headers=admin_headers,
-        json={"to": "smtp-user@example.com"},
+        json={"to": TEST_MAIL_RECIPIENT},
         timeout=60,
     )
     # Expected: 502 (auth failure) — proves SMTP call happened.

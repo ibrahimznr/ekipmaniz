@@ -44,7 +44,7 @@
     "/app/backend/tests/test_phase_regression.py (new)"
   ],
   "success_rate": {"backend": "87% (20/23 executed; 1 N/A skipped)", "frontend": "not tested (backend-only request)"},
-  "test_credentials": "admin@ekos.com/***KALDIRILDI*** and inspector@example.com/***KALDIRILDI*** (DORA YAPI inspector, no *_create perms) both work. The tests create and then delete two temporary users each run: TEST_nofirma_<run> (via POST /api/users) and TEST_firma_<run> (register + approve).",
+  "test_credentials": "admin@ekos.com/<şifre-kaldırıldı> and inspector@example.com/<şifre-kaldırıldı> (DORA YAPI inspector, no *_create perms) both work. The tests create and then delete two temporary users each run: TEST_nofirma_<run> (via POST /api/users) and TEST_firma_<run> (register + approve).",
   "seed_data_creation": "None kept. All mek records use the fake proje_id TEST_PROJE_<run> and are soft-deleted by id at teardown. Smoke rapor/makine/iskele records go on 'Test Proje' and are permanently deleted from trash. Test users are hard-deleted. Side effects: one cross-firm NCR (TEST_xfirma) was created and soft-deleted on 'Test Proje', which used up one MEK-NCR number there. Logging in as admin and the inspector ends their other active sessions (single-device enforcement).",
   "retest_needed": true,
   "should_main_agent_self_test": true,

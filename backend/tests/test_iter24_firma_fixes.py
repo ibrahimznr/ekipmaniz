@@ -1,4 +1,5 @@
 # Iteration 24: verify iteration_23 open findings — firma isolation sentinel, cross-firm write 403, NCR durum/onem validation, admin user firma_adi
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD, TEST_INSPECTOR_EMAIL, TEST_INSPECTOR_PASSWORD, TEST_NEW_USER_PASSWORD
 import os
 import uuid
 
@@ -10,14 +11,14 @@ RUN = uuid.uuid4().hex[:8]
 _DB = MongoClient(os.environ.get("MONGO_URL", "mongodb://localhost:27017"))[os.environ.get("DB_NAME", "test_database")]
 PERMS = {k: True for k in ["mek_blok_view", "mek_pafta_view", "mek_imalat_view", "mek_ncr_view", "mek_ncr_create",
                            "mek_test_view", "mek_test_create", "mek_onay_view"]}
-DORA_T = {"email": f"test_dora_{RUN}@example.com", "password": "***KALDIRILDI***"}
+DORA_T = {"email": f"test_dora_{RUN}@example.com", "password": TEST_NEW_USER_PASSWORD}
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
-ADMIN = {"email": "admin@ekos.com", "password": "***KALDIRILDI***"}
-INSPECTOR = {"email": "inspector@example.com", "password": "***KALDIRILDI***"}
+ADMIN = {"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD}
+INSPECTOR = {"email": TEST_INSPECTOR_EMAIL, "password": TEST_INSPECTOR_PASSWORD}
 OTHER_PROJE = "9aae2bde-67bf-47b1-b249-4b71dc898ed7"  # 'Test Proje' (firma: Test Firma)
 DORA_PROJE = "f15e9340-fd84-4ced-a810-4da6594fa34f"   # 'DORA YAPI EVLERİ' (firma: DORA YAPI)
-NOFIRMA = {"email": f"test_nofirma_{RUN}@example.com", "password": "***KALDIRILDI***"}
+NOFIRMA = {"email": f"test_nofirma_{RUN}@example.com", "password": TEST_NEW_USER_PASSWORD}
 
 STATE: dict = {}
 CLEAN = {"users": [], "ncr": [], "test": [], "bloklar": []}
@@ -105,9 +106,9 @@ def test_01_admin_create_user_no_firma(admin):
     assert u["role"] == "inspector"
     pr = admin.put(f"{BASE_URL}/api/auth/admin/users/{STATE['nofirma_id']}/permissions", json={"permissions": PERMS})
     assert pr.status_code == 200, pr.text
-    # dedicated DORA YAPI test user with create perms (real aslankral account lacks mek_ncr_create)
+    # dedicated DORA YAPI test user with create perms (real inspector account lacks mek_ncr_create)
     r = admin.post(f"{BASE_URL}/api/users", json={"username": f"test_dora_{RUN}", "email": DORA_T["email"],
-                                                  "password": "***KALDIRILDI***", "password_confirm": "***KALDIRILDI***",
+                                                  "password": TEST_NEW_USER_PASSWORD, "password_confirm": TEST_NEW_USER_PASSWORD,
                                                   "role": "inspector", "firma_adi": "DORA YAPI"})
     assert r.status_code == 200, r.text
     CLEAN["users"].append(r.json()["id"])
@@ -122,8 +123,8 @@ def test_01b_admin_list_users_200(admin):
 
 def test_02_admin_create_and_update_user_with_firma(admin):
     email = f"test_firma_{RUN}@example.com"
-    r = admin.post(f"{BASE_URL}/api/users", json={"username": f"test_firma_{RUN}", "email": email, "password": "***KALDIRILDI***",
-                                                  "password_confirm": "***KALDIRILDI***", "role": "inspector", "firma_adi": "Test Firma"})
+    r = admin.post(f"{BASE_URL}/api/users", json={"username": f"test_firma_{RUN}", "email": email, "password": TEST_NEW_USER_PASSWORD,
+                                                  "password_confirm": TEST_NEW_USER_PASSWORD, "role": "inspector", "firma_adi": "Test Firma"})
     assert r.status_code == 200, r.text
     uid = r.json()["id"]
     CLEAN["users"].append(uid)
@@ -258,4 +259,4 @@ def test_12_real_inspector_cross_firm_blocked(insp):
                                                    "konum": {"blok_id": "x"}})
     assert r.status_code == 403
     lst = insp.get(f"{BASE_URL}/api/mek-ncr")
-    print("aslankral list ncr:", lst.status_code, r.json().get("detail"))
+    print("inspector list ncr:", lst.status_code, r.json().get("detail"))

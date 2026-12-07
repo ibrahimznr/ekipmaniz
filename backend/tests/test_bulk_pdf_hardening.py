@@ -20,6 +20,7 @@ that GUARANTEES restore even on failure.
 """
 
 from __future__ import annotations
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD
 
 import io
 import os
@@ -59,8 +60,8 @@ BASE_URL = (
 MONGO_URL = _read_env("MONGO_URL")
 DB_NAME = _read_env("DB_NAME")
 
-ADMIN_EMAIL = "admin@ekos.com"
-ADMIN_PASS = "***KALDIRILDI***"
+ADMIN_EMAIL = TEST_ADMIN_EMAIL
+ADMIN_PASS = TEST_ADMIN_PASSWORD
 
 SEED_RAPOR_ID = "94a60e02-e328-4a66-a4e1-428709cfcc81"
 SEED_MEDIA_ID = "47c50440-cb15-48cd-b844-816aa50e8dc5"

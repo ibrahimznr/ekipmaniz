@@ -1,6 +1,7 @@
 # Playwright body executed by mcp_browser_automation for focused Soft Delete + Trash UI verification.
 # It assumes `page` is provided by the harness.
 
+import os
 import re
 
 ACTIVE_REPORT_ID = "e9d0ee90-cb62-4935-bef1-af53646ec6a3"
@@ -13,8 +14,8 @@ try:
     print("STEP desktop viewport set")
 
     await page.goto("https://bio-nexus-2.preview.emergentagent.com/login", wait_until="domcontentloaded")
-    await page.locator('[data-testid="email-input"]').fill("admin@ekos.com")
-    await page.locator('[data-testid="password-input"]').fill("***KALDIRILDI***")
+    await page.locator('[data-testid="email-input"]').fill(os.environ["TEST_ADMIN_EMAIL"])
+    await page.locator('[data-testid="password-input"]').fill(os.environ["TEST_ADMIN_PASSWORD"])
     await page.locator('[data-testid="login-button"]').click()
     await page.wait_for_url(re.compile(r".*/(?!login).*"), timeout=15000)
     print("PASS login succeeded")

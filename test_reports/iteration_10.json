@@ -31,7 +31,7 @@
     "backend": "100% (51/51 pytest — 8 new grid + 43 regression)",
     "frontend": "N/A (backend only requested)"
   },
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** — login çalıştı (from /app/memory/test_credentials.md)",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> — login çalıştı (from /app/memory/test_credentials.md)",
   "seed_data_creation": "8 test scenario'da runtime'da oluşturuldu: (a) mongo.raporlar.insert_one ile TEST-GRID-{suffix} raporları, (b) POST /api/upload/{rapor_id} ile Pillow-generated 120x120 unique-color PNG medyalar (dosya_adi prefix 'test-grid-'). Her testin finally bloğunda DELETE /api/dosyalar/{fid} + mongo.raporlar.delete_one() cleanup. Module-level fixture teardown da regex temizlik yapıyor. Final DB kontrol: 0 leftover TEST-GRID- rapor + 0 leftover test-grid- medya.",
   "retest_needed": false,
   "main_agent_can_self_test": true,

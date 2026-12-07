@@ -30,7 +30,7 @@
     "/app/test_reports/pytest/qr_yonlendirme_results.xml (pytest çıktısı)"
   ],
   "success_rate": {"backend": "100% (14/14)", "frontend": "100% (kritik 3 UI kontrolü PASS)"},
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (from /app/memory/test_credentials.md)",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> (from /app/memory/test_credentials.md)",
   "seed_data_creation": "Test rapor id=94a60e02-e328-4a66-a4e1-428709cfcc81 (PK2026-BAY001) kullanıldı; UI testi sonunda rapor.fiziki_qr_linki temizlendi (\"\") ve rebind hedef_id'leri geri raporlara alındı. Kalıcı 1 adet QR binding kaydı (rapor→94a60e...) test sonrası veritabanında kaldı.",
   "retest_needed": false,
   "should_main_agent_self_test": false,

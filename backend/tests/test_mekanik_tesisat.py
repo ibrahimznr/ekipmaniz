@@ -2,6 +2,7 @@
 Mekanik Tesisat router pytest regression tests.
 Uses requests against live preview backend (same pattern as test_duyurular.py).
 """
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD, TEST_INSPECTOR_EMAIL, TEST_INSPECTOR_PASSWORD
 import os
 import pytest
 import requests
@@ -10,12 +11,12 @@ from dotenv import load_dotenv
 load_dotenv("/app/backend/.env")
 
 BASE_URL = os.environ.get(
-    "REACT_APP_BACKEND_URL", "https://bio-nexus-2.preview.emergentagent.com"
+    "REACT_APP_BACKEND_URL", "http://localhost:8001"
 ).rstrip("/")
 API = f"{BASE_URL}/api"
 
-ADMIN = {"email": "admin@ekos.com", "password": "***KALDIRILDI***"}
-INSPECTOR = {"email": "inspector@example.com", "password": "***KALDIRILDI***"}
+ADMIN = {"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD}
+INSPECTOR = {"email": TEST_INSPECTOR_EMAIL, "password": TEST_INSPECTOR_PASSWORD}
 
 
 @pytest.fixture(scope="module")

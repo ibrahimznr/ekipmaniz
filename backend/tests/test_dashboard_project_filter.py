@@ -3,13 +3,14 @@ Backend tests for iteration_14: Dashboard project_id filter + new fields
 (kategori_uygunluk_dagilim, alt_kategori_dagilim, project_id echo).
 Endpoint: GET /api/dashboard/stats
 """
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD
 import os
 import pytest
 import requests
 
-BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://bio-nexus-2.preview.emergentagent.com").rstrip("/")
-ADMIN_EMAIL = "admin@ekos.com"
-ADMIN_PASS = "***KALDIRILDI***"
+BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "http://localhost:8001").rstrip("/")
+ADMIN_EMAIL = TEST_ADMIN_EMAIL
+ADMIN_PASS = TEST_ADMIN_PASSWORD
 
 
 @pytest.fixture(scope="module")

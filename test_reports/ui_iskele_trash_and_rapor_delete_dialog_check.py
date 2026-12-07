@@ -8,6 +8,7 @@ This file mirrors the script executed through the browser automation tool:
 """
 
 PLAYWRIGHT_SNIPPET = r'''
+import os
 import json
 
 try:
@@ -20,8 +21,8 @@ try:
     frontend_url = 'https://bio-nexus-2.preview.emergentagent.com'
 
     await page.goto(f'{frontend_url}/login', wait_until='domcontentloaded')
-    await page.get_by_test_id('email-input').fill('admin@ekos.com')
-    await page.get_by_test_id('password-input').fill('***KALDIRILDI***')
+    await page.get_by_test_id('email-input').fill(os.environ["TEST_ADMIN_EMAIL"])
+    await page.get_by_test_id('password-input').fill(os.environ["TEST_ADMIN_PASSWORD"])
     await page.get_by_test_id('login-button').click()
     await page.wait_for_timeout(1500)
     print('PASS: admin login submitted')

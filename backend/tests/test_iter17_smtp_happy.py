@@ -1,4 +1,5 @@
 """Iteration 17 — SMTP configured happy-path (aiosmtpd fake on 127.0.0.1:2525)."""
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD, TEST_SMTP_USER
 import os
 import time
 import pytest
@@ -7,8 +8,8 @@ import requests
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
 assert BASE_URL
 
-ADMIN_EMAIL = "admin@ekos.com"
-ADMIN_PASSWORD = "***KALDIRILDI***"
+ADMIN_EMAIL = TEST_ADMIN_EMAIL
+ADMIN_PASSWORD = TEST_ADMIN_PASSWORD
 SMTP_LOG = "/tmp/smtp_received.log"
 
 
@@ -81,7 +82,7 @@ def test_reply_happy_path(admin_headers):
         with open(SMTP_LOG, "r", encoding="utf-8") as f:
             content = f.read()
         assert "happypath@example.com" in content, f"To: happypath@example.com yok\n{content[:500]}"
-        assert "test@test.com" in content or "From: test@test.com" in content
+        assert TEST_SMTP_USER in content or f"From: {TEST_SMTP_USER}" in content
     finally:
         # cleanup
         requests.delete(f"{BASE_URL}/api/admin/mesajlar/{mid}", headers=admin_headers, timeout=15)

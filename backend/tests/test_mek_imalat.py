@@ -1,12 +1,13 @@
 """Mek İmalat Faz 2 regression tests."""
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD
 import io
 import os
 import pytest
 import requests
 
-BACKEND = os.environ.get("REACT_APP_BACKEND_URL") or "https://bio-nexus-2.preview.emergentagent.com"
+BACKEND = os.environ.get("REACT_APP_BACKEND_URL") or "http://localhost:8001"
 API = f"{BACKEND}/api"
-ADMIN = {"email": "admin@ekos.com", "password": "***KALDIRILDI***"}
+ADMIN = {"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD}
 
 
 def _login(c):

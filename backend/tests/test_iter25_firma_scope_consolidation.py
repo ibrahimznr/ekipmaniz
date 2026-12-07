@@ -1,5 +1,6 @@
 # Iteration 25: firma scope consolidation (services.permissions.firma_scope / apply_firma_scope) — deny-by-default,
 # cross-firm 404, admin sees all, legacy routers (raporlar/makineler/iskele/cephe) strict, iter23/24 regressions.
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD, TEST_INSPECTOR_EMAIL, TEST_INSPECTOR_PASSWORD, TEST_NEW_USER_PASSWORD
 import os
 import uuid
 from datetime import datetime, timezone
@@ -14,10 +15,10 @@ BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
 _DB = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
 
 RUN = uuid.uuid4().hex[:8]
-ADMIN = {"email": "admin@ekos.com", "password": "***KALDIRILDI***"}
-INSPECTOR = {"email": "inspector@example.com", "password": "***KALDIRILDI***"}
-NOFIRMA = {"email": f"test_nofirma25_{RUN}@example.com", "password": "***KALDIRILDI***"}
-DORA_T = {"email": f"test_dora25_{RUN}@example.com", "password": "***KALDIRILDI***"}
+ADMIN = {"email": TEST_ADMIN_EMAIL, "password": TEST_ADMIN_PASSWORD}
+INSPECTOR = {"email": TEST_INSPECTOR_EMAIL, "password": TEST_INSPECTOR_PASSWORD}
+NOFIRMA = {"email": f"test_nofirma25_{RUN}@example.com", "password": TEST_NEW_USER_PASSWORD}
+DORA_T = {"email": f"test_dora25_{RUN}@example.com", "password": TEST_NEW_USER_PASSWORD}
 OTHER_FIRMA = f"TEST_OTHER_{RUN}"
 DORA = "DORA YAPI"
 ALL_VIEW = {k: True for k in [
@@ -253,7 +254,7 @@ def test_08_dora_sees_own_legacy_records():
 def test_09_real_inspector_sees_own_makine():
     s, j = _login(INSPECTOR)
     if not s:
-        pytest.skip(f"inspector@example.com login failed: {j.status_code} {j.text[:80]}")
+        pytest.skip(f"{TEST_INSPECTOR_EMAIL} login failed: {j.status_code} {j.text[:80]}")
     ids = [m["id"] for m in s.get(f"{BASE_URL}/api/makineler").json()]
     assert S["m_dora"] in ids and S["m_other"] not in ids
 
@@ -280,8 +281,8 @@ def test_11_admin_get_users_200(admin):
 
 def test_12_admin_user_firma_persist(admin):
     email = f"test_f25_{RUN}@example.com"
-    r = admin.post(f"{BASE_URL}/api/users", json={"username": f"test_f25_{RUN}", "email": email, "password": "***KALDIRILDI***",
-                                                  "password_confirm": "***KALDIRILDI***", "role": "inspector",
+    r = admin.post(f"{BASE_URL}/api/users", json={"username": f"test_f25_{RUN}", "email": email, "password": TEST_NEW_USER_PASSWORD,
+                                                  "password_confirm": TEST_NEW_USER_PASSWORD, "role": "inspector",
                                                   "firma_adi": OTHER_FIRMA})
     assert r.status_code == 200, r.text
     uid = r.json()["id"]

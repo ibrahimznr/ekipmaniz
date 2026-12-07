@@ -32,6 +32,6 @@
   "seed_data_creation": "No seed data created; admin account already had 2 reports available for testing.",
   "retest_needed": false,
   "should_main_agent_self_test": false,
-  "context_for_next_testing_agent": "Focused verification only. Browser automation logged in with admin@ekos.com/***KALDIRILDI***, opened first report on /raporlar, and validated custom close button behavior on desktop and mobile.",
+  "context_for_next_testing_agent": "Focused verification only. Browser automation logged in with admin@ekos.com/<şifre-kaldırıldı>, opened first report on /raporlar, and validated custom close button behavior on desktop and mobile.",
   "rca_of_the_issue": "The earlier broad selector hid every direct absolute button under DialogContent, including the custom close button. The updated selector excludes data-testid='rapor-detail-close-btn'; runtime DOM confirmed the Radix default close button is display:none while the custom red X remains visible and functional."
 }

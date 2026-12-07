@@ -37,7 +37,7 @@
     "backend": "100% (8/8 pytest — mail-config, 401/403, 503, 422, 404, non-admin, configured happy path + DB persist + fake SMTP mail alındı doğrulaması)",
     "frontend": "100% (notif modal dinamik sender+mailto+testid, 'Mesajları Aç' navigasyonu, mesajlar list adsoyad+mailto, 4 filter, Yanıtla toggle+composer+send validation, YANITLANDI badge, history toggle içeriği, 'Yanıtlanan' filter kart görünürlüğü)"
   },
-  "test_credentials": "admin@ekos.com / ***KALDIRILDI*** (OK)",
+  "test_credentials": "admin@ekos.com / <şifre-kaldırıldı> (OK)",
   "seed_data_creation": "Testler sırasında 3 adet ziyaretçi mesajı public API ile üretildi (uitester@, notifperson@, notifperson2@, happypath@); tümü test sonrası admin DELETE ile temizlendi. Fake SMTP log /tmp/smtp_received.log oluştu (test artefaktı).",
   "retest_needed": false,
   "should_main_agent_self_test": false,

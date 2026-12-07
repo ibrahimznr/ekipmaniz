@@ -1,9 +1,10 @@
 """Mek NCR + Test regression tests."""
+from _creds import TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD
 import os
 import requests
 
 
-BACKEND = os.environ.get("REACT_APP_BACKEND_URL") or "https://bio-nexus-2.preview.emergentagent.com"
+BACKEND = os.environ.get("REACT_APP_BACKEND_URL") or "http://localhost:8001"
 API = f"{BACKEND}/api"
 
 
@@ -30,7 +31,7 @@ def _first_block(tok, pid):
 
 
 def test_ncr_crud_pdf_closure():
-    tok = _login("admin@ekos.com", "***KALDIRILDI***")
+    tok = _login(TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD)
     pid = _first_project(tok)
     bid = _first_block(tok, pid)
 
@@ -61,7 +62,7 @@ def test_ncr_crud_pdf_closure():
     assert r.status_code == 200
     d = r.json()
     assert d["durum"] == "Kapandi"
-    assert d["kapatan"] == "admin@ekos.com"
+    assert d["kapatan"] == TEST_ADMIN_EMAIL
     assert len(d["gecmis"]) >= 2
 
     # Closure PDF
@@ -79,7 +80,7 @@ def test_ncr_crud_pdf_closure():
 
 
 def test_test_sablonlar_seed_bulk_and_to_ncr():
-    tok = _login("admin@ekos.com", "***KALDIRILDI***")
+    tok = _login(TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD)
     pid = _first_project(tok)
     bid = _first_block(tok, pid)
 
@@ -144,7 +145,7 @@ def test_test_sablonlar_seed_bulk_and_to_ncr():
 
 
 def test_bulk_pdf_excel_and_firma_scope():
-    tok = _login("admin@ekos.com", "***KALDIRILDI***")
+    tok = _login(TEST_ADMIN_EMAIL, TEST_ADMIN_PASSWORD)
     pid = _first_project(tok)
     bid = _first_block(tok, pid)
 
