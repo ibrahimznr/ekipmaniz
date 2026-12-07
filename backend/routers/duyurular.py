@@ -1,7 +1,8 @@
 """
 Duyurular Router - Blogger tarzı duyuru akışı
-- Tüm giriş yapmış kullanıcılar duyuruları görebilir
-- Sadece admin ekleme / düzenleme / silme yapabilir
+- Platform admin'in duyuruları (firma_adi yok) herkese açıktır (giriş sayfası dahil).
+- duyuru_create yetkili firma kullanıcısının duyurusu yalnızca kendi firmasına görünür.
+- Düzenleme / silme yalnızca admin.
 """
 from fastapi import APIRouter, HTTPException, Depends
 from datetime import datetime, timezone
@@ -9,6 +10,18 @@ from datetime import datetime, timezone
 from models import Duyuru, DuyuruCreate, DuyuruUpdate
 from routers.auth import get_current_user
 from database import db
+from services.permissions import firma_scope, require_write_firma
+
+# firma_adi alanı olmayan ya da null olan duyurular ortaktır (platform geneli)
+_GLOBAL = {"$or": [{"firma_adi": None}, {"firma_adi": {"$exists": False}}]}
+
+
+def _visible_filter(user: dict) -> dict:
+    """Admin → hepsi; firma kullanıcısı → ortak + kendi firmasınınkiler; firmasız → yalnızca ortak."""
+    scope = firma_scope(user)
+    if scope is None:
+        return {}
+    return {"$or": [{"firma_adi": None}, {"firma_adi": {"$exists": False}}, {"firma_adi": scope}]}
 
 router = APIRouter(prefix="/duyurular", tags=["Duyurular"])
 
@@ -21,7 +34,8 @@ def _require_admin(current_user: dict):
 @router.get("/latest")
 async def get_latest_duyuru():
     """En güncel duyuruyu getir (public - login sayfası için)"""
-    duyuru = await db.duyurular.find_one({}, {"_id": 0}, sort=[("created_at", -1)])
+    # Public: yalnızca ortak (platform) duyuruları — firma duyuruları giriş sayfasında görünmez
+    duyuru = await db.duyurular.find_one(_GLOBAL, {"_id": 0}, sort=[("created_at", -1)])
     return duyuru
 
 
@@ -30,7 +44,7 @@ async def get_duyurular(current_user: dict = Depends(get_current_user)):
     """Tüm duyuruları getir (en yeni en üstte)"""
     from services.permissions import require_permission
     require_permission(current_user, "duyuru_view")
-    duyurular = await db.duyurular.find({}, {"_id": 0}).sort("created_at", -1).to_list(200)
+    duyurular = await db.duyurular.find(_visible_filter(current_user), {"_id": 0}).sort("created_at", -1).to_list(200)
     return duyurular
 
 
@@ -51,6 +65,8 @@ async def create_duyuru(data: DuyuruCreate, current_user: dict = Depends(get_cur
         created_by_username=current_user.get("username") or current_user.get("email", "").split("@")[0],
     )
     doc = duyuru.model_dump()
+    # Admin → ortak duyuru (None); firma kullanıcısı → kendi firması (firmasız → 403)
+    doc["firma_adi"] = require_write_firma(current_user)
     doc["created_at"] = doc["created_at"].isoformat()
     doc["updated_at"] = doc["updated_at"].isoformat()
     await db.duyurular.insert_one(doc)
