@@ -5,7 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { 
   FileText, 
-  MapPin, 
   Building2, 
   Calendar, 
   CheckCircle, 
@@ -15,7 +14,6 @@ import {
   FileIcon,
   Download,
   ExternalLink,
-  QrCode as QrCodeIcon
 } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -149,151 +147,25 @@ const PublicRaporView = () => {
               </div>
             </div>
 
-            {/* Bilgi Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
-                <Building2 className="h-5 w-5 text-blue-600 mt-0.5" />
-                <div>
-                  <p className="text-sm text-gray-500">Firma</p>
-                  <p className="font-medium text-gray-800">{rapor.firma || 'Belirtilmemiş'}</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
-                <MapPin className="h-5 w-5 text-blue-600 mt-0.5" />
-                <div>
-                  <p className="text-sm text-gray-500">Şehir / Lokasyon</p>
-                  <p className="font-medium text-gray-800">{rapor.sehir} {rapor.lokasyon && `/ ${rapor.lokasyon}`}</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
-                <FileText className="h-5 w-5 text-blue-600 mt-0.5" />
-                <div>
-                  <p className="text-sm text-gray-500">Kategori</p>
-                  <p className="font-medium text-gray-800">{rapor.kategori} {rapor.alt_kategori && `/ ${rapor.alt_kategori}`}</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
-                <Calendar className="h-5 w-5 text-blue-600 mt-0.5" />
-                <div>
-                  <p className="text-sm text-gray-500">Geçerlilik Tarihi</p>
-                  <p className="font-medium text-gray-800">{rapor.gecerlilik_tarihi || 'Belirtilmemiş'}</p>
-                </div>
-              </div>
-
-              {rapor.marka_model && (
-                <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
-                  <FileText className="h-5 w-5 text-blue-600 mt-0.5" />
-                  <div>
-                    <p className="text-sm text-gray-500">Marka / Model</p>
-                    <p className="font-medium text-gray-800">{rapor.marka_model}</p>
+            {/* Doğrulama bilgileri — backend yalnızca bu alanları döndürür */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4" data-testid="public-rapor-dogrulama">
+              {[
+                { icon: FileText, label: 'Rapor No', value: rapor.rapor_no },
+                { icon: FileText, label: 'Ekipman Türü', value: [rapor.kategori, rapor.alt_kategori].filter(Boolean).join(' / ') },
+                { icon: FileText, label: 'Seri / Etiket No', value: rapor.seri_no },
+                { icon: Calendar, label: 'Kontrol Tarihi', value: rapor.kontrol_tarihi ? formatDate(rapor.kontrol_tarihi) : null },
+                { icon: Calendar, label: 'Geçerlilik Tarihi', value: rapor.gecerlilik_tarihi },
+                { icon: Building2, label: 'Kontrolü Yapan Firma', value: rapor.firma },
+              ].map(({ icon: Icon, label, value }) => (
+                <div key={label} className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
+                  <Icon className="h-5 w-5 text-blue-600 mt-0.5 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-sm text-gray-500">{label}</p>
+                    <p className="font-medium text-gray-800 break-words">{value || 'Belirtilmemiş'}</p>
                   </div>
                 </div>
-              )}
-
-              {rapor.seri_no && (
-                <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
-                  <FileText className="h-5 w-5 text-blue-600 mt-0.5" />
-                  <div>
-                    <p className="text-sm text-gray-500">Seri No</p>
-                    <p className="font-medium text-gray-800">{rapor.seri_no}</p>
-                  </div>
-                </div>
-              )}
-
-              {rapor.periyot && (
-                <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
-                  <Calendar className="h-5 w-5 text-blue-600 mt-0.5" />
-                  <div>
-                    <p className="text-sm text-gray-500">Periyot</p>
-                    <p className="font-medium text-gray-800">{rapor.periyot}</p>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
-                <Calendar className="h-5 w-5 text-blue-600 mt-0.5" />
-                <div>
-                  <p className="text-sm text-gray-500">Oluşturulma Tarihi</p>
-                  <p className="font-medium text-gray-800">{formatDate(rapor.created_at)}</p>
-                </div>
-              </div>
+              ))}
             </div>
-
-            {/* Teknik Özellikler */}
-            {(rapor.uretim_yili || rapor.kapasite || rapor.kaldirma_yuksekligi || rapor.en_mm || rapor.boy_mm || rapor.yukseklik_mm) && (
-              <div className="mt-6 p-4 bg-emerald-50 rounded-lg border border-emerald-100">
-                <h4 className="font-semibold text-gray-800 mb-3">Teknik Özellikler</h4>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-                  {rapor.uretim_yili && (
-                    <div>
-                      <p className="text-xs text-gray-500">Üretim Yılı</p>
-                      <p className="font-medium text-gray-800">{rapor.uretim_yili}</p>
-                    </div>
-                  )}
-                  {rapor.kapasite && (
-                    <div>
-                      <p className="text-xs text-gray-500">Kapasite</p>
-                      <p className="font-medium text-gray-800">{rapor.kapasite}</p>
-                    </div>
-                  )}
-                  {rapor.kaldirma_yuksekligi && (
-                    <div>
-                      <p className="text-xs text-gray-500">Kaldırma Yüksekliği</p>
-                      <p className="font-medium text-gray-800">{rapor.kaldirma_yuksekligi}</p>
-                    </div>
-                  )}
-                  {rapor.en_mm && (
-                    <div>
-                      <p className="text-xs text-gray-500">En (mm)</p>
-                      <p className="font-medium text-gray-800">{rapor.en_mm}</p>
-                    </div>
-                  )}
-                  {rapor.boy_mm && (
-                    <div>
-                      <p className="text-xs text-gray-500">Boy (mm)</p>
-                      <p className="font-medium text-gray-800">{rapor.boy_mm}</p>
-                    </div>
-                  )}
-                  {rapor.yukseklik_mm && (
-                    <div>
-                      <p className="text-xs text-gray-500">Yükseklik (mm)</p>
-                      <p className="font-medium text-gray-800">{rapor.yukseklik_mm}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Açıklama */}
-            {rapor.aciklama && (
-              <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-100">
-                <h4 className="font-semibold text-gray-800 mb-2">Açıklama</h4>
-                <p className="text-gray-700 whitespace-pre-wrap">{rapor.aciklama}</p>
-              </div>
-            )}
-
-            {/* Fiziki QR Linki */}
-            {rapor.fiziki_qr_linki && (
-              <div className="mt-4 p-4 bg-teal-50 rounded-lg border border-teal-200">
-                <h4 className="font-semibold text-teal-800 mb-2 flex items-center gap-2">
-                  <QrCodeIcon className="h-4 w-4" />
-                  Fiziki Rapor QR Bağlantısı
-                </h4>
-                <a
-                  href={rapor.fiziki_qr_linki}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-sm font-medium text-teal-700 hover:text-teal-900 underline break-all"
-                  data-testid="public-rapor-fiziki-qr-link"
-                >
-                  <ExternalLink className="h-4 w-4 flex-shrink-0" />
-                  <span>Ekipman Üzerindeki Orijinal Rapora Git</span>
-                </a>
-              </div>
-            )}
           </CardContent>
         </Card>
 

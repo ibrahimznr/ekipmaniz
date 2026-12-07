@@ -221,7 +221,9 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete, raporList = 
       // Önce mevcut QR'ı bul (info) — kullanıcı bilgilendirme için
       let priorTarget = null;
       try {
-        const info = await axios.get(`${API}/qr/${qrId}/info`);
+        const info = await axios.get(`${API}/qr/${qrId}/info`, {
+          headers: { Authorization: `Bearer ${getToken()}` },
+        });
         priorTarget = info.data;
       } catch (_e) {
         // yeni oluşturulacak — sunucu 404 dönüyorsa rebind da 404 verecek; önce oluştur

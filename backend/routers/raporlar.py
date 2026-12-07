@@ -16,6 +16,8 @@ from qrcode.constants import ERROR_CORRECT_M
 from models import Rapor, RaporCreate, RaporUpdate
 from routers.auth import get_current_user
 from database import db
+from services.permissions import apply_firma_scope, require_write_firma, scoped_proje
+from services.file_access import PUBLIC_TTL, signed_upload_url
 from utils import generate_rapor_no
 from constants import SEHIRLER
 
@@ -75,7 +77,6 @@ async def get_raporlar(
     user_firma = current_user.get("firma_adi")
     is_admin = current_user.get("role") == "admin"
     # Strict scope: non-admin firma_adi boşsa deny-by-default; ?firma= yalnızca admin için
-    from services.permissions import apply_firma_scope
     if is_admin and firma:
         query["firma"] = firma
     else:
@@ -130,11 +131,7 @@ async def get_raporlar(
 @router.get("/{rapor_id}", response_model=Rapor)
 async def get_rapor(rapor_id: str, current_user: dict = Depends(get_current_user)):
     query = {"id": rapor_id, "is_deleted": {"$ne": True}}
-    # Admin dışındaki kullanıcılar sadece kendi firmalarının raporlarını görebilir
-    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
-        query["firma"] = current_user["firma_adi"]
-    # NOT: deny-by-default için apply_firma_scope kullan (firma_adi boş non-admin → __NO_FIRMA_DENY__)
-    from services.permissions import apply_firma_scope
+    # Firma scope (deny-by-default: firmasız non-admin hiçbir rapor göremez)
     apply_firma_scope(query, current_user, "firma")
     rapor = await db.raporlar.find_one(query, {"_id": 0})
     if not rapor:
@@ -155,10 +152,9 @@ async def create_rapor(rapor_create: RaporCreate, current_user: dict = Depends(g
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Rapor oluşturma yetkiniz yok")
     require_permission(current_user, "rapor_create")
-    
-    proje = await db.projeler.find_one({"id": rapor_create.proje_id}, {"_id": 0})
-    if not proje:
-        raise HTTPException(status_code=404, detail="Proje bulunamadı")
+    # Proje kullanıcının firmasına ait olmalı; rapor firması non-admin için her zaman kendi firması
+    proje = await scoped_proje(current_user, rapor_create.proje_id)
+    rapor_firma = require_write_firma(current_user, rapor_create.firma or proje.get("firma_adi"))
     
     sehir_obj = next((s for s in SEHIRLER if s["isim"] == rapor_create.sehir), None)
     if not sehir_obj:
@@ -177,7 +173,7 @@ async def create_rapor(rapor_create: RaporCreate, current_user: dict = Depends(g
         ekipman_adi=rapor_create.ekipman_adi,
         kategori=rapor_create.kategori,
         alt_kategori=rapor_create.alt_kategori,
-        firma=rapor_create.firma,
+        firma=rapor_firma,
         lokasyon=rapor_create.lokasyon,
         marka_model=rapor_create.marka_model,
         seri_no=rapor_create.seri_no,
@@ -226,8 +222,11 @@ async def duplicate_rapor(rapor_id: str, current_user: dict = Depends(get_curren
     """
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Rapor kopyalama yetkiniz yok")
+    require_write_firma(current_user)
 
-    source = await db.raporlar.find_one({"id": rapor_id}, {"_id": 0})
+    source = await db.raporlar.find_one(
+        apply_firma_scope({"id": rapor_id, "is_deleted": {"$ne": True}}, current_user, "firma"), {"_id": 0}
+    )
     if not source:
         raise HTTPException(status_code=404, detail="Rapor bulunamadı")
 
@@ -282,13 +281,20 @@ async def update_rapor(
     # Firma scope: admin dışı yalnız kendi firmasının raporlarını düzenleyebilir;
     # firma_adi boş non-admin için sentinel sayesinde HİÇBİR rapor bulunamaz.
     scope = {"id": rapor_id}
-    from services.permissions import apply_firma_scope
     apply_firma_scope(scope, current_user, "firma")
     rapor = await db.raporlar.find_one(scope, {"_id": 0})
     if not rapor:
         raise HTTPException(status_code=404, detail="Rapor bulunamadı")
 
     update_data = {k: v for k, v in rapor_update.model_dump().items() if v is not None}
+
+    # Rapor başka firmaya/projeye taşınamaz (non-admin): firma her zaman kendi firması,
+    # proje değişiyorsa yeni proje de kullanıcının firmasına ait olmalı.
+    if "firma" in update_data:
+        update_data["firma"] = require_write_firma(current_user, update_data["firma"])
+    if "proje_id" in update_data and update_data["proje_id"] != rapor.get("proje_id"):
+        yeni_proje = await scoped_proje(current_user, update_data["proje_id"])
+        update_data["proje_adi"] = yeni_proje.get("proje_adi")
 
     # rapor_no değişiyorsa benzersizlik kontrolü
     new_rapor_no = update_data.get("rapor_no")
@@ -330,7 +336,6 @@ async def delete_rapor(rapor_id: str, current_user: dict = Depends(get_current_u
 
     # Firma scope: admin dışı yalnız kendi firmasının raporlarını silebilir
     scope = {"id": rapor_id, "is_deleted": {"$ne": True}}
-    from services.permissions import apply_firma_scope
     apply_firma_scope(scope, current_user, "firma")
 
     # Soft delete — kayıt geri dönüşüm kutusuna taşınır
@@ -354,14 +359,15 @@ async def toggle_rapor_durum(rapor_id: str, current_user: dict = Depends(get_cur
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Rapor durumunu değiştirme yetkiniz yok")
     
-    rapor = await db.raporlar.find_one({"id": rapor_id}, {"_id": 0})
+    scope = apply_firma_scope({"id": rapor_id, "is_deleted": {"$ne": True}}, current_user, "firma")
+    rapor = await db.raporlar.find_one(scope, {"_id": 0})
     if not rapor:
         raise HTTPException(status_code=404, detail="Rapor bulunamadı")
     
     yeni_durum = "Pasif" if rapor.get("durum", "Aktif") == "Aktif" else "Aktif"
     
     await db.raporlar.update_one(
-        {"id": rapor_id},
+        scope,
         {"$set": {"durum": yeni_durum, "updated_at": datetime.now(timezone.utc).isoformat()}}
     )
     
@@ -388,9 +394,6 @@ async def bulk_pdf_raporlar(
 
     # Raporları çek (seçim sırasını koru, silinmişleri atla, firma scope)
     bulk_query = {"id": {"$in": rapor_ids}, "is_deleted": {"$ne": True}}
-    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
-        bulk_query["firma"] = current_user["firma_adi"]
-    from services.permissions import apply_firma_scope
     apply_firma_scope(bulk_query, current_user, "firma")
     raporlar_raw = await db.raporlar.find(bulk_query, {"_id": 0}).to_list(100)
     if not raporlar_raw:
@@ -506,7 +509,7 @@ async def bulk_delete_raporlar(rapor_ids: List[str], current_user: dict = Depend
     # Soft delete — kayıtları geri dönüşüm kutusuna taşı
     now_iso = datetime.now(timezone.utc).isoformat()
     result = await db.raporlar.update_many(
-        {"id": {"$in": rapor_ids}, "is_deleted": {"$ne": True}},
+        apply_firma_scope({"id": {"$in": rapor_ids}, "is_deleted": {"$ne": True}}, current_user, "firma"),
         {"$set": {
             "is_deleted": True,
             "deleted_at": now_iso,
@@ -550,9 +553,6 @@ async def zip_export_raporlar(
     
     # Seçilen raporları getir (silinmişleri atla, firma scope)
     zip_query = {"id": {"$in": rapor_ids}, "is_deleted": {"$ne": True}}
-    if current_user.get("role") != "admin" and current_user.get("firma_adi"):
-        zip_query["firma"] = current_user["firma_adi"]
-    from services.permissions import apply_firma_scope
     apply_firma_scope(zip_query, current_user, "firma")
     raporlar = await db.raporlar.find(zip_query, {"_id": 0}).to_list(100)
     
@@ -737,15 +737,16 @@ async def proje_zip_export(
     └── proje_ozet.txt
     """
     
-    # Proje bilgilerini getir
-    proje = await db.projeler.find_one({"id": proje_id}, {"_id": 0})
-    if not proje:
-        raise HTTPException(status_code=404, detail="Proje bulunamadı")
+    # Proje bilgilerini getir (firma scope'u ile)
+    proje = await scoped_proje(current_user, proje_id)
     
     proje_adi = proje.get("proje_adi", "Proje")
     
-    # Projeye ait tüm raporları getir
-    raporlar = await db.raporlar.find({"proje_id": proje_id}, {"_id": 0}).to_list(1000)
+    # Projeye ait, kullanıcının firmasına ait ve silinmemiş raporlar
+    raporlar = await db.raporlar.find(
+        apply_firma_scope({"proje_id": proje_id, "is_deleted": {"$ne": True}}, current_user, "firma"),
+        {"_id": 0},
+    ).to_list(1000)
     
     if not raporlar:
         raise HTTPException(status_code=404, detail="Bu projeye ait rapor bulunamadı")
@@ -1003,43 +1004,50 @@ async def migrate_raporlar_bulk(raporlar: List[RaporMigration], current_user: di
 
 # ==================== PUBLIC RAPOR GÖRÜNTÜLEME ====================
 
+# Public QR doğrulama yanıtında dönen alanlar (yalnızca doğrulama için gerekenler).
+PUBLIC_RAPOR_ALANLARI = (
+    "id", "rapor_no", "ekipman_adi", "kategori", "alt_kategori", "seri_no",
+    "gecerlilik_tarihi", "uygunluk", "firma",
+)
+_PUBLIC_GORSEL_UZANTILARI = {"jpg", "jpeg", "png", "webp", "gif"}
+
+
 @router.get("/public/{rapor_id}")
 async def get_public_rapor(rapor_id: str):
     """
-    Public rapor görüntüleme - login gerektirmez
-    Sadece rapor bilgileri ve medya dosyaları görüntülenebilir
+    Public QR doğrulama — login gerektirmez.
+    Yalnızca doğrulama alanlarını döndürür: rapor no, ekipman türü (kategori/alt kategori) ve adı,
+    seri/etiket no, kontrol tarihi, geçerlilik tarihi, sonuç (uygunluk) ve kontrolü yapan firma.
+    Görseller süreli imzalı bağlantıyla verilir (PDF ve diğer dosyalar verilmez).
+    Silinmiş raporlar 404.
     """
-    rapor = await db.raporlar.find_one({"id": rapor_id}, {"_id": 0})
+    rapor = await db.raporlar.find_one({"id": rapor_id, "is_deleted": {"$ne": True}}, {"_id": 0})
     if not rapor:
         raise HTTPException(status_code=404, detail="Rapor bulunamadı")
-    
-    # Tarihleri düzenle
-    if isinstance(rapor.get('created_at'), str):
-        rapor['created_at'] = datetime.fromisoformat(rapor['created_at'])
-    if isinstance(rapor.get('updated_at'), str):
-        rapor['updated_at'] = datetime.fromisoformat(rapor['updated_at'])
-    if 'created_by_username' not in rapor or not rapor['created_by_username']:
-        rapor['created_by_username'] = 'Belirtilmemiş'
-    
-    # Medya dosyalarını getir
-    medya_dosyalari = await db.medya_dosyalari.find(
-        {"rapor_id": rapor_id}, 
-        {"_id": 0}
+
+    public = {k: rapor.get(k) for k in PUBLIC_RAPOR_ALANLARI}
+    # Kontrol tarihi: raporun oluşturulma tarihi (ayrı bir alan yok)
+    public["kontrol_tarihi"] = rapor.get("created_at")
+
+    medya = await db.medya_dosyalari.find(
+        {"rapor_id": rapor_id},
+        {"_id": 0, "id": 1, "dosya_adi": 1, "dosya_yolu": 1},
     ).to_list(100)
-    
-    # Dosya URL'lerini oluştur
-    for dosya in medya_dosyalari:
-        dosya_yolu = dosya.get("dosya_yolu", "")
-        if dosya_yolu:
-            # Windows/Unix path'lerini normalize et
-            normalized = dosya_yolu.replace("\\", "/")
-            filename = os.path.basename(normalized)
-            # Public static URL (auth gerektirmez, ingress /api üzerinden backend'e gider)
-            dosya["url"] = f"/api/uploads/{filename}"
-    
+    gorseller = []
+    for dosya in medya:
+        ad = dosya.get("dosya_adi") or ""
+        ext = ad.rsplit(".", 1)[-1].lower() if "." in ad else ""
+        filename = os.path.basename((dosya.get("dosya_yolu") or "").replace("\\", "/"))
+        if ext in _PUBLIC_GORSEL_UZANTILARI and filename:
+            gorseller.append({
+                "id": dosya.get("id"),
+                "dosya_adi": ad,
+                "url": signed_upload_url(filename, PUBLIC_TTL),
+            })
+
     return {
-        "rapor": rapor,
-        "medya_dosyalari": medya_dosyalari
+        "rapor": public,
+        "medya_dosyalari": gorseller,
     }
 
 

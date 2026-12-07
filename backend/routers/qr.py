@@ -19,6 +19,7 @@ from qrcode.constants import ERROR_CORRECT_M
 from database import db
 from models import QRYonlendirme, QRYonlendirmeCreate, QRYonlendirmeRebind
 from routers.auth import get_current_user
+from services.permissions import apply_firma_scope, apply_proje_scope, require_write_firma
 
 
 router = APIRouter(prefix="/qr", tags=["QR"])
@@ -27,6 +28,40 @@ router = APIRouter(prefix="/qr", tags=["QR"])
 ALLOWED_HEDEF_TIPLERI = {
     "rapor", "iskele", "makine", "operator", "gdraft", "cephe_iskelesi", "mek_konum"
 }
+
+
+# hedef_tipi → (koleksiyon, firma alanı) ya da proje üzerinden scope'lanan koleksiyonlar
+_HEDEF_FIRMA_ALANI = {
+    "rapor": ("raporlar", "firma"),
+    "iskele": ("iskele_bilesenleri", "firma_adi"),
+    "makine": ("makineler", "firma"),
+    "mek_konum": ("mek_bloklar", "firma_adi"),
+}
+_HEDEF_PROJE_ALANI = {
+    "operator": "operatorler",
+    "cephe_iskelesi": "cephe_iskeleleri",
+}
+
+
+async def _assert_hedef_access(user: dict, hedef_tipi: str, hedef_id: str) -> None:
+    """QR'ın bağlandığı/bağlanacağı kayıt kullanıcının firmasına ait mi? Değilse 404."""
+    flt = {"id": hedef_id}
+    if hedef_tipi in _HEDEF_FIRMA_ALANI:
+        coll, field = _HEDEF_FIRMA_ALANI[hedef_tipi]
+        doc = await db[coll].find_one(apply_firma_scope(flt, user, field), {"_id": 1})
+    elif hedef_tipi in _HEDEF_PROJE_ALANI:
+        doc = await db[_HEDEF_PROJE_ALANI[hedef_tipi]].find_one(await apply_proje_scope(flt, user), {"_id": 1})
+    elif hedef_tipi == "gdraft":
+        g = await db.gdrafts.find_one(flt, {"_id": 0, "rapor_id": 1})
+        doc = None
+        if g and g.get("rapor_id"):
+            doc = await db.raporlar.find_one(apply_firma_scope({"id": g["rapor_id"]}, user, "firma"), {"_id": 1})
+        elif g and user.get("role") == "admin":
+            doc = g
+    else:
+        doc = None
+    if not doc:
+        raise HTTPException(status_code=404, detail="QR hedefi bulunamadı")
 
 
 def _hedef_frontend_path(hedef_tipi: str, hedef_id: str) -> str:
@@ -51,6 +86,8 @@ async def create_qr_binding(
     """Yeni bir QR bind oluştur. Eğer aynı hedef için zaten bind varsa mevcut olanı döner."""
     if data.hedef_tipi not in ALLOWED_HEDEF_TIPLERI:
         raise HTTPException(status_code=400, detail=f"Geçersiz hedef_tipi: {data.hedef_tipi}")
+    require_write_firma(current_user)
+    await _assert_hedef_access(current_user, data.hedef_tipi, data.hedef_id)
 
     # Idempotency: aynı hedefe zaten bind varsa onu döner (yeni qr_id üretmez).
     existing = await db.qr_yonlendirmeleri.find_one(
@@ -120,11 +157,15 @@ async def qr_image(qr_id: str, request: Request):
 
 
 @router.get("/{qr_id}/info")
-async def get_qr_info(qr_id: str):
-    """QR'ın hangi hedefe bağlı olduğunu döner (public, auth gerektirmez).
-    Frontend genel modaldeki 'bağla' akışında hedef ön-izlemesi için kullanılır."""
+async def get_qr_info(qr_id: str, current_user: dict = Depends(get_current_user)):
+    """QR'ın hangi hedefe bağlı olduğunu döner. Yalnızca hedef kayıt kullanıcının firmasına
+    aitse (admin: hepsi). Frontend 'bağla' akışında hedef ön-izlemesi için kullanılır."""
     binding = await db.qr_yonlendirmeleri.find_one({"qr_id": qr_id}, {"_id": 0})
     if not binding:
+        raise HTTPException(status_code=404, detail="QR bulunamadı")
+    try:
+        await _assert_hedef_access(current_user, binding.get("hedef_tipi") or "", binding.get("hedef_id") or "")
+    except HTTPException:
         raise HTTPException(status_code=404, detail="QR bulunamadı")
     return binding
 
@@ -139,9 +180,16 @@ async def rebind_qr(
     if data.hedef_tipi not in ALLOWED_HEDEF_TIPLERI:
         raise HTTPException(status_code=400, detail=f"Geçersiz hedef_tipi: {data.hedef_tipi}")
 
+    require_write_firma(current_user)
     existing = await db.qr_yonlendirmeleri.find_one({"qr_id": data.qr_id})
     if not existing:
         raise HTTPException(status_code=404, detail="QR bulunamadı — önce oluşturulmalı")
+    # Başka firmanın QR'ı yeniden bağlanamaz; yeni hedef de kullanıcının firmasına ait olmalı.
+    try:
+        await _assert_hedef_access(current_user, existing.get("hedef_tipi") or "", existing.get("hedef_id") or "")
+    except HTTPException:
+        raise HTTPException(status_code=404, detail="QR bulunamadı — önce oluşturulmalı")
+    await _assert_hedef_access(current_user, data.hedef_tipi, data.hedef_id)
 
     await db.qr_yonlendirmeleri.update_one(
         {"qr_id": data.qr_id},
