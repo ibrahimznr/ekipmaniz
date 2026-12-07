@@ -147,5 +147,27 @@ tek-oturum kuralı (`SESSION_EXPIRED_OTHER_DEVICE`) ve hız sınırı (429). Yen
 - `frontend/public/index.html`'e izleme/analitik script'i (Emergent, rrweb, PostHog vb.) eklemeyin; eklenecekse KVKK onayı gerekir.
 - `requirements.txt` Emergent imajından gelen kullanılmayan paketler içeriyor (litellm, openai, google-genai, stripe, boto3, huggingface…).
 - `frontend/plugins/visual-edits` ve `health-check` Emergent CRACO eklentileridir (env ile kapalı); visual-edits açılırsa otomatik git commit atar.
-- Firma izolasyonu denetimi 2026-12-07'de dashboard, makineler, iskele, yangın tüpü, raf, mekanik tesisat router'larında yapıldı;
-  `mek_*`, cephe, raporlar silme/güncelleme, trash, backup, sync, qr router'ları aynı gözle henüz denetlenmedi.
+- Firma izolasyonu durumu için aşağıdaki "İzolasyon envanteri" bölümüne bakın.
+
+## İzolasyon envanteri
+
+Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (335 uç nokta).
+Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-07 envanteri):
+
+| Router | Durum | Not |
+|---|---|---|
+| dashboard, iskele, fire_extinguisher, raf_inspection, mekanik_tesisat | ✅ | scope + `require_write_firma` |
+| mek_cihaz, mek_sevkiyat | ✅ | scope'lu okuma/yazma |
+| mek_pafta, mek_imalat, mek_ncr_test, mek_onay, mek_mahal | ❌ kısmi | okuma scope'lu; oluşturma `user.firma_adi` ile (firmasız kullanıcıda boş), proje firması doğrulanmıyor; `?p=` foto uçları herhangi bir depolama yolunu okuyor; test şablonu güncelle/sil scope'suz |
+| files (`/api/uploads`, `/api/dosyalar`) | ❌ | `/api/uploads/{dosya}` kimlik doğrulamasız; diğerleri rapor firmasını kontrol etmiyor |
+| raporlar | ❌ kısmi | liste/detay/güncelle/sil/bulk-pdf/zip ✅; oluştur (firma gövdeden), duplicate, durum, bulk-delete, proje-zip ❌; public yanıt tüm alanları döndürüyor |
+| excel import, makineler create/import | ❌ | firma gövdeden/Excel hücresinden alınıyor |
+| projeler | ❌ | liste/detay tüm firmaların projelerini döndürüyor (yazma yalnızca admin) |
+| cephe_iskeleleri | ❌ | okuma router'a özel proje-scope ile; oluştur/güncelle scope'suz |
+| operatorler, metraj, gdraft | ❌ | firma alanı yok; `proje_id` / `rapor_id` üzerinden scope'lanmalı |
+| kalibrasyon | ❌ karar | firma/proje alanı yok (global cihaz listesi mi?) |
+| qr | ❌ | oluştur/rebind/info hedef kaydın firmasını kontrol etmiyor; yönlendirme ve görsel public |
+| sync | ❌ | `if not is_admin and firma` deseni; firmasız kullanıcı yazabiliyor |
+| trash, backup, arsiv, users, firmalar | ✅ | yalnızca platform admin |
+| draws, vocabulary, notifications | ✅ | kullanıcıya ait (`user_id`) |
+| auth, ayarlar, kategoriler, static, duyurular, ziyaretci_mesajlari | ⚪ | firma verisi yok / global ya da admin |
