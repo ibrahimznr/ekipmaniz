@@ -71,6 +71,9 @@ import PublicRaporView from '@/pages/PublicRaporView';
 import YasalMetinPage from '@/pages/YasalMetinPage';
 import YasalOnayPage from '@/pages/YasalOnayPage';
 import YasalMetinlerAdminPage from '@/pages/YasalMetinlerAdminPage';
+import KvkkBasvuruPage, { KvkkBasvuruDogrulaPage } from '@/pages/KvkkBasvuruPage';
+import KvkkBasvurulariAdminPage from '@/pages/KvkkBasvurulariAdminPage';
+import SaklamaSureleriAdminPage from '@/pages/SaklamaSureleriAdminPage';
 import { yasalKapiKur } from '@/utils/yasalKapi';
 
 yasalKapiKur();
@@ -157,6 +160,8 @@ function App() {
             <Route path="/yasal/:yol/surumler" element={<YasalMetinPage gorunum="surumler" />} />
             <Route path="/yasal/:yol/v/:no" element={<YasalMetinPage />} />
             <Route path="/onaylar" element={<YasalOnayPage />} />
+            <Route path="/kvkk-basvuru" element={<KvkkBasvuruPage />} />
+            <Route path="/kvkk-basvuru/dogrula" element={<KvkkBasvuruDogrulaPage />} />
             
             {/* Auth Routes */}
             <Route path="/login" element={<Login />} />
@@ -247,6 +252,22 @@ function App() {
               element={
                 <AdminRoute>
                   <YasalMetinlerAdminPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/kvkk-basvurulari"
+              element={
+                <AdminRoute>
+                  <KvkkBasvurulariAdminPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/saklama"
+              element={
+                <AdminRoute>
+                  <SaklamaSureleriAdminPage />
                 </AdminRoute>
               }
             />

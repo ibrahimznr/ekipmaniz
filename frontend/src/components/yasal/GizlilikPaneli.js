@@ -10,6 +10,9 @@ import {
 } from '@/components/ui/alert-dialog';
 import { ISLEM_ADI, KANAL_ADI, metinYolu } from '@/components/yasal/yasalYardim';
 import { yasalBekleyenAyarla } from '@/utils/yasalKapi';
+import BasvuruFormu from '@/components/yasal/BasvuruFormu';
+import { BASVURU_DURUM, BASVURU_TUR_ADI } from '@/components/yasal/basvuruYardim';
+import { tarihTR } from '@/components/yasal/yasalYardim';
 
 const DURUM = {
   onaylandi: { yazi: 'Onaylandı', renk: 'text-green-700 bg-green-50 border-green-200' },
@@ -26,9 +29,12 @@ export default function GizlilikPaneli({ onSilmeTalebi }) {
   const [veri, setVeri] = useState(null);
   const [geriCek, setGeriCek] = useState(null);
   const [bekle, setBekle] = useState('');
+  const [basvurular, setBasvurular] = useState([]);
+  const [formAcik, setFormAcik] = useState(false);
 
   const yukle = useCallback(() => {
     api.get('/yasal/benim').then((r) => setVeri(r.data)).catch(() => setVeri({ metinler: [], gecmis: [] }));
+    api.get('/kvkk-basvuru/benim').then((r) => setBasvurular(r.data || [])).catch(() => {});
   }, []);
   useEffect(() => { yukle(); }, [yukle]);
 
@@ -113,6 +119,41 @@ export default function GizlilikPaneli({ onSilmeTalebi }) {
           </ul>
         </details>
       )}
+
+      <section className="rounded-lg border bg-white p-4 space-y-3" data-testid="kvkk-basvuru-bolumu">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex-1 min-w-0">
+            <h3 className="font-medium text-slate-800">KVKK başvurusu</h3>
+            <p className="text-xs text-slate-500">Verilerinizi öğrenme, düzeltme, silme ya da onayınızı geri çekme talebi. En geç 30 gün içinde yanıtlanır.</p>
+          </div>
+          {!formAcik && <Button variant="outline" size="sm" onClick={() => setFormAcik(true)}>Başvuru yap</Button>}
+        </div>
+        {formAcik && (
+          <BasvuruFormu gonder={async (g) => {
+            const r = await api.post('/kvkk-basvuru', g);
+            toast.success(`Başvurunuz alındı (${r.data.basvuru_no})`);
+            setFormAcik(false);
+            yukle();
+          }} />
+        )}
+        {basvurular.length > 0 && (
+          <ul className="divide-y divide-slate-100 border-t pt-1">
+            {basvurular.map((b) => (
+              <li key={b.id} className="py-2 text-sm space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-slate-800">{b.basvuru_no}</span>
+                  <span className="text-slate-600">{BASVURU_TUR_ADI[b.tur]}</span>
+                  <span className={`ml-auto text-xs px-2 py-0.5 rounded-full border ${BASVURU_DURUM[b.durum]?.renk || ''}`}>{BASVURU_DURUM[b.durum]?.ad || b.durum}</span>
+                </div>
+                <p className="text-xs text-slate-500">
+                  {tarihTR(b.basvuru_tarihi, true)}{b.kalan_gun != null && ` · yanıt için en geç ${tarihTR(b.son_tarih)}`}
+                </p>
+                {b.cevap && <p className="text-slate-700 bg-slate-50 rounded p-2 whitespace-pre-line">{b.cevap}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <AlertDialog open={!!geriCek} onOpenChange={(o) => !o && setGeriCek(null)}>
         <AlertDialogContent>

@@ -37,9 +37,10 @@ import Layout from '@/components/Layout';
 import FirmaSelect from '@/components/admin/FirmaSelect';
 import KullaniciIslemDialog from '@/components/admin/KullaniciIslemDialog';
 import KvkkOnaylariDialog from '@/components/yasal/KvkkOnaylariDialog';
+import api from '@/utils/api';
 import { toast } from 'sonner';
 import { downloadExcel, downloadWithSaveDialog } from '@/utils/fileDownload';
-import { Plus, Trash2, Users, FolderTree, Shield, AlertCircle, FolderKanban, X, Eye, EyeOff, Gauge, ChevronRight, ArrowLeft, Building2, FileText, Save, Download, Upload, FileSpreadsheet, Loader2, Send, Check, Archive, HardDrive, FolderArchive, Database, FileJson, Image, Clock, Ban, Scale } from 'lucide-react';
+import { Plus, Trash2, Users, FolderTree, Shield, AlertCircle, FolderKanban, X, Eye, EyeOff, Gauge, ChevronRight, ArrowLeft, Building2, FileText, Save, Download, Upload, FileSpreadsheet, Loader2, Send, Check, Archive, HardDrive, FolderArchive, Database, FileJson, Image, Clock, Ban, Scale, Inbox } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -55,6 +56,10 @@ const AdminPanel = () => {
   const [kalibrasyonCihazlari, setKalibrasyonCihazlari] = useState([]);
   const [activeSection, setActiveSection] = useState(null); // null = show cards, 'users' | 'kategoriler' | 'projeler' | 'bilesen-adlari' | 'kalibrasyon' | 'arsiv' = show section
   const [kvkkHedef, setKvkkHedef] = useState(null);
+  const [kvkkOzet, setKvkkOzet] = useState(null);
+  useEffect(() => {
+    api.get('/kvkk-basvuru/admin/ozet').then((r) => setKvkkOzet(r.data)).catch(() => {});
+  }, []);
   const [loading, setLoading] = useState(true);
 
   // Archive state
@@ -1198,6 +1203,50 @@ const AdminPanel = () => {
                     <div>
                       <h3 className="font-semibold text-gray-800 text-lg">KVKK ve Yasal Metinler</h3>
                       <p className="text-sm text-gray-500">Sürümler, yayın ve onay kayıtları</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-5 w-5 text-gray-400" />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* KVKK Başvuruları Card */}
+            <Card
+              className="cursor-pointer hover:shadow-lg transition-all duration-200 border-l-4 border-l-violet-500 hover:border-l-violet-600"
+              onClick={() => navigate('/admin/kvkk-basvurulari')}
+              data-testid="kvkk-basvurulari-card"
+            >
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-500 to-violet-600 flex items-center justify-center shadow-md">
+                      <Inbox className="h-6 w-6 text-white" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-gray-800 text-lg">KVKK Başvuruları</h3>
+                      <p className="text-sm text-gray-500">{kvkkOzet ? `${kvkkOzet.acik} açık${kvkkOzet.uyari + kvkkOzet.gecikti ? ` · ${kvkkOzet.uyari + kvkkOzet.gecikti} süresi yaklaşan` : ''}` : 'İlgili kişi başvuruları'}</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-5 w-5 text-gray-400" />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Saklama Süreleri Card */}
+            <Card
+              className="cursor-pointer hover:shadow-lg transition-all duration-200 border-l-4 border-l-slate-500 hover:border-l-slate-600"
+              onClick={() => navigate('/admin/saklama')}
+              data-testid="saklama-card"
+            >
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-slate-500 to-slate-600 flex items-center justify-center shadow-md">
+                      <Archive className="h-6 w-6 text-white" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-gray-800 text-lg">Saklama Süreleri</h3>
+                      <p className="text-sm text-gray-500">Otomatik imha ve imha kayıtları</p>
                     </div>
                   </div>
                   <ChevronRight className="h-5 w-5 text-gray-400" />
