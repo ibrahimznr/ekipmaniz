@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/Layout';
+import FormEylemCubugu from '@/components/mobil/FormEylemCubugu';
 import axios from 'axios';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -267,12 +268,12 @@ export default function MekNcrFormPage() {
           </Card>
         )}
 
-        <div className="flex justify-end gap-2 pb-6">
+        <FormEylemCubugu masaustuClassName="justify-end md:pb-6">
           <Button variant="outline" onClick={() => nav('/mek/uygunsuzluk')}>İptal</Button>
           <Button onClick={save} disabled={saving} data-testid="ncr-save">
             {saving ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Save className="h-4 w-4 mr-1" />}Kaydet
           </Button>
-        </div>
+        </FormEylemCubugu>
       </div>
     </Layout>
   );

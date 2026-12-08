@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/Layout';
+import ResponsiveTable from '@/components/mobil/ResponsiveTable';
 import axios from 'axios';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -29,10 +30,12 @@ const ONEM_RENK = {
 export default function MekNcrListPage() {
   const nav = useNavigate();
   const [projects, setProjects] = useState([]);
+  // Ana Sayfa "Bugün" kartlarından ?durum=…&proje_id=… ile gelinebilir
+  const [aramaParam] = useSearchParams();
   const [proje_id, setProjeId] = useState('');
   const [bloklar, setBloklar] = useState([]);
   const [blok_id, setBlokId] = useState('');
-  const [durum, setDurum] = useState('');
+  const [durum, setDurum] = useState(() => aramaParam.get('durum') || '');
   const [onem, setOnem] = useState('');
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -40,7 +43,11 @@ export default function MekNcrListPage() {
 
   useEffect(() => { (async () => {
     const r = await axios.get(`${API}/projeler`, auth());
-    setProjects(r.data || []); if ((r.data || []).length) setProjeId(r.data[0].id);
+    const liste = r.data || [];
+    setProjects(liste);
+    const istenen = aramaParam.get('proje_id');
+    if (istenen && liste.some((p) => p.id === istenen)) setProjeId(istenen);
+    else if (liste.length) setProjeId(liste[0].id);
   })(); }, []);
 
   useEffect(() => { if (!proje_id) return; (async () => {
@@ -135,7 +142,27 @@ export default function MekNcrListPage() {
         <Card>
           <CardContent className="p-0">
             {loading ? <div className="p-6 text-center"><Loader2 className="h-5 w-5 animate-spin mx-auto" /></div> : (
-              rows.length === 0 ? <p className="p-6 text-center text-muted-foreground">Kayıt yok.</p> : (
+              <ResponsiveTable
+                className="max-md:p-3"
+                satirlar={rows}
+                bosMetin="Kayıt yok."
+                bosSimge={AlertCircle}
+                satiraTikla={(r) => nav(`/mek/uygunsuzluk/${r.id}`)}
+                kolonlar={[
+                  { key: 'baslik', baslik: 'Başlık', mobil: 'baslik', render: (r) => r.baslik || r.uygunsuzluk_no },
+                  { key: 'durum', baslik: 'Durum', mobil: 'rozet', render: (r) => <Badge className={DURUM_RENK[r.durum] || ''}>{r.durum}</Badge> },
+                  { key: 'no', baslik: 'NCR No', mobil: 'alan', render: (r) => r.uygunsuzluk_no },
+                  { key: 'termin', baslik: 'Termin', mobil: 'alan', render: (r) => <span className={isOverdue(r) ? 'text-red-700 font-semibold' : ''}>{r.termin_tarihi || '-'}{isOverdue(r) ? ' (gecikti)' : ''}</span> },
+                  { key: 'onem', baslik: 'Önem', mobil: 'alan', render: (r) => r.onem },
+                ]}
+                kartEylemleri={(r) => (
+                  <>
+                    <Button size="sm" variant="outline" onClick={() => downloadPdf(r.id)} aria-label="NCR PDF indir"><Download className="h-4 w-4 mr-1" />PDF</Button>
+                    {r.durum === 'Kapandi' && <Button size="sm" variant="outline" onClick={() => downloadPdf(r.id, true)} aria-label="Kapanış PDF indir"><CheckCheck className="h-4 w-4 mr-1" />Kapanış</Button>}
+                  </>
+                )}
+              >
+              {rows.length === 0 ? <p className="p-6 text-center text-muted-foreground">Kayıt yok.</p> : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="bg-slate-100">
@@ -170,7 +197,8 @@ export default function MekNcrListPage() {
                     </tbody>
                   </table>
                 </div>
-              )
+              )}
+              </ResponsiveTable>
             )}
           </CardContent>
         </Card>

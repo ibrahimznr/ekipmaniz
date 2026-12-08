@@ -168,13 +168,118 @@ code {
     }
 }
 
+/* ==========================================================================
+   ORTAK MOBİL KURALLAR (tek yer) — yalnızca < 768 px (md altı) etkili;
+   masaüstü (md ve üstü) bu bloklardan etkilenmez.
+   - Telefon çentiği / gezinme çubuğu: --safe-ust / --safe-alt
+   - Alt menü yüksekliği: --alt-menu-yuk (alt menü + güvenli alan = --alt-menu-toplam)
+   - Klavye: Layout, açık klavye yüksekliğini --klavye-yuk'a yazar ve
+     <html>'e .klavye-acik ekler (alt menü gizlenir, yapışkan kaydet çubuğu klavyenin üstünde kalır)
+   ========================================================================== */
+:root {
+    --safe-ust: env(safe-area-inset-top, 0px);
+    --safe-alt: env(safe-area-inset-bottom, 0px);
+    --alt-menu-yuk: 64px;
+    --alt-menu-toplam: calc(var(--alt-menu-yuk) + var(--safe-alt));
+    --klavye-yuk: 0px;
+}
+
+html.klavye-acik {
+    --alt-menu-toplam: 0px;
+}
+
+/* Alt menü: gezinme çubuğunun (home indicator / Android gesture bar) üstünde durur */
+.alt-menu-guvenli {
+    padding-bottom: var(--safe-alt);
+}
+
+html.klavye-acik .alt-menu-guvenli {
+    display: none;
+}
+
+/* Formlar için yapışkan eylem (Kaydet) çubuğu — mobilde alt menünün ve klavyenin üstünde */
+.form-eylem-cubugu {
+    position: sticky;
+    bottom: calc(var(--alt-menu-toplam) + var(--klavye-yuk));
+    z-index: 30;
+}
+
+@media (min-width: 768px) {
+    .form-eylem-cubugu {
+        position: static;
+    }
+}
+
 /* Mobile-specific responsive styles */
 @media (max-width: 768px) {
 
     /* Alt sabit navigasyon menüsünün içeriği kapatmaması için
        ana içerik alanına menü yüksekliği + güvenli alan kadar boşluk */
     .main-mobile-bottom-safe {
-        padding-bottom: calc(max(env(safe-area-inset-bottom), 16px) + 80px) !important;
+        padding-bottom: calc(var(--alt-menu-toplam) + 16px) !important;
+    }
+}
+
+@media (max-width: 767px) {
+
+    /* Yazı: 12 px'ten küçük yazı kalmasın (ikincil metin en az 12 px) */
+    .text-\[8px\],
+    .text-\[9px\],
+    .text-\[10px\],
+    .text-\[11px\] {
+        font-size: 12px !important;
+        line-height: 1rem !important;
+    }
+
+    .recharts-text,
+    .recharts-legend-item-text,
+    .recharts-cartesian-axis-tick-value {
+        font-size: 12px !important;
+    }
+
+    /* Dokunma alanı: düğmeler en az 48x48 px */
+    button:not([role="checkbox"]):not([role="switch"]):not([role="radio"]):not(.dokunma-muaf),
+    [role="button"]:not(.dokunma-muaf),
+    [role="combobox"],
+    [role="tab"],
+    [role="menuitem"],
+    [role="option"],
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),
+    select {
+        min-height: 48px;
+    }
+
+    [role="tablist"] {
+        height: auto;
+    }
+
+    /* Yalnızca simgeden oluşan düğmeler kare 48 px */
+    button:has(> svg:only-child):not([role="checkbox"]):not([role="switch"]):not([role="radio"]):not(.dokunma-muaf) {
+        min-width: 48px;
+    }
+
+    /* Onay kutusu / anahtar / radyo: görünüm küçük kalır, dokunma alanı 48 px'e genişler */
+    [role="checkbox"],
+    [role="switch"],
+    [role="radio"],
+    input[type="checkbox"],
+    input[type="radio"] {
+        position: relative;
+    }
+
+    [role="checkbox"]::after,
+    [role="radio"]::after,
+    input[type="checkbox"]::after,
+    input[type="radio"]::after {
+        content: "";
+        position: absolute;
+        inset: -16px;
+    }
+
+    [role="switch"]::after {
+        content: "";
+        position: absolute;
+        inset: -12px -6px;
     }
 }
 
@@ -203,8 +308,8 @@ code {
         align-items: stretch !important;
     }
 
-    /* Dialog/Modal full screen on mobile */
-    [role="dialog"] {
+    /* Dialog/Modal full screen on mobile (ortak alttan açılan sayfa kullanmayanlar için) */
+    [role="dialog"]:not([data-alt-sayfa]) {
         max-height: 95vh !important;
         max-width: 95vw !important;
         margin: auto !important;
@@ -215,10 +320,10 @@ code {
 @media (hover: none) and (pointer: coarse) {
 
     /* Larger touch targets */
-    button,
+    button:not([role="checkbox"]):not([role="switch"]):not([role="radio"]),
     [role="button"],
     a,
-    input,
+    input:not([type="checkbox"]):not([type="radio"]),
     select,
     textarea {
         min-height: 44px;

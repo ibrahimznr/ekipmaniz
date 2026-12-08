@@ -15,6 +15,21 @@ module.exports = {
   		'2xl': '1536px',
   	},
   	extend: {
+  		// Ortak mobil ölçüler (bkz. src/index.css "ORTAK MOBİL KURALLAR")
+  		fontSize: {
+  			'govde': ['0.875rem', { lineHeight: '1.25rem' }],        // 14 px gövde
+  			'ikincil': ['0.75rem', { lineHeight: '1rem' }],          // 12 px ikincil
+  			'etiket': ['0.8125rem', { lineHeight: '1.125rem' }],     // 13 px özet etiketi
+  			'kart-baslik': ['1rem', { lineHeight: '1.5rem' }],       // 16 px kart başlığı
+  			'sayfa-baslik': ['1.25rem', { lineHeight: '1.75rem' }],  // 20 px sayfa başlığı
+  		},
+  		minHeight: { dokunma: '48px' },
+  		minWidth: { dokunma: '48px' },
+  		spacing: {
+  			'safe-ust': 'var(--safe-ust)',
+  			'safe-alt': 'var(--safe-alt)',
+  			'alt-menu': 'var(--alt-menu-toplam)',
+  		},
   		borderRadius: {
   			lg: 'var(--radius)',
   			md: 'calc(var(--radius) - 2px)',
