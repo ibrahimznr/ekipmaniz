@@ -314,7 +314,7 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | raporlar | `/api/raporlar/public/{rapor_id}/share-info` | GET | — | – | – | ✅ |  | public (tasarım gereği) |
 | static | `/api/sehirler` | GET | — | – | – | ⚪ |  |  |
 | static | `/api/kategori-alt-kategoriler` | GET | — | – | – | ⚪ |  |  |
-| sync | `/api/sync/batch` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | entity bazlı firma/proje scope + require_write_firma |
+| sync | `/api/sync/batch` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | entity bazlı firma/proje scope + require_write_firma; `mek_imalat_kayit` / `mek_ncr` / `mek_test_kayit` REST ucunun kendi fonksiyonuyla (aynı scope); `owner_user_id` oturumla eşleşmeli (`tests/test_sync_mek.py`) |
 | sync | `/api/sync/ping` | GET | ✔ | – | – | ⚪ |  |  |
 | trash | `/api/admin/trash` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
 | trash | `/api/admin/trash/count` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |

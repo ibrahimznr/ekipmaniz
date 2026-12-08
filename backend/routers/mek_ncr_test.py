@@ -146,10 +146,23 @@ async def create_ncr(payload: NcrCreate, user: dict = Depends(get_current_user))
     require_permission(user, "mek_ncr_create")
     firma = await _project_firma(payload.proje_id)
     assert_same_firma(user, firma)
+    yeni_id = str(uuid.uuid4())
+    if payload.id:
+        # İstemci kimliği: idempotent oluşturma (çevrimdışı kuyruk tekrar denemesi)
+        try:
+            yeni_id = str(uuid.UUID(payload.id))
+        except ValueError:
+            raise HTTPException(400, "Geçersiz id")
+        mevcut = await db.mek_uygunsuzluklar.find_one({"id": yeni_id})
+        if mevcut:
+            if mevcut.get("firma_adi") != firma or mevcut.get("proje_id") != payload.proje_id:
+                raise HTTPException(409, "id başka bir kayıtta kullanılıyor")
+            mevcut.pop("_id", None)
+            return mevcut
     now = datetime.now(timezone.utc).isoformat()
     ncr_no = await _next_ncr_no(payload.proje_id)
     doc = {
-        "id": str(uuid.uuid4()),
+        "id": yeni_id,
         "uygunsuzluk_no": ncr_no,
         "proje_id": payload.proje_id,
         "firma_adi": firma,
@@ -662,9 +675,22 @@ async def create_test_kayit(payload: TestKayitCreate, user: dict = Depends(get_c
     require_permission(user, "mek_test_create")
     firma = await _project_firma(payload.proje_id)
     assert_same_firma(user, firma)
+    yeni_id = str(uuid.uuid4())
+    if payload.id:
+        # İstemci kimliği: idempotent oluşturma (çevrimdışı kuyruk tekrar denemesi)
+        try:
+            yeni_id = str(uuid.UUID(payload.id))
+        except ValueError:
+            raise HTTPException(400, "Geçersiz id")
+        mevcut = await db.mek_testler.find_one({"id": yeni_id})
+        if mevcut:
+            if mevcut.get("firma_adi") != firma or mevcut.get("proje_id") != payload.proje_id:
+                raise HTTPException(409, "id başka bir kayıtta kullanılıyor")
+            mevcut.pop("_id", None)
+            return mevcut
     now = datetime.now(timezone.utc).isoformat()
     doc = {
-        "id": str(uuid.uuid4()),
+        "id": yeni_id,
         "proje_id": payload.proje_id,
         "sablon_id": payload.sablon_id,
         "konum": payload.konum.model_dump(),

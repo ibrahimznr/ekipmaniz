@@ -9,7 +9,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from database import db
 from routers.auth import get_current_user
@@ -189,7 +189,71 @@ async def _apply_rapor(op: SyncOperation, user: dict) -> Dict[str, Any]:
         return {"op_id": op.op_id, "status": "error", "detail": str(e)}
 
 
+# Mekanik Tesisat: kuyruktaki işlem, REST ucunun kendi fonksiyonuyla uygulanır (aynı doğrulama,
+# yetki ve firma kontrolü). Ayrı bir yazma yolu yoktur.
+MEK_ENTITIES = {"mek_imalat_kayit", "mek_ncr", "mek_test_kayit"}
+
+
+def _http_to_status(e: HTTPException) -> str:
+    if e.status_code in (401, 403):
+        return "forbidden"
+    if e.status_code == 409:
+        return "conflict"
+    return "invalid"
+
+
+async def _apply_mek(op: SyncOperation, user: dict) -> Dict[str, Any]:
+    from models.mek_imalat import MekImalatUpsert
+    from models.mek_ncr_test import NcrCreate, NcrUpdate, TestKayitCreate, TestKayitUpdate
+    from routers import mek_imalat, mek_ncr_test
+
+    action = (op.action or "").lower()
+    data = dict(op.data or {})
+    try:
+        if op.entity == "mek_imalat_kayit" and action in ("create", "update", "upsert"):
+            data.pop("id", None)  # upsert anahtarı proje/blok/kat/daire/iş kalemi
+            doc = await mek_imalat.upsert_kayit(MekImalatUpsert(**data), user)
+            return {"op_id": op.op_id, "status": "ok", "detail": "upserted", "server_doc": doc}
+        if op.entity == "mek_ncr" and action == "create":
+            doc = await mek_ncr_test.create_ncr(NcrCreate(**data), user)
+            return {"op_id": op.op_id, "status": "ok", "detail": "created", "server_doc": doc}
+        if op.entity == "mek_ncr" and action == "update":
+            ncr_id = data.pop("id", None)
+            if not ncr_id:
+                return {"op_id": op.op_id, "status": "invalid", "detail": "data.id zorunlu"}
+            if not op.force and op.base_updated_at:
+                mevcut = await db.mek_uygunsuzluklar.find_one(
+                    apply_firma_scope({"id": ncr_id, "is_deleted": {"$ne": True}}, user, "firma_adi"))
+                if mevcut and mevcut.get("updated_at") and str(mevcut["updated_at"]) != op.base_updated_at:
+                    mevcut.pop("_id", None)
+                    return {"op_id": op.op_id, "status": "conflict",
+                            "detail": "sunucudaki updated_at farklı", "server_doc": mevcut}
+            alanlar = set(NcrUpdate.model_fields)
+            doc = await mek_ncr_test.update_ncr(ncr_id, NcrUpdate(**{k: v for k, v in data.items() if k in alanlar}), user)
+            return {"op_id": op.op_id, "status": "ok", "detail": "updated", "server_doc": doc}
+        if op.entity == "mek_test_kayit" and action == "create":
+            doc = await mek_ncr_test.create_test_kayit(TestKayitCreate(**data), user)
+            return {"op_id": op.op_id, "status": "ok", "detail": "created", "server_doc": doc}
+        if op.entity == "mek_test_kayit" and action == "update":
+            tid = data.pop("id", None)
+            if not tid:
+                return {"op_id": op.op_id, "status": "invalid", "detail": "data.id zorunlu"}
+            alanlar = set(TestKayitUpdate.model_fields)
+            doc = await mek_ncr_test.update_test_kayit(tid, TestKayitUpdate(**{k: v for k, v in data.items() if k in alanlar}), user)
+            return {"op_id": op.op_id, "status": "ok", "detail": "updated", "server_doc": doc}
+        return {"op_id": op.op_id, "status": "invalid", "detail": f"desteklenmeyen işlem: {op.entity}/{action}"}
+    except HTTPException as e:
+        return {"op_id": op.op_id, "status": _http_to_status(e), "detail": e.detail}
+    except ValidationError as e:
+        return {"op_id": op.op_id, "status": "invalid", "detail": str(e)[:500]}
+    except Exception as e:
+        logger.exception("Mek sync op failed")
+        return {"op_id": op.op_id, "status": "error", "detail": str(e)}
+
+
 async def _apply_op(op: SyncOperation, user: dict) -> Dict[str, Any]:
+    if op.entity in MEK_ENTITIES:
+        return await _apply_mek(op, user)
     if op.entity not in ENTITY_PERMS:
         return {"op_id": op.op_id, "status": "invalid", "detail": f"entity '{op.entity}' izinli değil"}
     if op.entity == "raporlar":

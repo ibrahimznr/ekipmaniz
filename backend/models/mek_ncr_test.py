@@ -39,6 +39,8 @@ class NcrGecmis(BaseModel):
 
 
 class NcrCreate(BaseModel):
+    # İsteğe bağlı istemci kimliği (uuid): çevrimdışı kuyruktan tekrar gönderimde çift kayıt oluşmasın.
+    id: Optional[str] = None
     proje_id: str
     baslik: str
     aciklama: str
@@ -103,6 +105,8 @@ class TestChecklistAnswer(BaseModel):
 
 
 class TestKayitCreate(BaseModel):
+    # İsteğe bağlı istemci kimliği (uuid): çevrimdışı kuyruktan tekrar gönderimde çift kayıt oluşmasın.
+    id: Optional[str] = None
     proje_id: str
     sablon_id: str
     konum: TestKonum

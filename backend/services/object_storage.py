@@ -7,7 +7,9 @@ Bu modül `/app/uploads` ephemeral filesystem sorununu çözer:
 - Eski dosyalar için disk fallback korunur (backward compat).
 """
 
+from pathlib import Path
 from typing import Optional, Tuple
+import mimetypes
 import os
 import logging
 import threading
@@ -25,6 +27,43 @@ _key_lock = threading.Lock()
 
 def _emergent_key() -> Optional[str]:
     return os.environ.get("EMERGENT_LLM_KEY")
+
+
+# Yerel geliştirme yedeği: EMERGENT_LLM_KEY yokken nesneler <proje>/uploads/objstore altına yazılır
+# (uploads/ git'te değil). LOCAL_OBJECT_STORAGE=0 ile kapatılır; anahtar varsa hiç kullanılmaz.
+_YEREL_KOK = Path(__file__).resolve().parent.parent.parent / "uploads" / "objstore"
+
+
+def _yerel_aktif() -> bool:
+    return not _emergent_key() and os.environ.get("LOCAL_OBJECT_STORAGE", "1") != "0"
+
+
+def _yerel_yol(path: str) -> Optional[Path]:
+    hedef = (_YEREL_KOK / path).resolve()
+    kok = _YEREL_KOK.resolve()
+    if hedef == kok or kok not in hedef.parents:
+        return None  # dizin dışına çıkış (..) reddedilir
+    return hedef
+
+
+def _yerel_put(path: str, data: bytes) -> Optional[dict]:
+    hedef = _yerel_yol(path)
+    if not hedef:
+        return None
+    try:
+        hedef.parent.mkdir(parents=True, exist_ok=True)
+        hedef.write_bytes(data)
+        return {"path": path, "size": len(data), "local": True}
+    except OSError as e:
+        logger.error(f"local put_object failed for {path}: {e}")
+        return None
+
+
+def _yerel_get(path: str) -> Optional[Tuple[bytes, str]]:
+    hedef = _yerel_yol(path)
+    if not hedef or not hedef.is_file():
+        return None
+    return hedef.read_bytes(), (mimetypes.guess_type(hedef.name)[0] or "application/octet-stream")
 
 
 def init_storage() -> Optional[str]:
@@ -61,6 +100,8 @@ def _refresh_key():
 
 def put_object(path: str, data: bytes, content_type: str) -> Optional[dict]:
     """Dosyayı yükler. Başarısızsa None."""
+    if _yerel_aktif():
+        return _yerel_put(path, data)
     key = init_storage()
     if not key:
         return None
@@ -91,6 +132,8 @@ def put_object(path: str, data: bytes, content_type: str) -> Optional[dict]:
 
 def get_object(path: str) -> Optional[Tuple[bytes, str]]:
     """Dosyayı indirir. Bulamazsa None."""
+    if _yerel_aktif():
+        return _yerel_get(path)
     key = init_storage()
     if not key:
         return None
