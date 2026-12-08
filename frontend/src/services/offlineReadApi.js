@@ -1,6 +1,7 @@
 /**
  * offlineReadApi — cachedGet: önce ağ (8 sn timeout), düşerse IndexedDB readCache.
- * Anahtar: user_id + url + sıralı params (başka kullanıcının verisi sızmaz).
+ * Anahtar: user_id + firma + url + sıralı params; kayıt yalnızca o anki kullanıcı+firmaya döner
+ * (başka kullanıcının/firmanın verisi sızmaz). Giriş yoksa önbellek ne okunur ne yazılır.
  *
  * Döndürür:
  *   { data, fromCache: false }                  — ağ başarısı.
@@ -8,26 +9,16 @@
  *   { data: [], fromCache: true, empty: true }  — önbellek de yoksa (hata fırlatmaz).
  *
  * 4xx/5xx sunucu cevabı: önbelleğe düşmez, normal hata fırlatır.
+ * 401 (oturum süresi doldu): önbellekteki eski veri GÖSTERİLMEZ; giriş ekranına yönlendirilir,
+ * bekleyen işlemler korunur.
  */
 import axios from 'axios';
 import { getReadCache, putReadCache } from './offlineDB';
+import { aktifSahip } from './oturumSahibi';
+import { oturumSuresiDoldu } from './oturumTemizligi';
 
 const BACKEND = process.env.REACT_APP_BACKEND_URL || '';
 const TIMEOUT_MS = 8000;
-
-function currentUserId() {
-  try {
-    const u = JSON.parse(localStorage.getItem('user') || 'null');
-    return u?.id || 'anon';
-  } catch { return 'anon'; }
-}
-
-function currentFirma() {
-  try {
-    const u = JSON.parse(localStorage.getItem('user') || 'null');
-    return u?.firma_adi || '';
-  } catch { return ''; }
-}
 
 function stableParams(params) {
   if (!params) return '';
@@ -41,8 +32,8 @@ function stableParams(params) {
   return parts.join('&');
 }
 
-function buildKey(userId, url, params) {
-  return `${userId}|${url}|${stableParams(params)}`;
+function buildKey(sahip, url, params) {
+  return `${sahip.user_id}|${encodeURIComponent(sahip.firma)}|${url}|${stableParams(params)}`;
 }
 
 function authHeaders() {
@@ -56,9 +47,8 @@ function isApiError(err) {
 }
 
 export async function cachedGet(url, { params, ttlMinutes } = {}) {
-  const userId = currentUserId();
-  const firma = currentFirma();
-  const key = buildKey(userId, url, params);
+  const sahip = aktifSahip();
+  const key = sahip ? buildKey(sahip, url, params) : null;
   const fullUrl = url.startsWith('http') ? url : `${BACKEND}${url}`;
 
   // Try network first
@@ -69,22 +59,32 @@ export async function cachedGet(url, { params, ttlMinutes } = {}) {
       timeout: TIMEOUT_MS,
     });
     const data = res.data;
-    // Save to cache
-    try {
-      await putReadCache({
-        key, user_id: userId, firma,
-        url, params: params || null,
-        data, fetched_at: new Date().toISOString(),
-      });
-    } catch { /* storage pressure — ignore */ }
+    // Save to cache — yanıt geldiğinde oturum hâlâ aynı kullanıcıdaysa
+    const simdiki = aktifSahip();
+    const ayniOturum = key && simdiki && simdiki.user_id === sahip.user_id && simdiki.firma === sahip.firma;
+    if (ayniOturum) {
+      try {
+        await putReadCache({
+          key, user_id: sahip.user_id, firma: sahip.firma,
+          url, params: params || null,
+          data, fetched_at: new Date().toISOString(),
+        });
+      } catch { /* storage pressure — ignore */ }
+    }
     return { data, fromCache: false };
   } catch (err) {
+    // 401 → oturum bitti: önbelleğe düşme, girişe yönlendir (kuyruk korunur)
+    if (err?.response?.status === 401) {
+      oturumSuresiDoldu();
+      throw err;
+    }
     // 4xx/5xx → propagate; only fall back on network/timeout
     if (isApiError(err)) throw err;
-    // Pull from cache
+    if (!key) return { data: [], fromCache: true, empty: true };
+    // Pull from cache (getReadCache sahibi ayrıca doğrular)
     try {
       const entry = await getReadCache(key);
-      if (entry && entry.user_id === userId) {
+      if (entry) {
         return { data: entry.data, fromCache: true, fetched_at: entry.fetched_at };
       }
     } catch { /* ignore */ }
@@ -109,7 +109,9 @@ export async function networkOnlyRequest(method, url, body, config = {}) {
 
 /** TTL kontrolü — prefetch'in son X dakikada çalışıp çalışmadığını check. */
 export async function isCacheFresh(url, params, ttlMinutes = 30) {
-  const key = buildKey(currentUserId(), url, params);
+  const sahip = aktifSahip();
+  if (!sahip) return false;
+  const key = buildKey(sahip, url, params);
   try {
     const e = await getReadCache(key);
     if (!e) return false;

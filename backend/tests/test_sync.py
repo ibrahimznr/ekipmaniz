@@ -136,3 +136,27 @@ def test_forbidden_without_create_perm():
     # Yetkiyi geri ac
     requests.put(f"{API}/auth/admin/users/{insp['id']}/permissions", headers=_ah(admin_tok),
                  json={"permissions": {"rapor_create": True, "rapor_view": True}}, timeout=10)
+
+
+def test_owner_mismatch_rejected_and_not_applied():
+    """Aynı cihazda başka kullanıcının kuyruğu bu oturumla uygulanmaz (owner_user_id eşleşmeli)."""
+    pid, sehir, tok = _get_project_city()
+    rid = str(uuid.uuid4())
+    op = {
+        "op_id": str(uuid.uuid4()), "entity": "raporlar", "action": "create",
+        "owner_user_id": "baska-kullanici-" + uuid.uuid4().hex[:8],
+        "data": {"id": rid, "proje_id": pid, "sehir": sehir, "ekipman_adi": "Sahip uyuşmazlığı",
+                 "kategori": "Vinç", "firma": "TEST", "uygunluk": "Uygun"},
+    }
+    r = requests.post(f"{API}/sync/batch", headers=_ah(tok), json={"operations": [op]}, timeout=15)
+    assert r.status_code == 200
+    res = r.json()["results"][0]
+    assert res["status"] == "forbidden", res
+    g = requests.get(f"{API}/raporlar/{rid}", headers=_ah(tok), timeout=10)
+    assert g.status_code == 404
+    # Kendi kimliğiyle gönderilen op normal işlenir
+    me = requests.get(f"{API}/auth/me", headers=_ah(tok), timeout=10).json()
+    op2 = {**op, "op_id": str(uuid.uuid4()), "owner_user_id": me["id"]}
+    r2 = requests.post(f"{API}/sync/batch", headers=_ah(tok), json={"operations": [op2]}, timeout=15)
+    assert r2.json()["results"][0]["status"] == "ok", r2.text
+    requests.delete(f"{API}/raporlar/{rid}", headers=_ah(tok), timeout=10)

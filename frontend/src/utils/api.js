@@ -69,27 +69,17 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       const detail = errorDetail || '';
       
-      if (detail === 'Token süresi dolmuş' || detail === 'Geçersiz token') {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        
-        // Bekleyen kuyruk varsa kullanıcıya bildir — IDB'deki op'lara DOKUNMA
-        try {
-          import('@/services/offlineDB').then(async ({ countPendingOps }) => {
-            try {
-              const n = await countPendingOps();
-              if (n > 0) toast.info(`${n} bekleyen işlem için tekrar giriş yapın.`, { duration: 5000 });
-            } catch {}
+      const oturumHatasi = ['Token süresi dolmuş', 'Geçersiz token', 'Geçersiz kimlik', 'Kullanıcı bulunamadı'];
+      if (oturumHatasi.includes(detail)) {
+        // Önbellekten eski veri gösterilmez; giriş ekranına gidilir. Bekleyen işlemler (IndexedDB)
+        // korunur ve aynı kullanıcı yeniden girince gönderilir.
+        import('@/services/oturumTemizligi')
+          .then(({ oturumSuresiDoldu }) => oturumSuresiDoldu())
+          .catch(() => {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = '/login';
           });
-        } catch {}
-
-        toast.error('Oturum süresi doldu. Lütfen tekrar giriş yapın.', {
-          duration: 3000,
-        });
-        
-        setTimeout(() => {
-          window.location.href = '/login';
-        }, 1000);
       }
     }
     

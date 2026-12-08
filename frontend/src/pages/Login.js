@@ -52,6 +52,13 @@ const Login = () => {
     fetchLatest();
   }, []);
 
+  // 401 ile yönlendirildiysek (oturum süresi doldu) bilgilendir
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('oturum') === 'doldu') {
+      toast.error('Oturum süresi doldu. Lütfen tekrar giriş yapın; gönderilmemiş kayıtlarınız korunuyor.', { id: 'oturum-doldu' });
+    }
+  }, []);
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -64,6 +71,13 @@ const Login = () => {
 
       localStorage.setItem('token', response.data.access_token);
       localStorage.setItem('user', JSON.stringify(response.data.user));
+
+      // Farklı kullanıcıysa öncekinin okuma/dosya/pafta önbelleğini sil (kuyruğu korunur, bu
+      // kullanıcıya ne gösterilir ne gönderilir). Prefetch bundan sonra başlasın.
+      try {
+        const { girisSonrasiTemizlik } = await import('@/services/oturumTemizligi');
+        await girisSonrasiTemizlik();
+      } catch { /* noop */ }
 
       // Prefetch reference data for offline — fire-and-forget
       try { window.dispatchEvent(new CustomEvent('ekipmaniz:post-login')); } catch {}

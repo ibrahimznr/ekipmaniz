@@ -122,3 +122,20 @@ export async function listCachedKeys() {
     return [];
   }
 }
+
+/** Tüm pafta önbelleğini sil (çıkışta / farklı kullanıcı girişinde). */
+export async function clearDxfCache() {
+  try {
+    const db = await openDB();
+    await new Promise((resolve) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    });
+    db.close();
+  } catch {
+    /* IndexedDB yok / erişilemiyor */
+  }
+}

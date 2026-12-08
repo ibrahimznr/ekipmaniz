@@ -2,16 +2,21 @@
  * Offline DB — IndexedDB üzerinden pending op kuyruğu + okuma önbelleği + yerel kayıtlar.
  *
  * Stores:
- *  - pendingOps:   { op_id, entity, action, data, client_ts, status, attempts, last_error, created_at }
- *  - readCache:    { key, user_id, firma, url, params, data, fetched_at }   (keyPath: key; index by_user)
+ *  - pendingOps:   { op_id, user_id, firma, entity, action, data, client_ts, status, attempts, last_error, created_at }
+ *  - readCache:    { key, user_id, firma, url, params, data, fetched_at }   (keyPath: key = user|firma|url|params)
  *  - localRecords: çevrimdışı oluşturulan/değiştirilen kayıtların son hali
- *                  { entity, id, data, op_id, status }                     (keyPath: [entity, id])
+ *                  { entity, id, user_id, firma, data, op_id, status }     (keyPath: [entity, id])
+ *  - pendingFiles: { file_id, op_id, record_id, user_id, status, ... }
+ *
+ * Kullanıcı ayrımı (bkz. oturumSahibi.js): okuma fonksiyonları yalnızca o anki kullanıcı+firmanın
+ * kayıtlarını döndürür; başka kullanıcının kuyruğu ne listelenir ne de senkronize edilir.
  */
 
 import { openDB } from 'idb';
+import { aktifSahip, sahibeAit, kullaniciyaAit } from './oturumSahibi';
 
 const DB_NAME = 'ekipmaniz-offline';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const STORE = 'pendingOps';
 const READ_CACHE = 'readCache';
 const LOCAL_RECORDS = 'localRecords';
@@ -19,10 +24,44 @@ const PENDING_FILES = 'pendingFiles';
 
 let _dbPromise = null;
 
+/**
+ * v4 göçü: sahipsiz eski kayıtları damgala. readCache anahtarında firma yoktu → tamamen silinir
+ * (yalnızca önbellek). Sahipsiz pendingOps, cihazda o an oturumu açık kullanıcıya atanır;
+ * localRecords sahibini bağlı olduğu op'tan alır, sahibi bulunamayan yerel kayıt silinir.
+ */
+async function v4Gocu(tx) {
+  const sahip = aktifSahip();
+  if (tx.objectStoreNames.contains(READ_CACHE)) await tx.objectStore(READ_CACHE).clear();
+  const ops = tx.objectStore(STORE);
+  let c = await ops.openCursor();
+  while (c) {
+    const op = c.value;
+    if (!op.user_id && sahip) await c.update({ ...op, user_id: sahip.user_id, firma: sahip.firma });
+    else if (op.user_id && op.firma === undefined && sahip && String(op.user_id) === sahip.user_id) {
+      await c.update({ ...op, firma: sahip.firma });
+    }
+    c = await c.continue();
+  }
+  if (!tx.objectStoreNames.contains(LOCAL_RECORDS)) return;
+  let lc = await tx.objectStore(LOCAL_RECORDS).openCursor();
+  while (lc) {
+    const r = lc.value;
+    const op = r.op_id ? await ops.get(r.op_id) : null;
+    const uid = op?.user_id ? String(op.user_id) : null;
+    if (!uid) {
+      await lc.delete();
+    } else {
+      const firma = op.firma ?? (sahip && sahip.user_id === uid ? sahip.firma : null);
+      await lc.update({ ...r, user_id: uid, firma });
+    }
+    lc = await lc.continue();
+  }
+}
+
 function getDB() {
   if (!_dbPromise) {
     _dbPromise = openDB(DB_NAME, DB_VERSION, {
-      upgrade(db, oldVersion) {
+      async upgrade(db, oldVersion, _newVersion, tx) {
         if (!db.objectStoreNames.contains(STORE)) {
           const store = db.createObjectStore(STORE, { keyPath: 'op_id' });
           store.createIndex('by_status', 'status');
@@ -49,6 +88,9 @@ function getDB() {
             pf.createIndex('by_status', 'status');
           }
         }
+        if (oldVersion > 0 && oldVersion < 4) {
+          await v4Gocu(tx);
+        }
       },
     });
   }
@@ -59,12 +101,14 @@ function getDB() {
 
 export async function enqueueOp({ entity, action, data, base_updated_at, force, user_id }) {
   const db = await getDB();
+  const sahip = aktifSahip();
   const op = {
     op_id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `op-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     entity, action, data,
     base_updated_at: base_updated_at || null,
     force: !!force,
-    user_id: user_id || null,
+    user_id: user_id ? String(user_id) : (sahip?.user_id || null),
+    firma: sahip?.firma ?? null,
     client_ts: new Date().toISOString(),
     status: 'pending',
     attempts: 0,
@@ -80,7 +124,7 @@ export async function coalescePendingOps({ entity, record_id }) {
   if (!entity || !record_id) return;
   const db = await getDB();
   const all = await db.getAllFromIndex(STORE, 'by_entity', entity);
-  const same = all.filter((o) => o.status === 'pending' && o.data?.id === record_id)
+  const same = all.filter((o) => kullaniciyaAit(o) && o.status === 'pending' && o.data?.id === record_id)
                   .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
   if (same.length < 2) return;
   const hasCreate = same.find((o) => o.action === 'create');
@@ -97,14 +141,46 @@ export async function coalescePendingOps({ entity, record_id }) {
   await db.put(STORE, keeper);
 }
 
+/** Yalnızca o anki kullanıcının op'ları (giriş yoksa boş). */
 export async function getPendingOps() {
+  const sahip = aktifSahip();
+  if (!sahip) return [];
   const db = await getDB();
-  return db.getAllFromIndex(STORE, 'by_created');
+  const all = await db.getAllFromIndex(STORE, 'by_created');
+  return all.filter((o) => kullaniciyaAit(o, sahip));
 }
 
 export async function countPendingOps() {
+  return (await getPendingOps()).length;
+}
+
+/** O anki kullanıcının gönderilmemiş kayıtları: pendingOps + pendingFiles. */
+export async function countUnsyncedForCurrentUser() {
+  const sahip = aktifSahip();
+  if (!sahip) return 0;
+  const ops = await getPendingOps();
+  const opIds = new Set(ops.map((o) => o.op_id));
   const db = await getDB();
-  return db.count(STORE);
+  const files = await db.getAll(PENDING_FILES);
+  const dosyaSayisi = files.filter((f) => kullaniciyaAit(f, sahip) || (f.op_id && opIds.has(f.op_id))).length;
+  return ops.length + dosyaSayisi;
+}
+
+/** Bir kullanıcının kuyruğunu (op + dosya + yerel kayıt) siler — "yine de çık ve sil". */
+export async function deleteQueueForUser(userId) {
+  if (!userId) return;
+  const uid = String(userId);
+  const db = await getDB();
+  const ops = (await db.getAll(STORE)).filter((o) => String(o.user_id || '') === uid);
+  const opIds = new Set(ops.map((o) => o.op_id));
+  const files = (await db.getAll(PENDING_FILES))
+    .filter((f) => String(f.user_id || '') === uid || (f.op_id && opIds.has(f.op_id)));
+  const tx = db.transaction([STORE, PENDING_FILES], 'readwrite');
+  await Promise.all([
+    ...ops.map((o) => tx.objectStore(STORE).delete(o.op_id)),
+    ...files.map((f) => tx.objectStore(PENDING_FILES).delete(f.file_id)),
+  ]);
+  await tx.done;
 }
 
 export async function removeOp(op_id) {
@@ -157,6 +233,19 @@ export async function scheduleBackoff(op_id, error) {
   await db.put(STORE, op);
 }
 
+/** 401 ile bekletilen op'ları hemen denenebilir yap (yeniden girişten sonra / 401 anında). */
+export async function resetAuthBackoffForCurrentUser(opIds) {
+  const db = await getDB();
+  const hedef = opIds ? new Set(opIds) : null;
+  for (const op of await getPendingOps()) {
+    const yetkiHatasi = String(op.last_error || '').startsWith('401');
+    if ((hedef && hedef.has(op.op_id)) || (!hedef && yetkiHatasi)) {
+      await db.put(STORE, { ...op, status: op.status === 'syncing' ? 'pending' : op.status,
+        next_retry_at: null, last_error: '401 — yeniden giriş bekleniyor' });
+    }
+  }
+}
+
 export async function clearAllOps() {
   const db = await getDB();
   await db.clear(STORE);
@@ -175,9 +264,24 @@ export async function refreshPendingCount() {
 
 // ===== readCache API =====
 
+/** Anahtarı çağıran üretir (user|firma|url|params); dönen kayıt yine sahibine göre doğrulanır. */
 export async function getReadCache(key) {
   const db = await getDB();
-  return db.get(READ_CACHE, key);
+  const entry = await db.get(READ_CACHE, key);
+  return sahibeAit(entry) ? entry : undefined;
+}
+
+/** Giriş yapan kullanıcı dışındaki herkesin okuma önbelleğini sil (cihazda başkasının verisi kalmasın). */
+export async function deleteReadCacheExceptUser(userId) {
+  const uid = String(userId || '');
+  const db = await getDB();
+  const tx = db.transaction(READ_CACHE, 'readwrite');
+  let c = await tx.store.openCursor();
+  while (c) {
+    if (String(c.value.user_id || '') !== uid) await c.delete();
+    c = await c.continue();
+  }
+  await tx.done;
 }
 
 export async function putReadCache(entry) {
@@ -206,13 +310,35 @@ export async function clearReadCache() {
 // ===== localRecords API =====
 
 export async function upsertLocalRecord({ entity, id, data, op_id, status }) {
+  const sahip = aktifSahip();
+  if (!sahip) return; // giriş yokken yerel kayıt tutulmaz
   const db = await getDB();
-  await db.put(LOCAL_RECORDS, { entity, id, data, op_id, status, updated_at: new Date().toISOString() });
+  await db.put(LOCAL_RECORDS, {
+    entity, id, data, op_id, status,
+    user_id: sahip.user_id, firma: sahip.firma,
+    updated_at: new Date().toISOString(),
+  });
 }
 
+/** Yalnızca o anki kullanıcı+firmanın yerel kayıtları. */
 export async function getLocalRecordsFor(entity) {
+  const sahip = aktifSahip();
+  if (!sahip) return [];
   const db = await getDB();
-  return db.getAllFromIndex(LOCAL_RECORDS, 'by_entity', entity);
+  const all = await db.getAllFromIndex(LOCAL_RECORDS, 'by_entity', entity);
+  return all.filter((r) => sahibeAit(r, sahip));
+}
+
+export async function deleteLocalRecordsForUser(userId) {
+  const uid = String(userId || '');
+  const db = await getDB();
+  const tx = db.transaction(LOCAL_RECORDS, 'readwrite');
+  let c = await tx.store.openCursor();
+  while (c) {
+    if (String(c.value.user_id || '') === uid) await c.delete();
+    c = await c.continue();
+  }
+  await tx.done;
 }
 
 export async function deleteLocalRecord(entity, id) {

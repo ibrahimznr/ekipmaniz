@@ -43,6 +43,9 @@ class SyncOperation(BaseModel):
     base_updated_at: Optional[str] = None  # update çakışma kontrolü
     force: bool = False
     client_ts: Optional[str] = None  # backward-compat; artık kullanılmıyor
+    # İşlemi çevrimdışıyken kuyruğa alan kullanıcı. Verilmişse oturumdaki kullanıcıyla aynı olmalı:
+    # aynı cihazda başka kullanıcının kuyruğu bu oturumla uygulanmaz.
+    owner_user_id: Optional[str] = None
 
 
 class SyncBatchRequest(BaseModel):
@@ -204,6 +207,10 @@ async def sync_batch(payload: SyncBatchRequest, current_user: dict = Depends(get
     user_id = current_user.get("id") or current_user.get("username")
     results: List[Dict[str, Any]] = []
     for op in payload.operations:
+        if op.owner_user_id and str(op.owner_user_id) != str(current_user.get("id") or ""):
+            results.append({"op_id": op.op_id, "status": "forbidden",
+                            "detail": "İşlem başka bir kullanıcıya ait; bu oturumla gönderilemez"})
+            continue
         # İdempotency: aynı (op_id, user_id) daha önce işlendiyse saklı sonucu döndür
         prev = await db.sync_ops.find_one({"op_id": op.op_id, "user_id": user_id})
         if prev and prev.get("result"):

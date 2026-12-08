@@ -52,6 +52,9 @@ const Layout = ({ children }) => {
   const [mobilBildirimAcik, setMobilBildirimAcik] = React.useState(false);
   const [eylemMenusuAcik, setEylemMenusuAcik] = React.useState(false);
   const [mekListesiAcik, setMekListesiAcik] = React.useState(false);
+  // Çıkışta gönderilmemiş kayıt sayısı (null = uyarı kapalı)
+  const [cikisUyarisi, setCikisUyarisi] = React.useState(null);
+  const [cikisGonderiliyor, setCikisGonderiliyor] = React.useState(false);
   useKlavyeTakibi();
   const [selectedNotification, setSelectedNotification] = React.useState(null);
   const [showNotificationDetail, setShowNotificationDetail] = React.useState(false);
@@ -246,34 +249,57 @@ const Layout = ({ children }) => {
     }
   };
 
-  const handleLogout = async () => {
-    // Bekleyen çevrimdışı işlemler varsa uyar
+  const gonderilmemisSayisi = async () => {
     try {
-      const { countPendingOps } = await import('@/services/offlineDB');
-      const cnt = await countPendingOps();
-      if (cnt > 0) {
-        const ok = window.confirm(`${cnt} işlem henüz gönderilmedi. Çıkarsanız bu cihazda bekletilecek ve aynı kullanıcıyla tekrar girişte gönderilecek. Yine de çıkılsın mı?`);
-        if (!ok) return;
-      }
-    } catch { /* noop */ }
+      const { countUnsyncedForCurrentUser } = await import('@/services/offlineDB');
+      return await countUnsyncedForCurrentUser();
+    } catch { return 0; }
+  };
+
+  // Çıkış: cihazdaki okuma önbelleği, yerel kayıtlar, dosya (SW) ve pafta önbellekleri silinir.
+  // kuyruguSil: kullanıcı gönderilmemiş kayıtlarının da silinmesini onayladı.
+  const cikisYap = async ({ kuyruguSil = false } = {}) => {
+    setCikisUyarisi(null);
     try {
       await api.post('/auth/logout');
     } catch (error) {
       // Ignore errors during logout
     }
-    // Bekleyen op yoksa bu kullanıcının readCache ve localRecords kayıtlarını temizle
     try {
-      const { countPendingOps, deleteReadCacheForUser, getLocalRecordsFor, deleteLocalRecord } = await import('@/services/offlineDB');
-      const cnt = await countPendingOps();
-      if (cnt === 0 && user?.id) {
-        await deleteReadCacheForUser(user.id);
-        // localRecords user-scoped değil; temkinli davranarak sadece boş kalan girişleri bırakıyoruz
-      }
+      const { cikisTemizligi } = await import('@/services/oturumTemizligi');
+      await cikisTemizligi({ kuyruguSil }); // localStorage.user silinmeden önce (sahip bilgisi gerekli)
     } catch { /* noop */ }
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    try { window.dispatchEvent(new CustomEvent('ekipmaniz:logout')); } catch { /* noop */ }
     toast.success(t('auth.logoutSuccess'));
     navigate('/login');
+  };
+
+  const handleLogout = async () => {
+    const n = await gonderilmemisSayisi();
+    if (n > 0) {
+      setCikisUyarisi(n);
+      return;
+    }
+    await cikisYap();
+  };
+
+  const cikisOncesiGonder = async () => {
+    setCikisGonderiliyor(true);
+    try {
+      const { triggerSync } = await import('@/services/syncEngine');
+      await triggerSync();
+    } catch { /* noop */ }
+    const kalan = await gonderilmemisSayisi();
+    setCikisGonderiliyor(false);
+    if (kalan === 0) {
+      setCikisUyarisi(null);
+      toast.success('Tüm kayıtlar gönderildi. Şimdi güvenle çıkabilirsiniz.');
+    } else {
+      setCikisUyarisi(kalan);
+      toast.error('Kayıtlar gönderilemedi. İnternet bağlantınızı kontrol edin.');
+    }
   };
 
   const navItems = [];
@@ -1121,6 +1147,39 @@ const Layout = ({ children }) => {
       <MekModulListesi acik={mekListesiAcik} kapat={() => setMekListesiAcik(false)} />
 
       {/* Feedback Modal */}
+      <Dialog open={cikisUyarisi !== null} onOpenChange={(acik) => { if (!acik) setCikisUyarisi(null); }}>
+        <DialogContent className="sm:max-w-md" data-testid="cikis-uyarisi">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertCircle className="h-5 w-5 text-amber-600" />
+              Gönderilmemiş kayıtlar
+            </DialogTitle>
+            <DialogDescription>
+              Senkronize edilmemiş {cikisUyarisi} kaydınız var. İnternete bağlanıp gönderin ya da yine de çıkıp silin.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            {/* Mobilde ters sıra: üstte Şimdi gönder, en altta Sil */}
+            <Button
+              variant="destructive"
+              onClick={() => cikisYap({ kuyruguSil: true })}
+              disabled={cikisGonderiliyor}
+              data-testid="cikis-sil"
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              Yine de çık ve sil
+            </Button>
+            <Button variant="outline" onClick={() => setCikisUyarisi(null)} disabled={cikisGonderiliyor}>
+              Vazgeç
+            </Button>
+            <Button onClick={cikisOncesiGonder} disabled={cikisGonderiliyor} data-testid="cikis-gonder">
+              {cikisGonderiliyor ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
+              Şimdi gönder
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={showFeedbackModal} onOpenChange={setShowFeedbackModal}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

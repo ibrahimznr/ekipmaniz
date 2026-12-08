@@ -8,7 +8,9 @@
  */
 
 import axios from 'axios';
-import { getPendingOps, removeOp, markFailed, countPendingOps } from './offlineDB';
+import { getPendingOps, removeOp, markFailed, countPendingOps, resetAuthBackoffForCurrentUser } from './offlineDB';
+import { aktifSahip } from './oturumSahibi';
+import { oturumSuresiDoldu } from './oturumTemizligi';
 
 const API = process.env.REACT_APP_BACKEND_URL;
 const BATCH_SIZE = 100;
@@ -51,6 +53,10 @@ async function pingServer() {
     });
     return true;
   } catch (_e) {
+    if (_e?.response?.status === 401) {
+      oturumSuresiDoldu(); // kuyruk korunur
+      return null;
+    }
     return false;
   }
 }
@@ -61,6 +67,14 @@ async function runSync() {
 
   const token = localStorage.getItem('token');
   if (!token) return;
+  // Kuyruk yalnızca o anki kullanıcınındır (getPendingOps sahibe göre süzer); başka kullanıcının
+  // op'u bu token'la ASLA gönderilmez. Tur sırasında oturum değişirse durulur.
+  const sahip = aktifSahip();
+  if (!sahip) return;
+  const oturumAyni = () => {
+    const s = aktifSahip();
+    return !!s && s.user_id === sahip.user_id && localStorage.getItem('token') === token;
+  };
 
   // Sunucuyla gerçekten konuşabiliyor muyuz?
   const canReach = await pingServer();
@@ -98,7 +112,9 @@ async function runSync() {
 
   try {
     for (let i = 0; i < retryable.length; i += BATCH_SIZE) {
-      const batch = retryable.slice(i, i + BATCH_SIZE);
+      if (!oturumAyni()) break;
+      const batch = retryable.slice(i, i + BATCH_SIZE).filter((op) => String(op.user_id) === sahip.user_id);
+      if (batch.length === 0) continue;
       // İşaretle
       try {
         const { markSyncing } = await import('./offlineDB');
@@ -113,6 +129,7 @@ async function runSync() {
           base_updated_at: op.base_updated_at || null,
           force: !!op.force,
           client_ts: op.client_ts,
+          owner_user_id: op.user_id, // sunucu, oturumdaki kullanıcıyla eşleşmezse reddeder
         })),
       };
       let resp;
@@ -123,15 +140,11 @@ async function runSync() {
         });
       } catch (err) {
         if (err?.response?.status === 401) {
-          // Token süresi dolmuş: kuyruğu KORU, sadece bu turu bırak.
+          // Token süresi dolmuş: kuyruğu KORU (beklemeye almadan), girişe yönlendir;
+          // aynı kullanıcı yeniden girince 'ekipmaniz:post-login' ile hemen gönderilir.
           state.lastError = '401 — tekrar giriş gerekli';
-          try { localStorage.removeItem('token'); } catch {}
-          try { window.dispatchEvent(new CustomEvent('ekipmaniz:auth-expired', { detail: { pending: pending.length } })); } catch {}
-          // Backoff — kullanıcı yeniden giriş yapınca yeniden çalışacak
-          try {
-            const { scheduleBackoff } = await import('./offlineDB');
-            for (const op of batch) await scheduleBackoff(op.op_id, '401');
-          } catch {}
+          try { await resetAuthBackoffForCurrentUser(batch.map((op) => op.op_id)); } catch {}
+          oturumSuresiDoldu();
           throw err;
         }
         // Ağ hatası: backoff planla
@@ -222,8 +235,10 @@ export function startSyncEngine() {
       runSyncWithLock();
     }
   };
-  const onAuth = () => {
-    // Kullanıcı yeniden giriş yaptı
+  const onAuth = async () => {
+    // Kullanıcı yeniden giriş yaptı: 401 yüzünden bekleyen op'ları hemen denenebilir yap
+    try { await resetAuthBackoffForCurrentUser(); } catch {}
+    refreshPendingCount();
     setTimeout(runSyncWithLock, 500);
   };
 
@@ -232,6 +247,9 @@ export function startSyncEngine() {
     window.addEventListener('offline', onOffline);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('ekipmaniz:post-login', onAuth);
+    // Çıkış / oturum sonu: sayaç artık yalnızca (olmayan) yeni sahibin kuyruğunu gösterir
+    window.addEventListener('ekipmaniz:auth-expired', () => { refreshPendingCount(); });
+    window.addEventListener('ekipmaniz:logout', () => { refreshPendingCount(); });
   }
 
   // Initial state + pending sayısı
