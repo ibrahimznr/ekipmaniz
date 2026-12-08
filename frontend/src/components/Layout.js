@@ -24,6 +24,12 @@ import { toast } from 'sonner';
 import api from '@/utils/api';
 import axios from 'axios';
 import LanguageSelector from '@/components/LanguageSelector';
+import ProjeSecici from '@/components/mobil/ProjeSecici';
+import HizliEylemMenusu, { izinliHizliEylemler } from '@/components/mobil/HizliEylemMenusu';
+import MekModulListesi from '@/components/mobil/MekModulListesi';
+import { MEK_MODULLERI } from '@/components/mobil/mekModulleri';
+import useKlavyeTakibi from '@/hooks/useKlavyeTakibi';
+import { izinVar, panoErisimi } from '@/utils/izinler';
 
 const LOGO_URL = '/ekos-logo.png';
 
@@ -43,6 +49,10 @@ const Layout = ({ children }) => {
   const [ziyaretciUnread, setZiyaretciUnread] = React.useState(0);
   const [pendingUsersCount, setPendingUsersCount] = React.useState(0);
   const [notificationsOpen, setNotificationsOpen] = React.useState(false);
+  const [mobilBildirimAcik, setMobilBildirimAcik] = React.useState(false);
+  const [eylemMenusuAcik, setEylemMenusuAcik] = React.useState(false);
+  const [mekListesiAcik, setMekListesiAcik] = React.useState(false);
+  useKlavyeTakibi();
   const [selectedNotification, setSelectedNotification] = React.useState(null);
   const [showNotificationDetail, setShowNotificationDetail] = React.useState(false);
 
@@ -167,10 +177,12 @@ const Layout = ({ children }) => {
       }
       const mesajId = notification.meta?.mesaj_id;
       setNotificationsOpen(false);
+      setMobilBildirimAcik(false);
       navigate(mesajId ? `/admin/mesajlar?mesaj=${mesajId}` : '/admin/mesajlar');
       return;
     }
     setSelectedNotification(notification);
+    setMobilBildirimAcik(false);
     setShowNotificationDetail(true);
     if (!notification.is_read) {
       handleMarkAsRead(notification.id);
@@ -286,7 +298,72 @@ const Layout = ({ children }) => {
   // Close mobile menu when route changes
   React.useEffect(() => {
     setMobileMenuOpen(false);
+    setEylemMenusuAcik(false);
+    setMekListesiAcik(false);
   }, [location.pathname]);
+
+  // Mobil alt menü: Ana Sayfa | Mekanik | + | İmalat | Profil (yetkiye göre)
+  const panoVar = panoErisimi(user);
+  const mekModulVar = MEK_MODULLERI.some((m) => izinVar(user, m.izin));
+  const imalatVar = izinVar(user, 'mek_imalat_view');
+  const hizliEylemVar = izinliHizliEylemler(user).length > 0;
+  const mekAktif = location.pathname.startsWith('/mek/') && location.pathname !== '/mek/imalat';
+  const altSekme = (aktif) => `relative flex flex-col items-center justify-center flex-1 h-full min-w-0 gap-0.5 transition-colors ${aktif ? 'text-blue-700' : 'text-gray-500 active:text-gray-800'}`;
+  const altSimge = (aktif) => `flex items-center justify-center h-7 w-12 rounded-full ${aktif ? 'bg-blue-100' : ''}`;
+  const altEtiket = (aktif) => `text-ikincil leading-none truncate max-w-full ${aktif ? 'font-semibold' : 'font-medium'}`;
+
+  // Bildirim listesi (masaüstü ve mobil açılır menüde aynı içerik)
+  const bildirimIcerigi = (
+    <>
+                <div className="px-3 py-2 border-b border-gray-100 flex items-center justify-between">
+                  <p className="font-semibold text-gray-800">Bildirimler</p>
+                  {unreadCount > 0 && (
+                    <button
+                      onClick={handleMarkAllAsRead}
+                      className="text-xs text-blue-600 hover:text-blue-800"
+                    >
+                      Tümünü Okundu İşaretle
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-72 overflow-y-auto">
+                  {notifications.length === 0 ? (
+                    <div className="px-3 py-8 text-center text-gray-500">
+                      <Bell className="h-8 w-8 mx-auto mb-2 text-gray-300" />
+                      <p className="text-sm">Henüz bildirim yok</p>
+                    </div>
+                  ) : (
+                    notifications.map((notif) => (
+                      <div
+                        key={notif.id}
+                        onClick={() => handleViewNotification(notif)}
+                        className={`px-3 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-50 ${
+                          !notif.is_read ? 'bg-blue-50/50' : ''
+                        }`}
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="mt-0.5">
+                            {getNotificationIcon(notif.type)}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className={`text-sm ${!notif.is_read ? 'font-semibold' : 'font-medium'} text-gray-800 truncate`}>
+                                {notif.title}
+                              </p>
+                              {!notif.is_read && (
+                                <span className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0"></span>
+                              )}
+                            </div>
+                            <p className="text-xs text-gray-600 truncate mt-0.5">{notif.message}</p>
+                            <p className="text-xs text-gray-400 mt-1">{formatNotificationDate(notif.created_at)}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+    </>
+  );
 
   return (
     <div className="min-h-screen flex" style={{ background: 'linear-gradient(135deg, #f0f4f8 0%, #e2e8f0 100%)' }}>
@@ -578,9 +655,15 @@ const Layout = ({ children }) => {
       </aside>
 
       {/* Mobile Header */}
-      <header className="md:hidden bg-white shadow-md border-b border-gray-200 fixed top-0 left-0 right-0 z-50">
-        <div className="flex justify-between items-center h-14 px-4">
-          <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
+      <header className="md:hidden bg-white shadow-md border-b border-gray-200 fixed top-0 left-0 right-0 z-50 pt-safe-ust">
+        <div className="flex items-center h-14 pl-2 pr-1 gap-1">
+          <button
+            type="button"
+            className="flex items-center justify-center shrink-0 w-12 h-12 rounded-lg active:bg-gray-100"
+            onClick={() => navigate(panoErisimi(user) ? '/' : '/raporlar')}
+            aria-label="Ekipmanİz ana sayfa"
+            data-testid="mobile-header-logo"
+          >
             {systemLogo ? (
               <img
                 src={systemLogo}
@@ -594,26 +677,52 @@ const Layout = ({ children }) => {
                 className="w-8 h-8 object-contain"
                 onError={(e) => {
                   e.target.onerror = null;
-                  e.target.parentElement.innerHTML = '<div class="w-8 h-8 bg-gradient-to-br from-blue-700 to-blue-600 rounded-lg flex items-center justify-center"><span class="text-white font-bold text-xs">EK</span></div>';
+                  e.target.parentElement.innerHTML = '<div class="w-8 h-8 bg-gradient-to-br from-blue-700 to-blue-600 rounded-lg flex items-center justify-center"><span class="text-white font-bold text-ikincil">EK</span></div>';
                 }}
               />
             )}
-            <h1 className="text-lg font-bold text-gray-800">Ekipmanİz</h1>
+          </button>
+
+          <div className="flex-1 min-w-0 flex justify-center">
+            <ProjeSecici />
           </div>
 
-          <Button
-            variant="ghost"
-            size="sm"
+          <DropdownMenu open={mobilBildirimAcik} onOpenChange={setMobilBildirimAcik}>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="relative shrink-0 flex items-center justify-center w-12 h-12 rounded-lg active:bg-gray-100"
+                aria-label={unreadCount > 0 ? `Bildirimler (${unreadCount} okunmamış)` : 'Bildirimler'}
+                data-testid="mobile-header-bildirim"
+              >
+                <Bell className="h-6 w-6 text-gray-700" />
+                {unreadCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] bg-red-500 text-white text-ikincil font-bold rounded-full flex items-center justify-center px-1">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={6} className="w-[calc(100vw-16px)] max-w-sm overflow-hidden">
+              {bildirimIcerigi}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <button
+            type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2"
+            className="shrink-0 flex items-center justify-center w-12 h-12 rounded-lg active:bg-gray-100"
+            aria-label={mobileMenuOpen ? 'Menüyü kapat' : 'Menüyü aç'}
+            aria-expanded={mobileMenuOpen}
+            data-testid="mobile-header-menu"
           >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </Button>
+            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          </button>
         </div>
 
-        {/* Mobile Dropdown Menu */}
+        {/* Mobil yan menü: üst çubuğun altından ekranın dibine kadar, kendi içinde kayar */}
         {mobileMenuOpen && (
-          <div className="bg-white border-t border-gray-100 shadow-lg">
+          <div className="fixed left-0 right-0 bottom-0 top-[calc(3.5rem+var(--safe-ust))] overflow-y-auto overscroll-contain bg-white border-t border-gray-100 shadow-lg pb-safe-alt" data-testid="mobile-menu-panel">
             <div className="px-3 py-3 space-y-1">
               {/* User Info */}
               <div className="flex items-center gap-3 px-3 py-2 mb-2 bg-gray-50 rounded-lg">
@@ -789,7 +898,7 @@ const Layout = ({ children }) => {
       </header>
 
       {/* Main Content */}
-      <main className={`flex-1 transition-all duration-300 main-mobile-bottom-safe ${sidebarOpen ? 'md:ml-64' : 'md:ml-20'} mt-14 md:mt-0`}>
+      <main className={`flex-1 min-w-0 transition-all duration-300 main-mobile-bottom-safe ${sidebarOpen ? 'md:ml-64' : 'md:ml-20'} mt-[calc(3.5rem+var(--safe-ust))] md:mt-0`}>
         
         {/* Desktop Sticky Header */}
         <header className={`hidden md:flex sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-gray-200 shadow-sm h-14 items-center justify-between px-6`}>
@@ -829,53 +938,7 @@ const Layout = ({ children }) => {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-80 max-h-96 overflow-hidden">
-                <div className="px-3 py-2 border-b border-gray-100 flex items-center justify-between">
-                  <p className="font-semibold text-gray-800">Bildirimler</p>
-                  {unreadCount > 0 && (
-                    <button
-                      onClick={handleMarkAllAsRead}
-                      className="text-xs text-blue-600 hover:text-blue-800"
-                    >
-                      Tümünü Okundu İşaretle
-                    </button>
-                  )}
-                </div>
-                <div className="max-h-72 overflow-y-auto">
-                  {notifications.length === 0 ? (
-                    <div className="px-3 py-8 text-center text-gray-500">
-                      <Bell className="h-8 w-8 mx-auto mb-2 text-gray-300" />
-                      <p className="text-sm">Henüz bildirim yok</p>
-                    </div>
-                  ) : (
-                    notifications.map((notif) => (
-                      <div
-                        key={notif.id}
-                        onClick={() => handleViewNotification(notif)}
-                        className={`px-3 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-50 ${
-                          !notif.is_read ? 'bg-blue-50/50' : ''
-                        }`}
-                      >
-                        <div className="flex items-start gap-3">
-                          <div className="mt-0.5">
-                            {getNotificationIcon(notif.type)}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <p className={`text-sm ${!notif.is_read ? 'font-semibold' : 'font-medium'} text-gray-800 truncate`}>
-                                {notif.title}
-                              </p>
-                              {!notif.is_read && (
-                                <span className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0"></span>
-                              )}
-                            </div>
-                            <p className="text-xs text-gray-600 truncate mt-0.5">{notif.message}</p>
-                            <p className="text-xs text-gray-400 mt-1">{formatNotificationDate(notif.created_at)}</p>
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
+                {bildirimIcerigi}
               </DropdownMenuContent>
             </DropdownMenu>
 
@@ -953,7 +1016,7 @@ const Layout = ({ children }) => {
           </div>
         </header>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 md:py-6 min-w-0">
           {children}
         </div>
 
@@ -967,75 +1030,61 @@ const Layout = ({ children }) => {
         </footer>
       </main>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-lg z-50 safe-bottom">
-        <div className="flex justify-around items-center h-16 px-1 relative">
-          {/* 1. Ana Sayfa */}
-          <button
-            onClick={() => navigate('/')}
-            className={`flex flex-col items-center justify-center flex-1 h-full py-2 transition-colors relative ${isActive('/') ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
-            data-testid="mobile-nav-home"
-          >
-            <LayoutDashboard className={`h-5 w-5 ${isActive('/') ? 'text-blue-600' : ''}`} />
-            <span className={`text-xs mt-1 ${isActive('/') ? 'font-medium' : ''}`}>Ana Sayfa</span>
-            {isActive('/') && <div className="absolute bottom-0 w-8 h-1 bg-blue-600 rounded-t-full" />}
-          </button>
+      {/* Mobil alt menü: Ana Sayfa | Mekanik | + | İmalat | Profil — gezinme çubuğunun üstünde */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-lg z-50 alt-menu-guvenli" aria-label="Alt menü" data-testid="mobile-bottom-nav">
+        <div className="flex justify-around items-stretch h-16 px-1 relative">
+          {/* 1. Ana Sayfa (pano yetkisi yoksa Ekipmanlar) */}
+          {panoVar ? (
+            <button type="button" onClick={() => navigate('/')} className={altSekme(isActive('/'))} aria-current={isActive('/') ? 'page' : undefined} data-testid="mobile-nav-home">
+              <span className={altSimge(isActive('/'))}><LayoutDashboard className="h-6 w-6" /></span>
+              <span className={altEtiket(isActive('/'))}>Ana Sayfa</span>
+            </button>
+          ) : (
+            <button type="button" onClick={() => navigate('/raporlar')} className={altSekme(isActive('/raporlar'))} aria-current={isActive('/raporlar') ? 'page' : undefined} data-testid="mobile-nav-raporlar">
+              <span className={altSimge(isActive('/raporlar'))}><FileText className="h-6 w-6" /></span>
+              <span className={altEtiket(isActive('/raporlar'))}>Ekipmanlar</span>
+            </button>
+          )}
 
-          {/* 2. Raporlar */}
-          <button
-            onClick={() => navigate('/raporlar')}
-            className={`flex flex-col items-center justify-center flex-1 h-full py-2 transition-colors relative ${isActive('/raporlar') ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
-            data-testid="mobile-nav-raporlar"
-          >
-            <FileText className={`h-5 w-5 ${isActive('/raporlar') ? 'text-blue-600' : ''}`} />
-            <span className={`text-xs mt-1 ${isActive('/raporlar') ? 'font-medium' : ''}`}>Ekipmanlar</span>
-            {isActive('/raporlar') && <div className="absolute bottom-0 w-8 h-1 bg-blue-600 rounded-t-full" />}
-          </button>
+          {/* 2. Mekanik — tüm Mek. modülleri alttan açılan listede */}
+          {mekModulVar ? (
+            <button type="button" onClick={() => setMekListesiAcik(true)} className={altSekme(mekAktif)} aria-current={mekAktif ? 'page' : undefined} aria-haspopup="dialog" data-testid="mobile-nav-mekanik">
+              <span className={altSimge(mekAktif)}><Layers className="h-6 w-6" /></span>
+              <span className={altEtiket(mekAktif)}>Mekanik</span>
+            </button>
+          ) : <div className="flex-1" />}
 
-          {/* 3. Ortadaki FAB - Yeni Rapor Butonu (label yok) */}
-          {(user.role === 'admin' || user.role === 'inspector') ? (
+          {/* 3. Ortadaki + — hızlı eylem menüsü */}
+          {hizliEylemVar ? (
             <div className="flex-1 flex items-center justify-center relative">
               <button
-                onClick={() => {
-                  navigate('/raporlar', { state: { openNewRaporModal: true } });
-                }}
-                className="absolute -top-6 w-14 h-14 bg-gradient-to-br from-blue-600 to-blue-700 rounded-full shadow-lg flex items-center justify-center text-white hover:from-blue-700 hover:to-blue-800 active:scale-95 transition-all border-4 border-white"
+                type="button"
+                onClick={() => setEylemMenusuAcik(true)}
+                className="absolute -top-6 w-14 h-14 bg-gradient-to-br from-blue-600 to-blue-700 rounded-full shadow-lg flex items-center justify-center text-white active:scale-95 transition-all border-4 border-white"
                 style={{ boxShadow: '0 4px 15px rgba(37, 99, 235, 0.4)' }}
                 data-testid="mobile-nav-new-rapor"
-                aria-label="Yeni Ekipman"
+                aria-label="Hızlı eylem"
+                aria-haspopup="dialog"
               >
                 <Plus className="h-7 w-7" />
               </button>
             </div>
-          ) : (
-            <div className="flex-1" />
-          )}
+          ) : <div className="flex-1" />}
 
-          {/* 4. Mek. İmalat — saha-kullanım için hızlı erişim */}
-          {(user.role === 'admin' || user.role === 'inspector') ? (
-            <button
-              onClick={() => navigate('/mek/imalat')}
-              className={`flex flex-col items-center justify-center flex-1 h-full py-2 transition-colors relative ${isActive('/mek/imalat') ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
-              data-testid="mobile-nav-mek-imalat"
-            >
-              <Factory className={`h-5 w-5 ${isActive('/mek/imalat') ? 'text-blue-600' : ''}`} />
-              <span className={`text-xs mt-1 ${isActive('/mek/imalat') ? 'font-medium' : ''}`}>İmalat</span>
-              {isActive('/mek/imalat') && <div className="absolute bottom-0 w-8 h-1 bg-blue-600 rounded-t-full" />}
+          {/* 4. İmalat */}
+          {imalatVar ? (
+            <button type="button" onClick={() => navigate('/mek/imalat')} className={altSekme(isActive('/mek/imalat'))} aria-current={isActive('/mek/imalat') ? 'page' : undefined} data-testid="mobile-nav-mek-imalat">
+              <span className={altSimge(isActive('/mek/imalat'))}><Factory className="h-6 w-6" /></span>
+              <span className={altEtiket(isActive('/mek/imalat'))}>İmalat</span>
             </button>
-          ) : (
-            <div className="flex-1" />
-          )}
+          ) : <div className="flex-1" />}
 
           {/* 5. Profil - Açılır Menü */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button
-                className={`flex flex-col items-center justify-center flex-1 h-full py-2 transition-colors relative ${isActive('/ayarlar') ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
-                data-testid="mobile-nav-profil"
-              >
-                <UserCircle className={`h-5 w-5 ${isActive('/ayarlar') ? 'text-blue-600' : ''}`} />
-                <span className={`text-xs mt-1 ${isActive('/ayarlar') ? 'font-medium' : ''}`}>Profil</span>
-                {isActive('/ayarlar') && <div className="absolute bottom-0 w-8 h-1 bg-blue-600 rounded-t-full" />}
+              <button type="button" className={altSekme(isActive('/ayarlar'))} data-testid="mobile-nav-profil">
+                <span className={altSimge(isActive('/ayarlar'))}><UserCircle className="h-6 w-6" /></span>
+                <span className={altEtiket(isActive('/ayarlar'))}>Profil</span>
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent side="top" align="end" sideOffset={8} className="w-56 mb-2">
@@ -1067,6 +1116,9 @@ const Layout = ({ children }) => {
           </DropdownMenu>
         </div>
       </nav>
+
+      <HizliEylemMenusu acik={eylemMenusuAcik} kapat={() => setEylemMenusuAcik(false)} />
+      <MekModulListesi acik={mekListesiAcik} kapat={() => setMekListesiAcik(false)} />
 
       {/* Feedback Modal */}
       <Dialog open={showFeedbackModal} onOpenChange={setShowFeedbackModal}>
