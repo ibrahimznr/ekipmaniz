@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { User, Lock, Settings, Save, Eye, EyeOff, Mail, MapPin, Calendar, Building2, Phone, Shield, UserCheck, ShieldCheck, Share2, Image as ImageIcon, HardDrive, ChevronRight } from 'lucide-react';
 import DeviceOfflineSection from '@/components/DeviceOfflineSection';
 import HesapSilmeTalebi from '@/components/HesapSilmeTalebi';
+import GizlilikPaneli from '@/components/yasal/GizlilikPaneli';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -19,7 +20,7 @@ const Ayarlar = () => {
     const navigate = useNavigate();
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(false);
-    const [activeTab, setActiveTab] = useState('profil');
+    const [activeTab, setActiveTab] = useState(() => (new URLSearchParams(window.location.search).get('sekme') || 'profil'));
 
     // Profile form state
     const [profileData, setProfileData] = useState({
@@ -143,7 +144,7 @@ const Ayarlar = () => {
                 </div>
 
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-                    <TabsList className={`grid w-full ${user?.role === 'admin' ? 'grid-cols-4 lg:w-[520px]' : 'grid-cols-3 lg:w-[400px]'}`}>
+                    <TabsList className={`grid w-full ${user?.role === 'admin' ? 'grid-cols-5 lg:w-[640px]' : 'grid-cols-4 lg:w-[520px]'}`}>
                         <TabsTrigger value="profil" className="flex items-center gap-2">
                             <User className="h-4 w-4" />
                             <span className="hidden sm:inline">Profil</span>
@@ -155,6 +156,10 @@ const Ayarlar = () => {
                         <TabsTrigger value="guvenlik" className="flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             <span className="hidden sm:inline">Güvenlik</span>
+                        </TabsTrigger>
+                        <TabsTrigger value="gizlilik" className="flex items-center gap-2" data-testid="ayarlar-tab-gizlilik">
+                            <ShieldCheck className="h-4 w-4" />
+                            <span className="hidden sm:inline">Gizlilik</span>
                         </TabsTrigger>
                         {user?.role === 'admin' && (
                             <TabsTrigger value="yonetim" className="flex items-center gap-2" data-testid="ayarlar-tab-yonetim">
@@ -318,6 +323,19 @@ const Ayarlar = () => {
                                 <HesapSilmeTalebi />
                             </div>
                         )}
+                    </TabsContent>
+
+                    {/* Gizlilik Tab — KVKK onayları */}
+                    <TabsContent value="gizlilik">
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Gizlilik</CardTitle>
+                                <CardDescription>KVKK ve yasal metin onaylarınız</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <GizlilikPaneli onSilmeTalebi={() => setActiveTab('hesap')} />
+                            </CardContent>
+                        </Card>
                     </TabsContent>
 
                     {/* Güvenlik Tab */}

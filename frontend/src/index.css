@@ -229,3 +229,17 @@ code {
         transform: none !important;
     }
 }
+/* KVKK / yasal metin içeriği (Tailwind typography eklentisi yok) */
+.yasal-icerik h1 { font-size: 1.5rem; font-weight: 700; margin: 1.25rem 0 .5rem; color: #1e293b; }
+.yasal-icerik h2 { font-size: 1.25rem; font-weight: 700; margin: 1.1rem 0 .5rem; color: #1e293b; }
+.yasal-icerik h3 { font-size: 1.075rem; font-weight: 600; margin: 1rem 0 .4rem; color: #1e293b; }
+.yasal-icerik h4 { font-weight: 600; margin: .9rem 0 .35rem; }
+.yasal-icerik p { margin: .5rem 0; }
+.yasal-icerik ul { list-style: disc; padding-left: 1.4rem; margin: .5rem 0; }
+.yasal-icerik ol { list-style: decimal; padding-left: 1.4rem; margin: .5rem 0; }
+.yasal-icerik li > p { margin: .15rem 0; }
+.yasal-icerik blockquote { border-left: 3px solid #cbd5e1; padding-left: .8rem; color: #475569; margin: .6rem 0; }
+.yasal-icerik a { color: #2563eb; text-decoration: underline; }
+.yasal-icerik hr { border-color: #e2e8f0; margin: 1rem 0; }
+.yasal-icerik code { background: #f1f5f9; padding: 0 .25rem; border-radius: .25rem; font-size: .9em; }
+.yasal-editor .ProseMirror { outline: none; min-height: inherit; }

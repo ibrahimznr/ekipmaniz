@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { toast } from 'sonner';
+import { isYasalHata, yasalKapiyaYonlendir } from '@/utils/yasalKapi';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -27,6 +28,12 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     const errorDetail = error.response?.data?.detail;
+
+    // KVKK: zorunlu yasal metin onayı bekleniyor → onay ekranı
+    if (isYasalHata(error)) {
+      yasalKapiyaYonlendir();
+      return Promise.reject(error);
+    }
     
     // Check if session expired due to login from another device
     if (errorDetail === 'SESSION_EXPIRED_OTHER_DEVICE') {

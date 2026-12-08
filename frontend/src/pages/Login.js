@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import YasalBaglantilar from '@/components/yasal/YasalBaglantilar';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { Button } from '@/components/ui/button';
@@ -68,7 +69,8 @@ const Login = () => {
       try { window.dispatchEvent(new CustomEvent('ekipmaniz:post-login')); } catch {}
 
       toast.success(t('auth.loginSuccess'));
-      navigate('/');
+      // KVKK: yeni yayımlanan zorunlu metin varsa önce onay ekranı
+      navigate(response.data.user?.yasal_bekleyen ? '/onaylar' : '/');
     } catch (error) {
       toast.error(error.response?.data?.detail || t('auth.loginError'));
     } finally {
@@ -149,6 +151,7 @@ const Login = () => {
             >
               {t('auth.register')}
             </Button>
+            <YasalBaglantilar className="pt-1" />
             <LanguageSelector variant="minimal" />
           </div>
 
@@ -205,6 +208,7 @@ const Login = () => {
               >
                 {t('auth.register')}
               </Button>
+              <YasalBaglantilar className="pt-1" />
             </form>
           </CardContent>
         </Card>

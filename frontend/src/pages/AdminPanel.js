@@ -36,9 +36,10 @@ import {
 import Layout from '@/components/Layout';
 import FirmaSelect from '@/components/admin/FirmaSelect';
 import KullaniciIslemDialog from '@/components/admin/KullaniciIslemDialog';
+import KvkkOnaylariDialog from '@/components/yasal/KvkkOnaylariDialog';
 import { toast } from 'sonner';
 import { downloadExcel, downloadWithSaveDialog } from '@/utils/fileDownload';
-import { Plus, Trash2, Users, FolderTree, Shield, AlertCircle, FolderKanban, X, Eye, EyeOff, Gauge, ChevronRight, ArrowLeft, Building2, FileText, Save, Download, Upload, FileSpreadsheet, Loader2, Send, Check, Archive, HardDrive, FolderArchive, Database, FileJson, Image, Clock, Ban } from 'lucide-react';
+import { Plus, Trash2, Users, FolderTree, Shield, AlertCircle, FolderKanban, X, Eye, EyeOff, Gauge, ChevronRight, ArrowLeft, Building2, FileText, Save, Download, Upload, FileSpreadsheet, Loader2, Send, Check, Archive, HardDrive, FolderArchive, Database, FileJson, Image, Clock, Ban, Scale } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -52,9 +53,8 @@ const AdminPanel = () => {
   const [projeler, setProjeler] = useState([]);
   const [iskeleBilesenAdlari, setIskeleBilesenAdlari] = useState([]);
   const [kalibrasyonCihazlari, setKalibrasyonCihazlari] = useState([]);
-  const [activeSection, setActiveSection] = useState(null); // null = show cards, 'users' | 'kategoriler' | 'projeler' | 'bilesen-adlari' | 'kalibrasyon' | 'sozlesme' | 'arsiv' = show section
-  const [userAgreement, setUserAgreement] = useState('');
-  const [agreementSaving, setAgreementSaving] = useState(false);
+  const [activeSection, setActiveSection] = useState(null); // null = show cards, 'users' | 'kategoriler' | 'projeler' | 'bilesen-adlari' | 'kalibrasyon' | 'arsiv' = show section
+  const [kvkkHedef, setKvkkHedef] = useState(null);
   const [loading, setLoading] = useState(true);
 
   // Archive state
@@ -147,7 +147,7 @@ const AdminPanel = () => {
   }, [navigate]);
 
   const fetchData = async () => {
-    await Promise.all([fetchUsers(), fetchKategoriler(), fetchProjeler(), fetchIskeleBilesenAdlari(), fetchKalibrasyonCihazlari(), fetchUserAgreement()]);
+    await Promise.all([fetchUsers(), fetchKategoriler(), fetchProjeler(), fetchIskeleBilesenAdlari(), fetchKalibrasyonCihazlari()]);
     setLoading(false);
   };
 
@@ -225,31 +225,6 @@ const AdminPanel = () => {
       setKalibrasyonCihazlari(response.data);
     } catch (error) {
       console.error('Kalibrasyon cihazları yüklenemedi');
-    }
-  };
-
-  const fetchUserAgreement = async () => {
-    try {
-      const response = await axios.get(`${BACKEND_URL}/api/ayarlar/kullanici-sozlesmesi`);
-      setUserAgreement(response.data.content || '');
-    } catch (error) {
-      console.error('Kullanıcı sözleşmesi yüklenemedi');
-    }
-  };
-
-  const saveUserAgreement = async () => {
-    try {
-      setAgreementSaving(true);
-      const token = localStorage.getItem('token');
-      await axios.put(`${BACKEND_URL}/api/ayarlar/kullanici-sozlesmesi`,
-        { content: userAgreement },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      toast.success('Kullanıcı sözleşmesi kaydedildi');
-    } catch (error) {
-      toast.error('Kullanıcı sözleşmesi kaydedilemedi');
-    } finally {
-      setAgreementSaving(false);
     }
   };
 
@@ -1209,20 +1184,21 @@ const AdminPanel = () => {
               </CardContent>
             </Card>
 
-            {/* Kullanıcı Sözleşmesi Card */}
+            {/* KVKK ve Yasal Metinler Card */}
             <Card
-              className="cursor-pointer hover:shadow-lg transition-all duration-200 border-l-4 border-l-amber-500 hover:border-l-amber-600"
-              onClick={() => setActiveSection('sozlesme')}
+              className="cursor-pointer hover:shadow-lg transition-all duration-200 border-l-4 border-l-indigo-500 hover:border-l-indigo-600"
+              onClick={() => navigate('/admin/yasal')}
+              data-testid="kvkk-yasal-card"
             >
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shadow-md">
-                      <FileText className="h-6 w-6 text-white" />
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-600 flex items-center justify-center shadow-md">
+                      <Scale className="h-6 w-6 text-white" />
                     </div>
                     <div>
-                      <h3 className="font-semibold text-gray-800 text-lg">Kullanıcı Sözleşmesi</h3>
-                      <p className="text-sm text-gray-500">Kayıt sözleşmesi</p>
+                      <h3 className="font-semibold text-gray-800 text-lg">KVKK ve Yasal Metinler</h3>
+                      <p className="text-sm text-gray-500">Sürümler, yayın ve onay kayıtları</p>
                     </div>
                   </div>
                   <ChevronRight className="h-5 w-5 text-gray-400" />
@@ -1249,40 +1225,6 @@ const AdminPanel = () => {
                   </div>
                   <ChevronRight className="h-5 w-5 text-gray-400" />
                 </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {/* Kullanıcı Sözleşmesi Section */}
-        {activeSection === 'sozlesme' && (
-          <div className="space-y-4">
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h2 className="text-xl font-semibold text-gray-800">Kullanıcı Sözleşmesi</h2>
-                    <p className="text-sm text-gray-500">Yeni kayıt olan kullanıcılara gösterilecek sözleşme metni</p>
-                  </div>
-                  <Button
-                    onClick={saveUserAgreement}
-                    disabled={agreementSaving}
-                    className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white"
-                  >
-                    <Save className="h-4 w-4 mr-2" />
-                    {agreementSaving ? 'Kaydediliyor...' : 'Kaydet'}
-                  </Button>
-                </div>
-                <Textarea
-                  value={userAgreement}
-                  onChange={(e) => setUserAgreement(e.target.value)}
-                  placeholder="Kullanıcı sözleşmesi metnini buraya yazın..."
-                  className="min-h-[400px] font-mono text-sm"
-                  data-testid="user-agreement-textarea"
-                />
-                <p className="text-xs text-gray-400 mt-2">
-                  Markdown formatını destekler. Başlıklar için # kullanabilirsiniz.
-                </p>
               </CardContent>
             </Card>
           </div>
@@ -1411,8 +1353,19 @@ const AdminPanel = () => {
                               </p>
                             )}
                           </div>
+                          <div className="flex flex-wrap justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setKvkkHedef(u)}
+                              className="text-indigo-700 hover:bg-indigo-50"
+                              title="KVKK onayları"
+                              data-testid={`kvkk-user-${u.id}`}
+                            >
+                              <span className="text-xs">KVKK</span>
+                            </Button>
                           {u.id !== user?.id && hesapDurumu(u) !== 'silindi' && (
-                            <div className="flex flex-wrap justify-end gap-1">
+                            <>
                               {hesapDurumu(u) === 'aktif' && (
                                 <Button
                                   variant="ghost"
@@ -1467,8 +1420,9 @@ const AdminPanel = () => {
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
                               )}
-                            </div>
+                            </>
                           )}
+                          </div>
                         </div>
                         {/* Profile Info */}
                         <div className="space-y-1 text-xs text-gray-500">
@@ -2580,6 +2534,8 @@ const AdminPanel = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <KvkkOnaylariDialog kullanici={kvkkHedef} onKapat={() => setKvkkHedef(null)} />
 
       <KullaniciIslemDialog
         open={!!islemHedef}

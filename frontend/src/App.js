@@ -68,11 +68,26 @@ import Duyurular from '@/pages/Duyurular';
 
 // Public Pages
 import PublicRaporView from '@/pages/PublicRaporView';
+import YasalMetinPage from '@/pages/YasalMetinPage';
+import YasalOnayPage from '@/pages/YasalOnayPage';
+import YasalMetinlerAdminPage from '@/pages/YasalMetinlerAdminPage';
+import { yasalKapiKur } from '@/utils/yasalKapi';
+
+yasalKapiKur();
+
+// KVKK: yayımlanmış zorunlu metin onaylanmamışsa önce onay ekranı
+const yasalBekliyor = () => {
+  try { return !!JSON.parse(localStorage.getItem('user') || '{}').yasal_bekleyen; } catch { return false; }
+};
+const YASAL_KISA = ['kvkk', 'gizlilik', 'kullanim-kosullari'];
 
 const ProtectedRoute = ({ children }) => {
   const token = localStorage.getItem('token');
   if (!token) {
     return <Navigate to="/login" replace />;
+  }
+  if (yasalBekliyor()) {
+    return <Navigate to="/onaylar" replace />;
   }
   return children;
 };
@@ -88,6 +103,9 @@ const AdminRoute = ({ children }) => {
   
   if (user.role !== 'admin') {
     return <Navigate to="/" replace />;
+  }
+  if (yasalBekliyor()) {
+    return <Navigate to="/onaylar" replace />;
   }
   
   return children;
@@ -130,6 +148,15 @@ function App() {
           <Routes>
             {/* Public Routes */}
             <Route path="/rapor/:raporId" element={<PublicRaporView />} />
+            {YASAL_KISA.map((y) => [
+              <Route key={y} path={`/${y}`} element={<YasalMetinPage yol={y} />} />,
+              <Route key={`${y}-s`} path={`/${y}/surumler`} element={<YasalMetinPage yol={y} gorunum="surumler" />} />,
+              <Route key={`${y}-v`} path={`/${y}/v/:no`} element={<YasalMetinPage yol={y} />} />,
+            ])}
+            <Route path="/yasal/:yol" element={<YasalMetinPage />} />
+            <Route path="/yasal/:yol/surumler" element={<YasalMetinPage gorunum="surumler" />} />
+            <Route path="/yasal/:yol/v/:no" element={<YasalMetinPage />} />
+            <Route path="/onaylar" element={<YasalOnayPage />} />
             
             {/* Auth Routes */}
             <Route path="/login" element={<Login />} />
@@ -212,6 +239,14 @@ function App() {
               element={
                 <AdminRoute>
                   <UserPermissionsPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/yasal"
+              element={
+                <AdminRoute>
+                  <YasalMetinlerAdminPage />
                 </AdminRoute>
               }
             />

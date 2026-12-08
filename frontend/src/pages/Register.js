@@ -16,6 +16,8 @@ import {
 import { toast } from 'sonner';
 import { UserPlus, ArrowLeft, Mail, CheckCircle, XCircle, FileText, ScrollText, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
+import YasalHtml from '@/components/yasal/YasalHtml';
+import YasalBaglantilar from '@/components/yasal/YasalBaglantilar';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -40,9 +42,10 @@ const Register = () => {
   const [loading, setLoading] = useState(false);
   const [showVerificationDialog, setShowVerificationDialog] = useState(false);
   const [showPendingApprovalDialog, setShowPendingApprovalDialog] = useState(false);
-  const [showAgreementDialog, setShowAgreementDialog] = useState(false);
-  const [agreementAccepted, setAgreementAccepted] = useState(false);
-  const [agreementContent, setAgreementContent] = useState('');
+  // KVKK: yayındaki yasal metinler, her biri için ayrı ve işaretsiz başlayan onay kutusu
+  const [yasalMetinler, setYasalMetinler] = useState([]);
+  const [yasalIsaret, setYasalIsaret] = useState({});
+  const [acikMetin, setAcikMetin] = useState(null);
   const [verificationCode, setVerificationCode] = useState('');
   const [verifyingCode, setVerifyingCode] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
@@ -80,18 +83,23 @@ const Register = () => {
     setCaptchaInput('');
   };
 
-  // Fetch user agreement on mount
+  // Kayıt formunda gösterilecek yayındaki yasal metinler
   useEffect(() => {
-    const fetchAgreement = async () => {
-      try {
-        const response = await axios.get(`${BACKEND_URL}/api/ayarlar/kullanici-sozlesmesi`);
-        setAgreementContent(response.data.content || '');
-      } catch (error) {
-        console.error('Kullanıcı sözleşmesi yüklenemedi');
-      }
-    };
-    fetchAgreement();
+    axios.get(`${API}/yasal/public/metinler`)
+      .then((r) => setYasalMetinler((r.data || []).filter((m) => m.onay_tipi !== 'yok')))
+      .catch(() => setYasalMetinler([]));
   }, []);
+  const zorunluMu = (m) => m.onay_tipi === 'okundu' || m.zorunlu;
+  const zorunlularTamam = yasalMetinler.every((m) => !zorunluMu(m) || yasalIsaret[m.id]);
+  const metniAc = async (m) => {
+    setAcikMetin({ ...m, icerik_html: null });
+    try {
+      const r = await axios.get(`${API}/yasal/public/${m.public_yol}`);
+      setAcikMetin((a) => (a && a.id === m.id ? { ...m, ...r.data } : a));
+    } catch {
+      toast.error('Metin yüklenemedi');
+    }
+  };
 
   const handleChange = (field, value) => {
     setFormData({ ...formData, [field]: value });
@@ -100,8 +108,8 @@ const Register = () => {
   const handleRegister = async (e) => {
     e.preventDefault();
 
-    if (!agreementAccepted) {
-      toast.error('Devam etmek için kullanıcı sözleşmesini kabul etmelisiniz');
+    if (!zorunlularTamam) {
+      toast.error('Devam etmek için zorunlu yasal metinleri onaylamalısınız');
       return;
     }
 
@@ -119,6 +127,9 @@ const Register = () => {
       const response = await axios.post(`${API}/auth/register`, {
         ...formData,
         role: 'viewer',
+        onaylar: yasalMetinler
+          .filter((m) => yasalIsaret[m.id])
+          .map((m) => ({ surum_id: m.id, islem: m.onay_tipi === 'okundu' ? 'okundu' : 'onay' })),
       });
 
       setRegisteredEmail(formData.email);
@@ -397,33 +408,34 @@ const Register = () => {
                   </p>
                 </div>
 
-                {/* User Agreement Checkbox */}
-                <div className="flex items-start space-x-2 py-2">
-                  <Checkbox
-                    id="agreement"
-                    checked={agreementAccepted}
-                    onCheckedChange={(checked) => setAgreementAccepted(checked)}
-                    className="mt-1"
-                    data-testid="agreement-checkbox"
-                  />
-                  <div className="text-sm">
-                    <label htmlFor="agreement" className="text-gray-600 cursor-pointer">
-                      <button
-                        type="button"
-                        onClick={() => setShowAgreementDialog(true)}
-                        className="text-blue-600 hover:text-blue-800 underline font-medium"
-                      >
-                        Kullanıcı Sözleşmesi
-                      </button>
-                      'ni okudum ve kabul ediyorum *
-                    </label>
+                {/* KVKK / yasal metin onayları — her biri ayrı, işaretsiz başlar */}
+                {yasalMetinler.length > 0 && (
+                  <div className="space-y-2 py-2" data-testid="kayit-yasal-onaylar">
+                    {yasalMetinler.map((m) => (
+                      <div key={m.id} className="flex items-start gap-2">
+                        <Checkbox
+                          id={`yasal-${m.id}`}
+                          checked={!!yasalIsaret[m.id]}
+                          onCheckedChange={(v) => setYasalIsaret((s) => ({ ...s, [m.id]: !!v }))}
+                          className="mt-0.5 h-5 w-5"
+                          data-testid={`kayit-onay-${m.tur}`}
+                        />
+                        <label htmlFor={`yasal-${m.id}`} className="text-sm text-gray-600 cursor-pointer">
+                          <button type="button" onClick={() => metniAc(m)} className="text-blue-600 hover:text-blue-800 underline font-medium">
+                            {m.ad}
+                          </button>
+                          {m.onay_tipi === 'okundu' ? ' — okudum, bilgilendirildim' : ' — okudum ve onaylıyorum'}
+                          {zorunluMu(m) ? <span className="text-red-600"> *</span> : <span className="text-gray-400"> (isteğe bağlı)</span>}
+                        </label>
+                      </div>
+                    ))}
                   </div>
-                </div>
+                )}
 
                 <Button
                   type="submit"
                   className="w-full h-11 text-base font-semibold bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700 text-white shadow-md"
-                  disabled={loading || !agreementAccepted}
+                  disabled={loading || !zorunlularTamam}
                   data-testid="register-button"
                 >
                   {loading ? 'Kayıt yapılıyor...' : 'Kayıt Ol'}
@@ -444,6 +456,7 @@ const Register = () => {
                     Giriş Yap
                   </Button>
                 </div>
+                <YasalBaglantilar className="mt-4" />
               </div>
             </CardContent>
           </Card>
@@ -560,41 +573,32 @@ const Register = () => {
         </DialogContent>
       </Dialog>
 
-      {/* User Agreement Dialog */}
-      <Dialog open={showAgreementDialog} onOpenChange={setShowAgreementDialog}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden" data-testid="agreement-dialog">
+      {/* Yasal metin görüntüleme */}
+      <Dialog open={!!acikMetin} onOpenChange={(o) => !o && setAcikMetin(null)}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-hidden flex flex-col" data-testid="agreement-dialog">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <ScrollText className="w-6 h-6 text-amber-600" />
-              Kullanıcı Sözleşmesi
+              <ScrollText className="w-6 h-6 text-blue-600" />
+              {acikMetin?.ad}
             </DialogTitle>
             <DialogDescription>
-              Kayıt olmadan önce lütfen aşağıdaki sözleşmeyi okuyun
+              {acikMetin?.surum_no ? `Sürüm v${acikMetin.surum_no}` : ''}
             </DialogDescription>
           </DialogHeader>
-          <div className="py-4 max-h-[50vh] overflow-y-auto">
-            <div className="prose prose-sm max-w-none">
-              <pre className="whitespace-pre-wrap text-sm text-gray-700 font-sans leading-relaxed bg-gray-50 p-4 rounded-lg">
-                {agreementContent || 'Kullanıcı sözleşmesi yükleniyor...'}
-              </pre>
-            </div>
+          <div className="py-2 overflow-y-auto text-sm">
+            {acikMetin?.icerik_html == null ? 'Yükleniyor…' : <YasalHtml html={acikMetin.icerik_html} />}
           </div>
           <DialogFooter className="flex-col sm:flex-row gap-2">
-            <Button
-              variant="outline"
-              onClick={() => setShowAgreementDialog(false)}
-            >
-              Kapat
-            </Button>
+            <Button variant="outline" onClick={() => setAcikMetin(null)}>Kapat</Button>
             <Button
               onClick={() => {
-                setAgreementAccepted(true);
-                setShowAgreementDialog(false);
+                setYasalIsaret((s) => ({ ...s, [acikMetin.id]: true }));
+                setAcikMetin(null);
               }}
-              className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white"
+              className="bg-blue-600 hover:bg-blue-700 text-white"
             >
               <CheckCircle className="w-4 h-4 mr-2" />
-              Okudum, Kabul Ediyorum
+              {acikMetin?.onay_tipi === 'okundu' ? 'Okudum' : 'Okudum, onaylıyorum'}
             </Button>
           </DialogFooter>
         </DialogContent>
