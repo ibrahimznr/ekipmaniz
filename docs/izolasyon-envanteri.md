@@ -1,6 +1,6 @@
 # Firma izolasyonu — uç nokta envanteri
 
-Son güncelleme: 2026-12-08 (KVKK / yasal metinler eklendi). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
+Son güncelleme: 2026-12-08 (KVKK yasal metinler, başvurular ve saklama süreleri eklendi). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
 sınıflandırıldı. Kural seti: CLAUDE.md → "Kalıcı kurallar" madde 1.
 
 Sütunlar:
@@ -364,6 +364,21 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | yasal | `/api/yasal/admin/rapor` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
 | yasal | `/api/yasal/admin/kullanici/{user_id}` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
 | yasal | `/api/yasal/admin/disari-aktar` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| kvkk-basvuru | `/api/kvkk-basvuru/public` | POST | — | – | – | ✅ |  | public (e-posta doğrulamalı başvuru / sabit liste) |
+| kvkk-basvuru | `/api/kvkk-basvuru/public/dogrula` | POST | — | – | – | ✅ |  | public (e-posta doğrulamalı başvuru / sabit liste) |
+| kvkk-basvuru | `/api/kvkk-basvuru` | POST | ✔ | – | – | ✅ |  | kullanıcıya ait (kendi user_id'si) |
+| kvkk-basvuru | `/api/kvkk-basvuru/benim` | GET | ✔ | – | – | ✅ |  | kullanıcıya ait (kendi user_id'si) |
+| kvkk-basvuru | `/api/kvkk-basvuru/admin` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| kvkk-basvuru | `/api/kvkk-basvuru/admin/ozet` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| kvkk-basvuru | `/api/kvkk-basvuru/admin/{bid}` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| kvkk-basvuru | `/api/kvkk-basvuru/admin/{bid}/durum` | POST | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| kvkk-basvuru | `/api/kvkk-basvuru/admin/{bid}/dokum` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| kvkk-basvuru | `/api/kvkk-basvuru/admin/{bid}/silme-onayla` | POST | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| kvkk-basvuru | `/api/kvkk-basvuru/turler` | GET | — | – | – | ✅ |  | public (e-posta doğrulamalı başvuru / sabit liste) |
+| saklama | `/api/saklama/politikalar` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| saklama | `/api/saklama/politikalar/{tur}` | PUT | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| saklama | `/api/saklama/calistir` | POST | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| saklama | `/api/saklama/imha-kayitlari` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
 | ziyaretci_mesajlari | `/api/public/mesaj` | POST | — | – | – | ✅ |  | public (tasarım gereği) |
 | ziyaretci_mesajlari | `/api/admin/mesajlar` | GET | ✔ | – | – | ⚪ |  |  |
 | ziyaretci_mesajlari | `/api/admin/mesajlar/unread-count` | GET | ✔ | – | – | ⚪ |  |  |
