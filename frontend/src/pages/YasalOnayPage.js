@@ -35,7 +35,6 @@ export default function YasalOnayPage() {
         else setKalemler(r.data.kalemler);
       })
       .catch(() => setKalemler([]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const hepsi = kalemler?.length > 0 && kalemler.every((k) => isaret[k.surum_id]);

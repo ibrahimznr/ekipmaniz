@@ -177,7 +177,6 @@ const AdminPanel = () => {
 
   useEffect(() => {
     if (showUserDialog) fetchFirmalar();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showUserDialog]);
 
   const fetchKategoriler = async () => {

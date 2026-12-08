@@ -150,7 +150,7 @@ function MetinDetay({ metin, onGeri, onYenile }) {
     if (!taslakOzet) { setTaslak(null); return; }
     api.get(`/yasal/admin/surumler/${taslakOzet.id}`).then((r) => { setTaslak(r.data); setKirli(false); })
       .catch((e) => toast.error(hataMesaji(e, 'Taslak yüklenemedi')));
-  }, [taslakOzet?.id, taslakOzet?.updated_at]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [taslakOzet?.id, taslakOzet?.updated_at]);
 
   const ayarKirli = ad !== metin.ad || tip !== metin.onay_tipi || zorunlu !== metin.zorunlu;
   const ayarKaydet = async () => {

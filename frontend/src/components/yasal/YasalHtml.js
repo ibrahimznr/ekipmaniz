@@ -13,7 +13,6 @@ export default function YasalHtml({ html, className = '' }) {
   return (
     <div
       className={`yasal-icerik text-slate-700 leading-relaxed break-words ${className}`}
-      // eslint-disable-next-line react/no-danger
       dangerouslySetInnerHTML={{ __html: temiz }}
     />
   );
