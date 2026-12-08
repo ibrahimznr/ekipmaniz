@@ -191,6 +191,8 @@ export default function MekImalatMatrisPage() {
         url: '/mek-imalat/kayitlar',
         entity: 'mek_imalat_kayit',
         action: 'upsert',
+        // Hücrenin okunduğu andaki updated_at ("" = hücre boştu) — başkası arada girdiyse çakışma
+        base_updated_at: sheetCtx.mevcut?.updated_at ?? '',
         files,
         data: {
         // Hücre başına sabit kimlik: aynı hücreye çevrimdışı birden fazla giriş tek işlemde birleşir
@@ -208,7 +210,8 @@ export default function MekImalatMatrisPage() {
         fotograflar: yuklenmis,
         },
       });
-      toast.success(sonuc.queued ? 'Çevrimdışı kaydedildi — internet gelince gönderilecek' : 'Kayıt güncellendi');
+      if (sonuc.conflict) toast.warning('Bu hücre başka yerde güncellenmiş — hangi sürümün geçerli olacağını seçin');
+      else toast.success(sonuc.queued ? 'Çevrimdışı kaydedildi — internet gelince gönderilecek' : 'Kayıt güncellendi');
       setSheetOpen(false);
       loadKayitlar();
     } catch (e) { toast.error(e.response?.data?.detail || 'Kaydetme hatası'); }

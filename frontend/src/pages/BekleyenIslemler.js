@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle } from '
 import { Loader2, RefreshCw, Send, Trash2, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { triggerSync } from '@/services/syncEngine';
+import { CakismaFarklari, KAYIT_TURU } from '@/components/CakismaCozucu';
 
 const STATUS_BADGE = {
   pending: { color: 'bg-amber-100 text-amber-800', label: 'Bekliyor' },
@@ -39,6 +40,15 @@ export default function BekleyenIslemler() {
     setTimeout(refresh, 1200);
   };
 
+  const handleServerWins = async (op) => {
+    if (!window.confirm('Sunucudaki sürüm kullanılacak; bu kayıttaki yerel değişiklikleriniz silinecek. Devam edilsin mi?')) return;
+    const { cakismayiCoz } = await import('@/services/offlineDB');
+    await cakismayiCoz(op.op_id, 'sunucu');
+    setConflict(null);
+    toast.success('Sunucudaki sürüm kullanıldı');
+    refresh();
+  };
+
   const handleDiscard = async (op) => {
     if (!window.confirm('Bu işlemi atmak istediğinize emin misiniz? Yerel değişiklik kaybolacak.')) return;
     const { removeOp, deleteLocalRecord } = await import('@/services/offlineDB');
@@ -48,16 +58,9 @@ export default function BekleyenIslemler() {
   };
 
   const handleForceSend = async (op) => {
-    const { getDB } = await import('@/services/offlineDB').then(m => ({ getDB: m.getDB })).catch(() => ({ getDB: null }));
-    // force=true + status=pending yap
-    const dbModule = await import('@/services/offlineDB');
-    const db = await (dbModule.getDB ? dbModule.getDB() : null);
-    if (db) {
-      const tx = db.transaction('pendingOps', 'readwrite');
-      const cur = await tx.store.get(op.op_id);
-      if (cur) { cur.force = true; cur.status = 'pending'; cur.next_retry_at = null; cur.last_error = null; await tx.store.put(cur); }
-      await tx.done;
-    }
+    // Çakışan işlem + aynı kayda sonradan eklenenler birleşir, force=true ile yeniden kuyruğa girer
+    const { cakismayiCoz } = await import('@/services/offlineDB');
+    await cakismayiCoz(op.op_id, 'benim');
     setConflict(null);
     toast.info('Gönderiliyor — senkron başlatıldı.');
     triggerSync();
@@ -91,11 +94,11 @@ export default function BekleyenIslemler() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 mb-1">
                       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${b.color}`}>{b.label}</span>
-                      <span className="text-sm font-semibold">{op.entity}</span>
+                      <span className="text-sm font-semibold">{KAYIT_TURU[op.entity] || op.entity}</span>
                       <span className="text-xs text-gray-500">({op.action})</span>
                     </div>
                     <div className="text-sm text-gray-700 truncate">
-                      {op.data?.rapor_no || op.data?.ekipman_adi || op.data?.id?.slice(0, 8)}
+                      {op.data?.baslik || op.data?.rapor_no || op.data?.ekipman_adi || op.data?.id?.slice(0, 8)}
                     </div>
                     <div className="text-xs text-gray-400">
                       {new Date(op.created_at).toLocaleString('tr-TR')} • {op.attempts || 0} deneme
@@ -124,23 +127,12 @@ export default function BekleyenIslemler() {
         })}
 
         <Dialog open={!!conflict} onOpenChange={(o) => !o && setConflict(null)}>
-          <DialogContent className="max-w-3xl">
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader><DialogTitle>Çakışma Çözücü</DialogTitle></DialogHeader>
-            {conflict && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                <div className="p-3 rounded border bg-amber-50">
-                  <h3 className="font-semibold mb-2">Benim Değişikliğim (cihaz)</h3>
-                  <pre className="whitespace-pre-wrap">{JSON.stringify(conflict.data, null, 2)}</pre>
-                </div>
-                <div className="p-3 rounded border bg-blue-50">
-                  <h3 className="font-semibold mb-2">Sunucudaki Hali</h3>
-                  <pre className="whitespace-pre-wrap">{JSON.stringify(conflict.server_doc || {}, null, 2)}</pre>
-                </div>
-              </div>
-            )}
+            {conflict && <CakismaFarklari op={conflict} />}
             <DialogFooter>
-              <Button variant="outline" onClick={() => handleDiscard(conflict)}>Sunucudakini Kullan</Button>
-              <Button onClick={() => handleForceSend(conflict)}>Benimkini Gönder</Button>
+              <Button variant="outline" onClick={() => handleServerWins(conflict)}>Sunucudakini kullan</Button>
+              <Button onClick={() => handleForceSend(conflict)}>Benimkini kullan</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

@@ -47,6 +47,7 @@ import MekCihazListesiPage from '@/pages/MekCihazListesiPage';
 import BekleyenIslemler from '@/pages/BekleyenIslemler';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import OfflineBanner from '@/components/OfflineBanner';
+import CakismaCozucu from '@/components/CakismaCozucu';
 import { Toaster } from '@/components/ui/sonner';
 import { startSyncEngine } from '@/services/syncEngine';
 
@@ -148,6 +149,8 @@ function App() {
         <NewVersionBar />
         <StoragePermissionDialog user={JSON.parse(localStorage.getItem('user') || 'null')} />
         <BrowserRouter>
+          {/* Çevrimdışı düzenleme çakışması ekranı (senkronda 409 gelince kendiliğinden açılır) */}
+          <CakismaCozucu />
           <Routes>
             {/* Public Routes */}
             <Route path="/rapor/:raporId" element={<PublicRaporView />} />

@@ -2,7 +2,8 @@
 import io
 import uuid
 from datetime import datetime, timezone, timedelta
-from typing import List, Optional
+from typing import Annotated, List, Optional
+from services.cakisma import cakisma_kontrol
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from fastapi.responses import StreamingResponse
@@ -239,7 +240,10 @@ async def ncr_stats(proje_id: Optional[str] = Query(None), user: dict = Depends(
 
 
 @router.put("/mek-ncr/{ncr_id}")
-async def update_ncr(ncr_id: str, payload: NcrUpdate, user: dict = Depends(get_current_user)):
+async def update_ncr(
+    ncr_id: str, payload: NcrUpdate, user: dict = Depends(get_current_user),
+    base_updated_at: Annotated[Optional[str], Query(description="Kaydın okunduğu andaki updated_at (çakışma kontrolü)")] = None,
+):
     require_permission(user, "mek_ncr_create")
     # Alan bazlı doğrulama
     allowed_durum = {"Acik", "Duzeltiliyor", "KontrolBekliyor", "Kapandi"}
@@ -255,6 +259,7 @@ async def update_ncr(ncr_id: str, payload: NcrUpdate, user: dict = Depends(get_c
     existing = await db.mek_uygunsuzluklar.find_one(flt)
     if not existing:
         raise HTTPException(404, "Uygunsuzluk bulunamadı")
+    cakisma_kontrol(existing, base_updated_at)
     now = datetime.now(timezone.utc).isoformat()
     upd = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None}
     for arr_k in ("tespit_fotograflari", "kapanis_fotograflari"):

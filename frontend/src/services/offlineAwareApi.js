@@ -45,6 +45,10 @@ export async function offlineAwareRequest({ method, url, data, entity, action, b
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     timeout: 15000,
   };
+  // Çevrimiçi düzenlemede de çakışma kontrolü: sunucu, kayıt bu değerden sonra değiştiyse 409 döner
+  if (base_updated_at !== undefined && base_updated_at !== null && !force) {
+    cfg.params = { base_updated_at };
+  }
 
   const writeLocal = async (op_id, status = 'pending') => {
     try {
@@ -93,6 +97,18 @@ export async function offlineAwareRequest({ method, url, data, entity, action, b
     const resp = await axios(cfg);
     return { queued: false, data: resp.data, status: resp.status };
   } catch (err) {
+    // 409: kayıt başka yerde değişmiş → değişiklik kaybolmasın, "Çakışma" olarak bekletilir ve
+    // çakışma ekranı açılır (Benimkini kullan / Sunucudakini kullan)
+    const ayrinti = err?.response?.data?.detail;
+    if (err?.response?.status === 409 && ayrinti?.code === 'CONFLICT' && entity && action) {
+      const op = await kuyruga();
+      const { markFailed } = await import('./offlineDB');
+      await markFailed(op.op_id, ayrinti.message || 'Çakışma', 'conflict', ayrinti.server_doc ?? null);
+      await writeLocal(op.op_id, 'conflict');
+      await refreshPendingCount();
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('ekipmaniz:cakisma'));
+      return { queued: true, conflict: true, op_id: op.op_id, status: 'conflict' };
+    }
     if (isNetworkError(err) && entity && action) {
       const op = await kuyruga();
       await writeLocal(op.op_id);

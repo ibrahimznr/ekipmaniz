@@ -52,6 +52,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/utils/api';
+import { offlineAwareRequest } from '@/services/offlineAwareApi';
 import { downloadExcel } from '@/utils/fileDownload';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
@@ -257,9 +258,24 @@ const MetrajCetveli = () => {
         id: row.id?.startsWith('temp-') ? null : row.id,
       }));
 
-      await api.put(`/metraj/${selectedCetvel.id}/bulk-update`, cleanedSatirlar);
-      toast.success('Metraj cetveli kaydedildi');
-      fetchCetvel(selectedCetvel.id);
+      // Cetvelin okunduğu andaki updated_at gönderilir: arada başka yerde kaydedildiyse 409 → çakışma ekranı
+      const sonuc = await offlineAwareRequest({
+        method: 'PUT',
+        url: `/metraj/${selectedCetvel.id}/bulk-update`,
+        entity: 'metraj_satirlar',
+        action: 'update',
+        base_updated_at: selectedCetvel.updated_at ?? null,
+        data: { id: selectedCetvel.id, satirlar: cleanedSatirlar },
+      });
+      if (sonuc.conflict) {
+        toast.warning('Cetvel başka yerde değiştirilmiş — hangi sürümün geçerli olacağını seçin');
+      } else if (sonuc.queued) {
+        // Önbellekten yeniden okumak ekrandaki düzenlemeleri geri alır; kuyruğa alındı, olduğu gibi bırak
+        toast.success('Çevrimdışı kaydedildi — internet gelince gönderilecek');
+      } else {
+        toast.success('Metraj cetveli kaydedildi');
+        fetchCetvel(selectedCetvel.id);
+      }
     } catch (error) {
       toast.error('Kaydetme işlemi başarısız');
       console.error(error);

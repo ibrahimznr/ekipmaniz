@@ -291,7 +291,8 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
           action: 'update',
           base_updated_at: rapor.updated_at || null,
         });
-        if (result.queued) toast.info('Kaydedildi – internet gelince gönderilecek.');
+        if (result.conflict) toast.warning('Rapor başka yerde değiştirilmiş — hangi sürümün geçerli olacağını seçin');
+        else if (result.queued) toast.info('Kaydedildi – internet gelince gönderilecek.');
         else toast.success('Rapor güncellendi');
       } else {
         // Create — client-side UUID her zaman

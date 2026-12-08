@@ -10,7 +10,7 @@
 import axios from 'axios';
 import {
   getPendingOps, removeOp, markFailed, countPendingOps, resetAuthBackoffForCurrentUser,
-  getPendingFilesForOp, removePendingFile, updateOpData,
+  getPendingFilesForOp, removePendingFile, updateOpData, cakismaliKayitAnahtarlari,
 } from './offlineDB';
 import { aktifSahip } from './oturumSahibi';
 import { oturumSuresiDoldu } from './oturumTemizligi';
@@ -133,8 +133,11 @@ async function runSync() {
 
   // Yalnız tekrar denenebilir op'ları seç (failed/conflict/forbidden/invalid → atla; next_retry_at geleceğe set ise atla)
   const now = Date.now();
+  // Çakışması çözülmemiş bir kayda ait sonraki işlemler de bekler; diğer kayıtlar gönderilmeye devam eder
+  const cakismali = cakismaliKayitAnahtarlari(pending);
   const retryable = pending.filter((op) =>
     (op.status === 'pending') &&
+    !(op.data?.id && cakismali.has(`${op.entity}|${op.data.id}`)) &&
     (!op.next_retry_at || new Date(op.next_retry_at).getTime() <= now)
   );
   if (retryable.length === 0) {
@@ -143,6 +146,7 @@ async function runSync() {
     return;
   }
 
+  let cakismaVar = false;
   try {
     for (let i = 0; i < retryable.length; i += BATCH_SIZE) {
       if (!oturumAyni()) break;
@@ -174,7 +178,7 @@ async function runSync() {
           entity: op.entity,
           action: op.action,
           data: op.data,
-          base_updated_at: op.base_updated_at || null,
+          base_updated_at: op.base_updated_at ?? null,
           force: !!op.force,
           client_ts: op.client_ts,
           owner_user_id: op.user_id, // sunucu, oturumdaki kullanıcıyla eşleşmezse reddeder
@@ -226,11 +230,14 @@ async function runSync() {
         } else {
           // conflict / forbidden / invalid / error → statüyü koru, retry yapma
           const kind = ['conflict', 'forbidden', 'invalid'].includes(r.status) ? r.status : 'failed';
-          await markFailed(r.op_id, r.detail || r.status, kind);
+          await markFailed(r.op_id, r.detail || r.status, kind, kind === 'conflict' ? (r.server_doc ?? null) : undefined);
+          if (kind === 'conflict') cakismaVar = true;
         }
       }
     }
     state.lastSyncAt = new Date().toISOString();
+    // Çakışma ekranı (CakismaCozucu) kendini açar
+    if (cakismaVar && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('ekipmaniz:cakisma'));
     try { localStorage.setItem('ekipmaniz_last_sync', state.lastSyncAt); } catch {}
   } catch (err) {
     state.lastError = err?.message || 'Sync başarısız';

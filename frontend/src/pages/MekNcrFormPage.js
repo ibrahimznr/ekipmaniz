@@ -109,10 +109,14 @@ export default function MekNcrFormPage() {
     setSaving(true);
     try {
       const sonuc = await gonder(id ? 'update' : 'create', doc);
-      if (sonuc.queued) {
+      if (sonuc.conflict) {
+        toast.warning('Bu NCR başka yerde değiştirilmiş — hangi sürümün geçerli olacağını seçin');
+      } else if (sonuc.queued) {
         toast.success('Çevrimdışı kaydedildi — internet gelince gönderilecek');
         nav('/mek/uygunsuzluk');
       } else if (id) {
+        // Yeni updated_at: aynı oturumdaki sonraki kayıt kendi değişikliğiyle çakışmasın
+        if (sonuc.data?.updated_at) setDoc((d) => ({ ...d, updated_at: sonuc.data.updated_at }));
         toast.success('Güncellendi');
       } else {
         toast.success(`Oluşturuldu: ${sonuc.data.uygunsuzluk_no}`);
@@ -144,6 +148,7 @@ export default function MekNcrFormPage() {
     setSaving(true);
     try {
       const sonuc = await gonder('update', { ...doc, durum: 'Kapandi' });
+      if (sonuc.conflict) { toast.warning('Bu NCR başka yerde değiştirilmiş — hangi sürümün geçerli olacağını seçin'); return; }
       toast.success(sonuc.queued ? 'Çevrimdışı kapatıldı — internet gelince gönderilecek' : 'Uygunsuzluk kapatıldı');
       nav('/mek/uygunsuzluk');
     } catch (e) { toast.error(e.response?.data?.detail || 'Kapatma hatası'); } finally { setSaving(false); }

@@ -105,7 +105,8 @@ export async function enqueueOp({ entity, action, data, base_updated_at, force, 
   const op = {
     op_id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `op-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     entity, action, data,
-    base_updated_at: base_updated_at || null,
+    // Kaydın okunduğu andaki updated_at ("" = kayıt yoktu; null = kontrol yok)
+    base_updated_at: base_updated_at ?? null,
     force: !!force,
     user_id: user_id ? String(user_id) : (sahip?.user_id || null),
     firma: sahip?.firma ?? null,
@@ -135,8 +136,11 @@ export async function coalescePendingOps({ entity, record_id }) {
     return;
   }
   const last = same[same.length - 1];
-  // Tek bir op'u koru: create varsa create, yoksa son update
-  const keeper = hasCreate ? { ...hasCreate, data: { ...hasCreate.data, ...last.data } } : last;
+  // Tek bir op'u koru: create varsa create, yoksa son update. Çakışma kontrolü için ilk okunan
+  // updated_at korunur (aradaki düzenlemeler aynı cihazda yapıldı).
+  const keeper = hasCreate
+    ? { ...hasCreate, data: { ...hasCreate.data, ...last.data } }
+    : { ...last, base_updated_at: same[0].base_updated_at ?? last.base_updated_at };
   for (const o of same) {
     if (o.op_id === keeper.op_id) continue;
     // Silinen op'a bağlı bekleyen dosyalar korunan op'a taşınır
@@ -244,15 +248,56 @@ export async function markSyncing(op_id) {
   }
 }
 
-export async function markFailed(op_id, error, statusKind) {
+export async function markFailed(op_id, error, statusKind, server_doc) {
   const db = await getDB();
   const op = await db.get(STORE, op_id);
   if (op) {
     op.status = statusKind || 'failed'; // 'failed'|'conflict'|'forbidden'|'invalid'
     op.last_error = String(error).slice(0, 500);
     op.next_retry_at = null;
+    if (server_doc !== undefined) op.server_doc = server_doc; // çakışmada sunucudaki güncel kayıt
     await db.put(STORE, op);
   }
+}
+
+/** Bir kayıt için çakışmada bekleyen işlem var mı? Varsa o kaydın sonraki işlemleri de bekler. */
+export function cakismaliKayitAnahtarlari(ops) {
+  return new Set(ops.filter((o) => o.status === 'conflict' && o.data?.id).map((o) => `${o.entity}|${o.data.id}`));
+}
+
+/**
+ * Çakışmayı çöz.
+ *  - 'benim': çakışan işlem ve aynı kayda sonradan eklenen bekleyen işlemler tek işlemde birleşir,
+ *    force=true ile yeniden kuyruğa girer (sunucudaki sürümün üstüne yazılır).
+ *  - 'sunucu': o kayda ait bütün yerel işlemler (ve bekleyen dosyaları) silinir; yerel kopya atılır.
+ */
+export async function cakismayiCoz(op_id, secim) {
+  const db = await getDB();
+  const op = await db.get(STORE, op_id);
+  if (!op) return;
+  const kayitId = op.data?.id;
+  const ayniKayit = kayitId
+    ? (await db.getAllFromIndex(STORE, 'by_entity', op.entity))
+        .filter((o) => o.op_id !== op_id && o.data?.id === kayitId && kullaniciyaAit(o))
+        .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+    : [];
+  if (secim === 'sunucu') {
+    for (const o of [op, ...ayniKayit]) await removeOp(o.op_id);
+    if (kayitId) { try { await db.delete(LOCAL_RECORDS, [op.entity, kayitId]); } catch { /* noop */ } }
+    return;
+  }
+  let data = { ...op.data };
+  for (const o of ayniKayit) {
+    data = { ...data, ...o.data };
+    for (const f of await db.getAllFromIndex(PENDING_FILES, 'by_op', o.op_id)) {
+      await db.put(PENDING_FILES, { ...f, op_id });
+    }
+    await db.delete(STORE, o.op_id);
+  }
+  await db.put(STORE, {
+    ...op, data, force: true, status: 'pending', next_retry_at: null, last_error: null,
+    cozuldu_at: new Date().toISOString(),
+  });
 }
 
 /** Uygulama açılışında stale 'syncing' op'ları 'pending'e çevir. */

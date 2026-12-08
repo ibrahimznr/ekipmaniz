@@ -2,7 +2,8 @@
 import io
 import uuid
 from datetime import datetime, timezone, timedelta
-from typing import List, Optional
+from typing import Annotated, List, Optional
+from services.cakisma import cakisma_kontrol
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response, StreamingResponse
@@ -207,6 +208,7 @@ def _key_match(payload) -> dict:
 async def upsert_kayit(
     payload: MekImalatUpsert,
     user: dict = Depends(get_current_user),
+    base_updated_at: Annotated[Optional[str], Query(description="Hücrenin okunduğu andaki updated_at; boş dize = hücre boştu")] = None,
 ):
     require_permission(user, "mek_imalat_create")
     if payload.durum not in IMALAT_DURUMLARI:
@@ -221,6 +223,7 @@ async def upsert_kayit(
     if scope:
         key["firma_adi"] = scope
     existing = await db.mek_imalat_kayitlari.find_one(key)
+    cakisma_kontrol(existing, base_updated_at)
     actor = user.get("username") or user.get("email")
 
     gecmis_entry = {

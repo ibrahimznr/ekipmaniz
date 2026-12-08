@@ -1,7 +1,8 @@
-from fastapi import APIRouter, HTTPException, Depends, Request
+from fastapi import APIRouter, HTTPException, Depends, Request, Query
 from fastapi.responses import StreamingResponse, Response
 from pydantic import BaseModel
-from typing import List, Optional
+from typing import Annotated, List, Optional
+from services.cakisma import cakisma_kontrol
 from datetime import datetime, timezone
 from pathlib import Path
 import io
@@ -273,7 +274,8 @@ async def duplicate_rapor(rapor_id: str, current_user: dict = Depends(get_curren
 async def update_rapor(
     rapor_id: str,
     rapor_update: RaporUpdate,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user),
+    base_updated_at: Annotated[Optional[str], Query(description="Raporun okunduğu andaki updated_at (çakışma kontrolü)")] = None,
 ):
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Rapor düzenleme yetkiniz yok")
@@ -285,6 +287,7 @@ async def update_rapor(
     rapor = await db.raporlar.find_one(scope, {"_id": 0})
     if not rapor:
         raise HTTPException(status_code=404, detail="Rapor bulunamadı")
+    cakisma_kontrol(rapor, base_updated_at)
 
     update_data = {k: v for k, v in rapor_update.model_dump().items() if v is not None}
 

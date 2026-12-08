@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from database import db
 from utils import generate_rapor_no
 from services.permissions import apply_firma_scope, require_permission, require_write_firma
+from services.cakisma import cakisma_var
 
 
 class ServiceError(Exception):
@@ -137,7 +138,7 @@ async def update_rapor_from_dict(
         raise ServiceError("invalid", "Rapor bulunamadi")
 
     if not force and base_updated_at:
-        if existing.get("updated_at") and str(existing["updated_at"]) != base_updated_at:
+        if cakisma_var(existing, base_updated_at):
             existing.pop("_id", None)
             raise ServiceError("conflict", "sunucudaki updated_at farkli", server_doc=existing)
 

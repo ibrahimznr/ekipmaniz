@@ -3,10 +3,11 @@ Metraj Cetveli Router - Bill of Quantities (BOQ) Module
 CRUD operations and Excel export for metraj data
 """
 
-from fastapi import APIRouter, HTTPException, Depends, Query
+from fastapi import APIRouter, HTTPException, Depends, Query, Body
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from typing import List, Optional, Dict, Any
+from typing import Annotated, List, Optional, Dict, Any, Union
+from services.cakisma import cakisma_kontrol
 from datetime import datetime, timezone
 from bson import ObjectId
 import io
@@ -429,14 +430,23 @@ async def duplicate_satir(
 @router.put("/{cetvel_id}/bulk-update", response_model=dict)
 async def bulk_update_satirlar(
     cetvel_id: str,
-    satirlar: List[dict],
-    current_user: dict = Depends(get_current_user)
+    satirlar: Union[List[dict], Dict[str, Any]] = Body(...),
+    current_user: dict = Depends(get_current_user),
+    base_updated_at: Annotated[Optional[str], Query(description="Cetvelin okunduğu andaki updated_at (çakışma kontrolü)")] = None,
 ):
-    """Bulk update all rows at once (for frontend table sync)"""
+    """Bulk update all rows at once (for frontend table sync).
+
+    Gövde satır listesi ya da çevrimdışı kuyruk biçiminde {"id": ..., "satirlar": [...]} olabilir.
+    """
+    if isinstance(satirlar, dict):
+        satirlar = satirlar.get("satirlar")
+        if not isinstance(satirlar, list):
+            raise HTTPException(status_code=422, detail="satirlar listesi zorunlu")
     
     cetvel = await db.metraj_cetvelleri.find_one(apply_firma_scope({"id": cetvel_id}, current_user))
     if not cetvel:
         raise HTTPException(status_code=404, detail="Metraj cetveli bulunamadı")
+    cakisma_kontrol(cetvel, base_updated_at)
     
     # Process all rows
     processed_satirlar = []
@@ -462,10 +472,12 @@ async def bulk_update_satirlar(
         }
     )
     
+    guncel = await db.metraj_cetvelleri.find_one({"id": cetvel_id}, {"_id": 0, "updated_at": 1})
     return {
         "message": f"{len(processed_satirlar)} satır güncellendi",
         "genel_toplam": genel_toplam,
-        "genel_agirlik": genel_agirlik
+        "genel_agirlik": genel_agirlik,
+        "updated_at": (guncel or {}).get("updated_at"),
     }
 
 
