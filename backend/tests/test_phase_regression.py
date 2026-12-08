@@ -331,9 +331,9 @@ class TestIsolation:
         assert insp.get(f"{BASE_URL}/api/mek/onay-dosyalari/{STATE['dosya_id']}/excel/export").status_code == 404
 
     def test_inspector_cannot_write(self, insp):
-        # inspector has no *_create perms -> 403
-        assert insp.delete(f"{BASE_URL}/api/mek/bloklar/{STATE['blok_id']}").status_code == 403
-        assert insp.put(f"{BASE_URL}/api/mek-ncr/{STATE['ncr_id']}", json={"durum": "Acik"}).status_code == 403
+        # yetki yok (403) ya da kayıt başka firmanın olduğu için görünmüyor (404); ikisinde de yazma olmaz
+        assert insp.delete(f"{BASE_URL}/api/mek/bloklar/{STATE['blok_id']}").status_code in (403, 404)
+        assert insp.put(f"{BASE_URL}/api/mek-ncr/{STATE['ncr_id']}", json={"durum": "Acik"}).status_code in (403, 404)
         # başka firmanın projesi: proje görünmediği için 404 (yetki kontrolünden önce) ya da 403
         assert insp.post(f"{BASE_URL}/api/mek/onay-dosyalari", json={"proje_id": PROJE, "dosya_adi": "TEST_x"}).status_code in (403, 404)
 
