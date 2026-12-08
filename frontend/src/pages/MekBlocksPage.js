@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import Layout from '@/components/Layout';
 import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
+import OnbellekRozeti from '@/components/OnbellekRozeti';
+import OnlineOnlyButton from '@/components/OnlineOnlyButton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -46,7 +49,7 @@ export default function BlocksPage() {
 
   const loadProjects = async () => {
     try {
-      const r = await axios.get(`${API}/api/projeler`, { headers: authHeader() });
+      const r = await cachedGet('/api/projeler');
       setProjeler(r.data || []);
       if (r.data?.length) setProjectId(r.data[0].id);
     } catch (e) { toast.error('Projeler yüklenemedi'); }
@@ -55,7 +58,7 @@ export default function BlocksPage() {
   const loadBloks = async () => {
     setLoading(true);
     try {
-      const r = await axios.get(`${API}/api/mek/bloklar`, { params: { proje_id: projectId }, headers: authHeader() });
+      const r = await cachedGet('/api/mek/bloklar', { params: { proje_id: projectId } });
       setBloklar(r.data || []);
     } catch (e) { toast.error('Bloklar yüklenemedi'); }
     finally { setLoading(false); }
@@ -154,6 +157,7 @@ export default function BlocksPage() {
         <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold flex items-center gap-2"><Building2 className="h-6 w-6 text-cyan-700" />Mekanik — Bloklar & Katlar</h1>
+            <OnbellekRozeti />
             <p className="text-sm text-muted-foreground">Projenin bloklarını, katlarını ve dairelerini tanımla. Aynı tip blokları hızlıca çoğalt.</p>
           </div>
           <div className="flex items-center gap-2">
@@ -163,7 +167,7 @@ export default function BlocksPage() {
                 {projeler.map(p => <SelectItem key={p.id} value={p.id}>{p.proje_adi || p.adi || p.ad}</SelectItem>)}
               </SelectContent>
             </Select>
-            <Button onClick={openCreate} disabled={!projectId} data-testid="new-blok-btn"><Plus className="h-4 w-4 mr-1" />Yeni Blok</Button>
+            <OnlineOnlyButton onClick={openCreate} disabled={!projectId} data-testid="new-blok-btn"><Plus className="h-4 w-4 mr-1" />Yeni Blok</OnlineOnlyButton>
           </div>
         </div>
 
@@ -182,8 +186,8 @@ export default function BlocksPage() {
                         <div className="text-xs text-muted-foreground">{b.blok_tipi || '-'}</div>
                       </div>
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="sm" onClick={() => openEdit(b)} data-testid={`edit-blok-${b.blok_adi}`}><Edit className="h-4 w-4" /></Button>
-                        <Button variant="ghost" size="sm" onClick={() => deleteBlok(b)} data-testid={`del-blok-${b.blok_adi}`}><Trash2 className="h-4 w-4 text-red-600" /></Button>
+                        <OnlineOnlyButton variant="ghost" size="sm" onClick={() => openEdit(b)} data-testid={`edit-blok-${b.blok_adi}`}><Edit className="h-4 w-4" /></OnlineOnlyButton>
+                        <OnlineOnlyButton variant="ghost" size="sm" onClick={() => deleteBlok(b)} data-testid={`del-blok-${b.blok_adi}`}><Trash2 className="h-4 w-4 text-red-600" /></OnlineOnlyButton>
                       </div>
                     </div>
                     <div className="mt-2 flex items-center gap-2 text-xs">
@@ -248,7 +252,7 @@ export default function BlocksPage() {
                   </div>
                   <div><Label className="text-xs">Normal Kat</Label><Input type="number" value={tmpl.normal} onChange={e => setTmpl(t => ({ ...t, normal: parseInt(e.target.value) || 0 }))} data-testid="tmpl-normal" /></div>
                   <div><Label className="text-xs">Kat Yüks. (m)</Label><Input type="number" step="0.01" value={tmpl.kat_yuksekligi} onChange={e => setTmpl(t => ({ ...t, kat_yuksekligi: parseFloat(e.target.value) || 0 }))} data-testid="tmpl-kat-yuk" /></div>
-                  <Button type="button" onClick={generateFloors} variant="outline" data-testid="tmpl-generate-btn">Katları Üret</Button>
+                  <OnlineOnlyButton type="button" onClick={generateFloors} variant="outline" data-testid="tmpl-generate-btn">Katları Üret</OnlineOnlyButton>
                 </CardContent>
               </Card>
 
@@ -311,7 +315,7 @@ export default function BlocksPage() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setOpen(false)} data-testid="blok-cancel">İptal</Button>
-              <Button onClick={saveBlok} data-testid="blok-save">Kaydet</Button>
+              <OnlineOnlyButton onClick={saveBlok} data-testid="blok-save">Kaydet</OnlineOnlyButton>
             </DialogFooter>
           </DialogContent>
         </Dialog>

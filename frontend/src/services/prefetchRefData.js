@@ -20,6 +20,40 @@ const GROUPS = [
   { key: 'permissions',             url: '/api/auth/me/permissions',        label: 'Yetkilerim' },
 ];
 
+// Mekanik Tesisat: proje bazlı listeler. Sayfaların cachedGet çağrılarıyla AYNI adres ve parametreler
+// kullanılır (önbellek anahtarı kullanıcı|firma|url|params) ki şantiyede çevrimdışı açılabilsin.
+const MEK_PROJE_GRUPLARI = [
+  { key: 'mek_bloklar',      url: '/api/mek/bloklar',              label: 'Bloklar ve katlar' },
+  { key: 'mek_paftalar',     url: '/api/mek/paftalar',             label: 'Pafta listesi' },
+  { key: 'mek_onay',         url: '/api/mek/onay-dosyalari',       label: 'Malzeme onay listesi' },
+  { key: 'mek_is_kalemleri', url: '/api/mek-imalat/is-kalemleri',  label: 'İmalat iş kalemleri' },
+  { key: 'mek_imalat',       url: '/api/mek-imalat/kayitlar',      label: 'İmalat kayıtları' },
+  { key: 'mek_ncr',          url: '/api/mek-ncr',                  label: 'Uygunsuzluklar' },
+];
+const MEK_EN_FAZLA_PROJE = 10;
+
+/** Mekanik izni olan kullanıcı için projelerin listelerini önbelleğe indir. */
+async function mekOnbellekle(results) {
+  let projeler = [];
+  try {
+    const r = await cachedGet('/api/projeler');
+    projeler = Array.isArray(r.data) ? r.data.slice(0, MEK_EN_FAZLA_PROJE) : [];
+  } catch { return; }
+  for (const g of MEK_PROJE_GRUPLARI) {
+    let tamam = 0; let hata = null;
+    for (const p of projeler) {
+      try {
+        await cachedGet(g.url, { params: { proje_id: p.id } });
+        tamam += 1;
+      } catch (e) {
+        // 403: bu modüle yetki yok → sessizce geç
+        if (e?.response?.status !== 403) hata = String(e).slice(0, 120);
+      }
+    }
+    results.push({ key: g.key, label: g.label, ok: !hata, count: tamam, at: new Date().toISOString(), ...(hata ? { error: hata } : {}) });
+  }
+}
+
 const LAST_PREFETCH_KEY = 'ekipmaniz_last_prefetch';
 const TTL_MINUTES = 30;
 
@@ -46,6 +80,7 @@ export async function prefetchAll({ force = false, onProgress = null } = {}) {
       try { onProgress(results.length / GROUPS.length, g.label); } catch {}
     }
   }
+  await mekOnbellekle(results);
   localStorage.setItem(LAST_PREFETCH_KEY, String(Date.now()));
   localStorage.setItem('ekipmaniz_prefetch_results', JSON.stringify(results).slice(0, 20_000));
   return { skipped: false, results };

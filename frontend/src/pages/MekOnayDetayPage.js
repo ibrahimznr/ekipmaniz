@@ -7,6 +7,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
+import OnbellekRozeti from '@/components/OnbellekRozeti';
+import OnlineOnlyButton from '@/components/OnlineOnlyButton';
 import { toast } from 'sonner';
 import Layout from '@/components/Layout';
 import { Button } from '@/components/ui/button';
@@ -69,7 +72,7 @@ export default function MekOnayDetayPage() {
   const load = async () => {
     setLoading(true);
     try {
-      const { data } = await axios.get(`${API}/api/mek/onay-dosyalari/${id}`, { headers: authHeader() });
+      const { data } = await cachedGet(`/api/mek/onay-dosyalari/${id}`, { tekil: true });
       setDosya(data);
       setHeader({
         dosya_adi: data.dosya_adi || '',
@@ -283,6 +286,7 @@ export default function MekOnayDetayPage() {
           </Button>
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-gray-900 break-words">{dosya.dosya_adi}</h1>
+            <OnbellekRozeti />
             <p className="text-xs text-gray-500">
               {dosya.sunum_yazisi?.sayi ? `Sunum: ${dosya.sunum_yazisi.sayi}` : '—'}
               {dosya.sunum_yazisi?.tarih ? ` · ${dosya.sunum_yazisi.tarih}` : ''}
@@ -291,9 +295,9 @@ export default function MekOnayDetayPage() {
           </div>
           <div className="ml-auto flex items-center gap-2 flex-wrap">
             <Badge className={`${DURUM_RENK[dosya.durum] || ''} border`}>{dosya.durum}</Badge>
-            <Button size="sm" variant="outline" onClick={() => setEditHeader(true)} data-testid="btn-duzenle">
+            <OnlineOnlyButton size="sm" variant="outline" onClick={() => setEditHeader(true)} data-testid="btn-duzenle">
               <Save className="h-4 w-4 mr-1" />Bilgileri Düzenle
-            </Button>
+            </OnlineOnlyButton>
           </div>
         </div>
 
@@ -307,38 +311,38 @@ export default function MekOnayDetayPage() {
         {/* Aksiyon çubuğu */}
         <Card>
           <CardContent className="p-3 flex flex-wrap gap-2 items-center">
-            <Button size="sm" variant="outline" onClick={downloadTemplate} data-testid="btn-sablon">
+            <OnlineOnlyButton size="sm" variant="outline" onClick={downloadTemplate} data-testid="btn-sablon">
               <Download className="h-4 w-4 mr-1" />Şablon İndir
-            </Button>
+            </OnlineOnlyButton>
             <input ref={excelFileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={(e) => {
               const f = e.target.files?.[0]; if (!f) return;
               const replace = window.confirm('Mevcut kalemleri silip baştan içeri aktarmak için "Tamam". Eklemeye devam etmek için "Vazgeç".');
               importExcel(f, replace);
               e.target.value = '';
             }} />
-            <Button size="sm" onClick={() => excelFileRef.current?.click()} data-testid="btn-import-excel">
+            <OnlineOnlyButton size="sm" onClick={() => excelFileRef.current?.click()} data-testid="btn-import-excel">
               <Upload className="h-4 w-4 mr-1" />Excel İçe Aktar
-            </Button>
-            <Button size="sm" variant="outline" onClick={exportExcel} data-testid="btn-export-excel">
+            </OnlineOnlyButton>
+            <OnlineOnlyButton size="sm" variant="outline" onClick={exportExcel} data-testid="btn-export-excel">
               <FileSpreadsheet className="h-4 w-4 mr-1" />Excel Dışa Aktar
-            </Button>
+            </OnlineOnlyButton>
             <div className="h-6 w-px bg-gray-200 mx-1" />
             <input ref={onayPdfRef} type="file" accept="application/pdf" className="hidden" onChange={(e) => {
               const f = e.target.files?.[0]; uploadOnayPdf(f); e.target.value = '';
             }} />
-            <Button size="sm" variant="outline" onClick={() => onayPdfRef.current?.click()} data-testid="btn-upload-onay-pdf">
+            <OnlineOnlyButton size="sm" variant="outline" onClick={() => onayPdfRef.current?.click()} data-testid="btn-upload-onay-pdf">
               <FileUp className="h-4 w-4 mr-1" />Onay Yazısı PDF Yükle
-            </Button>
+            </OnlineOnlyButton>
             {dosya.onay_yazisi?.pdf_storage_path && (
-              <Button size="sm" variant="outline" onClick={viewOnayPdf} data-testid="btn-view-onay-pdf">
+              <OnlineOnlyButton size="sm" variant="outline" onClick={viewOnayPdf} data-testid="btn-view-onay-pdf">
                 <FileTextIco className="h-4 w-4 mr-1" />Onay PDF Görüntüle
-              </Button>
+              </OnlineOnlyButton>
             )}
             <div className="ml-auto flex items-center gap-2">
               <Button size="sm" variant="ghost" onClick={load}><RefreshCw className="h-4 w-4 mr-1" />Yenile</Button>
-              <Button size="sm" onClick={() => setNewKalemOpen(true)} data-testid="btn-yeni-kalem">
+              <OnlineOnlyButton size="sm" onClick={() => setNewKalemOpen(true)} data-testid="btn-yeni-kalem">
                 <Plus className="h-4 w-4 mr-1" />Kalem Ekle
-              </Button>
+              </OnlineOnlyButton>
             </div>
           </CardContent>
         </Card>
@@ -413,17 +417,17 @@ export default function MekOnayDetayPage() {
                         <td className="px-2 py-2">
                           <div className="flex items-center gap-1">
                             {m.belge_pdf_storage_path && (
-                              <Button size="icon" variant="ghost" className="h-7 w-7" title="Belgeyi görüntüle" onClick={() => viewMarkaBelgesi(k.id, m.sira)} data-testid={`btn-view-belge-${k.id}-${m.sira}`}>
+                              <OnlineOnlyButton size="icon" variant="ghost" className="h-7 w-7" title="Belgeyi görüntüle" onClick={() => viewMarkaBelgesi(k.id, m.sira)} data-testid={`btn-view-belge-${k.id}-${m.sira}`}>
                                 <FileTextIco className="h-4 w-4" />
-                              </Button>
+                              </OnlineOnlyButton>
                             )}
-                            <Button size="icon" variant="ghost" className="h-7 w-7" title="Belge yükle/yenile" onClick={() => openBelgeDialog(k.id, m.sira, m)} data-testid={`btn-upload-belge-${k.id}-${m.sira}`}>
+                            <OnlineOnlyButton size="icon" variant="ghost" className="h-7 w-7" title="Belge yükle/yenile" onClick={() => openBelgeDialog(k.id, m.sira, m)} data-testid={`btn-upload-belge-${k.id}-${m.sira}`}>
                               <Paperclip className="h-4 w-4" />
-                            </Button>
+                            </OnlineOnlyButton>
                             {idx === 0 && (
-                              <Button size="icon" variant="ghost" className="h-7 w-7 text-red-600 hover:bg-red-50" title="Kalemi sil" onClick={() => deleteKalem(k.id)} data-testid={`btn-sil-kalem-${k.id}`}>
+                              <OnlineOnlyButton size="icon" variant="ghost" className="h-7 w-7 text-red-600 hover:bg-red-50" title="Kalemi sil" onClick={() => deleteKalem(k.id)} data-testid={`btn-sil-kalem-${k.id}`}>
                                 <Trash2 className="h-4 w-4" />
-                              </Button>
+                              </OnlineOnlyButton>
                             )}
                           </div>
                         </td>
@@ -480,7 +484,7 @@ export default function MekOnayDetayPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditHeader(false)}>Vazgeç</Button>
-            <Button onClick={saveHeader} disabled={saving} data-testid="btn-dosya-kaydet">{saving ? 'Kaydediliyor...' : 'Kaydet'}</Button>
+            <OnlineOnlyButton onClick={saveHeader} disabled={saving} data-testid="btn-dosya-kaydet">{saving ? 'Kaydediliyor...' : 'Kaydet'}</OnlineOnlyButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -502,9 +506,9 @@ export default function MekOnayDetayPage() {
             <input ref={belgeFileRef} type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => {
               const f = e.target.files?.[0]; uploadMarkaBelgesi(f); e.target.value = '';
             }} />
-            <Button className="w-full" onClick={() => belgeFileRef.current?.click()} data-testid="btn-belge-sec">
+            <OnlineOnlyButton className="w-full" onClick={() => belgeFileRef.current?.click()} data-testid="btn-belge-sec">
               <Upload className="h-4 w-4 mr-1" />PDF/Resim Seç ve Yükle
-            </Button>
+            </OnlineOnlyButton>
           </div>
         </DialogContent>
       </Dialog>
@@ -545,7 +549,7 @@ export default function MekOnayDetayPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setNewKalemOpen(false)}>Vazgeç</Button>
-            <Button onClick={createKalem} data-testid="btn-kalem-ekle">Ekle</Button>
+            <OnlineOnlyButton onClick={createKalem} data-testid="btn-kalem-ekle">Ekle</OnlineOnlyButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

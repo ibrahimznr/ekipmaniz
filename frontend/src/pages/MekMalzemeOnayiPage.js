@@ -8,6 +8,9 @@
 import React, { useEffect, useState } from 'react';
 import Layout from '@/components/Layout';
 import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
+import OnbellekRozeti from '@/components/OnbellekRozeti';
+import OnlineOnlyButton from '@/components/OnlineOnlyButton';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -49,7 +52,7 @@ export default function MekMalzemeOnayiPage() {
 
   const loadProjects = async () => {
     try {
-      const { data } = await axios.get(`${API}/api/projeler`, { headers: authHeader() });
+      const { data } = await cachedGet('/api/projeler');
       setProjeler(data || []);
       if (data?.length && !projectId) setProjectId(data[0].id);
     } catch (e) { toast.error('Projeler alınamadı'); }
@@ -61,7 +64,7 @@ export default function MekMalzemeOnayiPage() {
       const params = { proje_id: projectId };
       if (durum !== '__all__') params.durum = durum;
       if (q) params.q = q;
-      const { data } = await axios.get(`${API}/api/mek/onay-dosyalari`, { headers: authHeader(), params });
+      const { data } = await cachedGet('/api/mek/onay-dosyalari', { params: params });
       setItems(data || []);
     } catch (e) {
       toast.error(e.response?.data?.detail || 'Onay dosyaları alınamadı');
@@ -108,6 +111,7 @@ export default function MekMalzemeOnayiPage() {
             </div>
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Malzeme Onayı</h1>
+              <OnbellekRozeti />
               <p className="text-sm text-gray-500">TOKİ Malzeme Öneri ve Onay Formları — dosya listesi</p>
             </div>
           </div>
@@ -116,10 +120,10 @@ export default function MekMalzemeOnayiPage() {
               <FileCheck2 className="h-4 w-4 mr-2" />
               Belge Takibi
             </Button>
-            <Button onClick={() => setCreateOpen(true)} data-testid="btn-yeni-onay-dosyasi">
+            <OnlineOnlyButton onClick={() => setCreateOpen(true)} data-testid="btn-yeni-onay-dosyasi">
               <Plus className="h-4 w-4 mr-2" />
               Yeni Onay Dosyası
-            </Button>
+            </OnlineOnlyButton>
           </div>
         </div>
 
@@ -190,9 +194,9 @@ export default function MekMalzemeOnayiPage() {
                     <Button size="sm" variant="outline" onClick={() => nav(`/mek/onay/${it.id}`)} className="flex-1" data-testid={`btn-detay-${it.id}`}>
                       <Eye className="h-4 w-4 mr-2" />Detay
                     </Button>
-                    <Button size="sm" variant="outline" className="text-red-600 border-red-200 hover:bg-red-50" onClick={() => handleDelete(it.id)} data-testid={`btn-sil-${it.id}`}>
+                    <OnlineOnlyButton size="sm" variant="outline" className="text-red-600 border-red-200 hover:bg-red-50" onClick={() => handleDelete(it.id)} data-testid={`btn-sil-${it.id}`}>
                       <Trash2 className="h-4 w-4" />
-                    </Button>
+                    </OnlineOnlyButton>
                   </div>
                 </CardContent>
               </Card>
@@ -226,7 +230,7 @@ export default function MekMalzemeOnayiPage() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setCreateOpen(false)}>Vazgeç</Button>
-              <Button onClick={handleCreate} data-testid="btn-olustur">Oluştur</Button>
+              <OnlineOnlyButton onClick={handleCreate} data-testid="btn-olustur">Oluştur</OnlineOnlyButton>
             </DialogFooter>
           </DialogContent>
         </Dialog>

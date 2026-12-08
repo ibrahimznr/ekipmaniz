@@ -7,6 +7,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
+import OnbellekRozeti from '@/components/OnbellekRozeti';
+import OnlineOnlyButton from '@/components/OnlineOnlyButton';
+import useOnlineStatus from '@/hooks/useOnlineStatus';
 import Layout from '@/components/Layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,6 +30,7 @@ const authHeader = () => {
 };
 
 export default function MekMahalListesiPage() {
+  const cevrimici = useOnlineStatus(); // dosya içe aktarma yalnızca çevrimiçi
   const [projeler, setProjeler] = useState([]);
   const [projeId, setProjeId] = useState('');
   const [rows, setRows] = useState([]);
@@ -38,7 +43,7 @@ export default function MekMahalListesiPage() {
   useEffect(() => {
     (async () => {
       try {
-        const r = await axios.get(`${API}/api/projeler`, { headers: authHeader() });
+        const r = await cachedGet('/api/projeler');
         const list = Array.isArray(r.data) ? r.data : [];
         setProjeler(list);
         if (list.length) setProjeId(list[0].id);
@@ -50,7 +55,7 @@ export default function MekMahalListesiPage() {
     if (!projeId) return;
     setLoading(true);
     try {
-      const r = await axios.get(`${API}/api/mek/mahal-maddeleri?proje_id=${projeId}`, { headers: authHeader() });
+      const r = await cachedGet(`/api/mek/mahal-maddeleri?proje_id=${projeId}`);
       setRows(r.data || []);
     } catch (e) {
       toast.error(e.response?.data?.detail || 'Liste alınamadı');
@@ -149,6 +154,7 @@ export default function MekMahalListesiPage() {
             <FolderOpen className="h-6 w-6 text-emerald-700" />
             Mahal Listesi
           </h1>
+          <OnbellekRozeti />
           <div className="flex-1" />
           <Select value={projeId} onValueChange={setProjeId}>
             <SelectTrigger className="w-64" data-testid="mahal-proje-select"><SelectValue placeholder="Proje seçin" /></SelectTrigger>
@@ -176,13 +182,13 @@ export default function MekMahalListesiPage() {
                 <input type="checkbox" checked={replaceMode} onChange={e => setReplaceMode(e.target.checked)} data-testid="mahal-replace" />
                 Mevcut maddeleri silip yeniden oluştur
               </label>
-              <label className="inline-flex">
-                <input type="file" accept=".docx" className="hidden" onChange={handleUpload} data-testid="mahal-docx-input" id="mahal-docx-input" />
+              <label className={`inline-flex ${cevrimici ? '' : 'opacity-50 cursor-not-allowed'}`} title={cevrimici ? undefined : 'İnternet gerekli'}>
+                <input type="file" accept=".docx" className="hidden" onChange={handleUpload} disabled={!cevrimici} data-testid="mahal-docx-input" id="mahal-docx-input" />
                 <Button asChild size="sm" data-testid="mahal-docx-btn">
                   <span><Upload className="h-4 w-4 mr-1" />.docx Yükle</span>
                 </Button>
               </label>
-              <Button variant="outline" size="sm" onClick={openNew} data-testid="mahal-new-btn"><Plus className="h-4 w-4 mr-1" />Manuel Ekle</Button>
+              <OnlineOnlyButton variant="outline" size="sm" onClick={openNew} data-testid="mahal-new-btn"><Plus className="h-4 w-4 mr-1" />Manuel Ekle</OnlineOnlyButton>
             </div>
           </CardContent>
         </Card>
@@ -213,8 +219,8 @@ export default function MekMahalListesiPage() {
                     </div>
                     {r.aciklama && <div className="text-xs text-slate-500 whitespace-pre-wrap mt-0.5">{r.aciklama}</div>}
                   </div>
-                  <Button size="sm" variant="ghost" onClick={() => openEdit(r)} data-testid={`mahal-edit-${r.id}`}><Pencil className="h-3.5 w-3.5" /></Button>
-                  <Button size="sm" variant="ghost" className="text-red-600" onClick={() => removeRow(r)} data-testid={`mahal-del-${r.id}`}><Trash2 className="h-3.5 w-3.5" /></Button>
+                  <OnlineOnlyButton size="sm" variant="ghost" onClick={() => openEdit(r)} data-testid={`mahal-edit-${r.id}`}><Pencil className="h-3.5 w-3.5" /></OnlineOnlyButton>
+                  <OnlineOnlyButton size="sm" variant="ghost" className="text-red-600" onClick={() => removeRow(r)} data-testid={`mahal-del-${r.id}`}><Trash2 className="h-3.5 w-3.5" /></OnlineOnlyButton>
                 </div>
               ))}
             </CardContent>
@@ -263,7 +269,7 @@ export default function MekMahalListesiPage() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={closeDialog}>İptal</Button>
-              <Button onClick={saveDialog} data-testid="mahal-save">{dialog?.mode === 'new' ? 'Ekle' : 'Kaydet'}</Button>
+              <OnlineOnlyButton onClick={saveDialog} data-testid="mahal-save">{dialog?.mode === 'new' ? 'Ekle' : 'Kaydet'}</OnlineOnlyButton>
             </DialogFooter>
           </DialogContent>
         </Dialog>

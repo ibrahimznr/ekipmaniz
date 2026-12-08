@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
+import OnbellekRozeti from '@/components/OnbellekRozeti';
+import OnlineOnlyButton from '@/components/OnlineOnlyButton';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,15 +34,15 @@ export default function MekTestlerPage() {
 
   useEffect(() => { (async () => {
     const [p, s] = await Promise.all([
-      axios.get(`${API}/projeler`, auth()),
-      axios.get(`${API}/mek-test/sablonlar`, auth()),
+      cachedGet('/api/projeler'),
+      cachedGet('/api/mek-test/sablonlar'),
     ]);
     setProjects(p.data || []); setSablonlar(s.data || []);
     if ((p.data || []).length) setProjeId(p.data[0].id);
   })(); }, []);
 
   useEffect(() => { if (!proje_id) return; (async () => {
-    const r = await axios.get(`${API}/mek/bloklar`, { params: { proje_id }, ...auth() });
+    const r = await cachedGet('/api/mek/bloklar', { params: { proje_id } });
     setBloklar(r.data || []);
   })(); }, [proje_id]);
 
@@ -49,7 +52,7 @@ export default function MekTestlerPage() {
     try {
       const params = { proje_id };
       if (blok_id) params.blok_id = blok_id;
-      const r = await axios.get(`${API}/mek-test/kayitlar`, { params, ...auth() });
+      const r = await cachedGet('/api/mek-test/kayitlar', { params: params });
       setRows(r.data || []);
     } finally { setLoading(false); }
   };
@@ -103,9 +106,10 @@ export default function MekTestlerPage() {
       <div className="space-y-4 p-4" data-testid="testler-page">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h1 className="text-2xl font-bold">Testler</h1>
+          <OnbellekRozeti />
           <div className="flex gap-2">
-            <Button variant="outline" onClick={downloadBlokPdf} disabled={!blok_id} data-testid="blok-test-pdf"><Download className="h-4 w-4 mr-1" />Blok Tutanak PDF</Button>
-            <Button variant="outline" onClick={() => setBulkOpen(true)} data-testid="bulk-test-btn"><Layers className="h-4 w-4 mr-1" />Toplu (Kat)</Button>
+            <OnlineOnlyButton variant="outline" onClick={downloadBlokPdf} disabled={!blok_id} data-testid="blok-test-pdf"><Download className="h-4 w-4 mr-1" />Blok Tutanak PDF</OnlineOnlyButton>
+            <OnlineOnlyButton variant="outline" onClick={() => setBulkOpen(true)} data-testid="bulk-test-btn"><Layers className="h-4 w-4 mr-1" />Toplu (Kat)</OnlineOnlyButton>
             <Button onClick={() => nav(`/mek/test/yeni?proje=${proje_id}`)} data-testid="new-test-btn"><Plus className="h-4 w-4 mr-1" />Yeni Test</Button>
           </div>
         </div>
@@ -142,11 +146,11 @@ export default function MekTestlerPage() {
                           <td className="p-2"><Badge className={sonucRenk(r.sonuc)}>{r.sonuc || 'Beklemede'}</Badge></td>
                           <td className="p-2 flex gap-1">
                             <Button size="sm" variant="outline" onClick={() => nav(`/mek/test/${r.id}`)} data-testid={`test-edit-${r.id}`}>Aç</Button>
-                            <Button size="sm" variant="outline" onClick={() => downloadTestPdf(r.id)}><Download className="h-3 w-3" /></Button>
+                            <OnlineOnlyButton size="sm" variant="outline" onClick={() => downloadTestPdf(r.id)}><Download className="h-3 w-3" /></OnlineOnlyButton>
                             {r.sonuc === 'UygunDegil' && (
-                              <Button size="sm" variant="destructive" onClick={() => toNcr(r.id)} data-testid={`test-to-ncr-${r.id}`}>
+                              <OnlineOnlyButton size="sm" variant="destructive" onClick={() => toNcr(r.id)} data-testid={`test-to-ncr-${r.id}`}>
                                 <AlertCircle className="h-3 w-3 mr-1" />NCR
-                              </Button>
+                              </OnlineOnlyButton>
                             )}
                           </td>
                         </tr>
@@ -188,7 +192,7 @@ export default function MekTestlerPage() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setBulkOpen(false)}>İptal</Button>
-              <Button onClick={createBulk} data-testid="bulk-create-btn">Oluştur</Button>
+              <OnlineOnlyButton onClick={createBulk} data-testid="bulk-create-btn">Oluştur</OnlineOnlyButton>
             </DialogFooter>
           </DialogContent>
         </Dialog>

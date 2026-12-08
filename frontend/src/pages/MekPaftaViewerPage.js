@@ -1,5 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { cachedGet } from '@/services/offlineReadApi';
+import OnlineOnlyButton from '@/components/OnlineOnlyButton';
 import Layout from '@/components/Layout';
 import axios from 'axios';
 import { Document, Page, pdfjs } from 'react-pdf';
@@ -36,6 +38,7 @@ const DURUM_COLORS = {
 export default function MekPaftaViewerPage() {
   const { id } = useParams();
   const nav = useNavigate();
+  const konum = useLocation();
   const [pafta, setPafta] = useState(null);
   const [selectedRev, setSelectedRev] = useState('');
   const [pdfBlobUrl, setPdfBlobUrl] = useState(null);
@@ -60,9 +63,12 @@ export default function MekPaftaViewerPage() {
   useEffect(() => {
     (async () => {
       try {
-        const r = await axios.get(`${API}/api/mek/paftalar/${id}`, { headers: authHeader() });
-        setPafta(r.data);
-        const rev = r.data?.gecerli_rev_no || r.data?.revizyonlar?.[0]?.rev_no || '';
+        // Çevrimdışı: önbellekteki pafta; o da yoksa listeden gelen pafta (navigate state)
+        const r = await cachedGet(`/api/mek/paftalar/${id}`);
+        const veri = (r.data && !Array.isArray(r.data)) ? r.data : (konum.state?.pafta || null);
+        if (!veri) throw new Error('pafta yok');
+        setPafta(veri);
+        const rev = veri?.gecerli_rev_no || veri?.revizyonlar?.[0]?.rev_no || '';
         setSelectedRev(rev);
       } catch (e) {
         toast.error('Pafta yüklenemedi');
@@ -134,11 +140,8 @@ export default function MekPaftaViewerPage() {
   const loadNotes = useCallback(async () => {
     if (!pafta || !selectedRev) return;
     try {
-      const r = await axios.get(`${API}/api/mek/pafta-notlari`, {
-        params: { pafta_id: pafta.id },
-        headers: authHeader(),
-      });
-      setNotes(r.data || []);
+      const r = await cachedGet('/api/mek/pafta-notlari', { params: { pafta_id: pafta.id } });
+      setNotes(Array.isArray(r.data) ? r.data : []);
     } catch (e) { /* silent */ }
   }, [pafta, selectedRev]);
   useEffect(() => { loadNotes(); }, [loadNotes]);
@@ -404,9 +407,9 @@ export default function MekPaftaViewerPage() {
               </div>
             </div>
             <DialogFooter>
-              {noteDialog?._existingId && <Button variant="outline" onClick={deleteNote} className="mr-auto text-red-600" data-testid="note-delete"><Trash2 className="h-4 w-4 mr-1" />Sil</Button>}
+              {noteDialog?._existingId && <OnlineOnlyButton variant="outline" onClick={deleteNote} className="mr-auto text-red-600" data-testid="note-delete"><Trash2 className="h-4 w-4 mr-1" />Sil</OnlineOnlyButton>}
               <Button variant="outline" onClick={() => setNoteDialog(null)}>İptal</Button>
-              <Button onClick={saveNote} data-testid="note-save">Kaydet</Button>
+              <OnlineOnlyButton onClick={saveNote} data-testid="note-save">Kaydet</OnlineOnlyButton>
             </DialogFooter>
           </DialogContent>
         </Dialog>

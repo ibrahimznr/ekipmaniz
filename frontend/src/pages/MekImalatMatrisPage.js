@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Layout from '@/components/Layout';
-import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
+import OnbellekRozeti from '@/components/OnbellekRozeti';
+import OnlineOnlyButton from '@/components/OnlineOnlyButton';
+import { offlineAwareRequest } from '@/services/offlineAwareApi';
+import { fotoYukleVeyaBekle, fotolariAyir } from '@/services/bekleyenFoto';
+import { getLocalRecordsFor } from '@/services/offlineDB';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -70,29 +75,42 @@ export default function MekImalatMatrisPage() {
 
   const loadProjects = async () => {
     try {
-      const r = await axios.get(`${API}/api/projeler`, { headers: authHeader() });
+      const r = await cachedGet('/api/projeler');
       setProjeler(r.data || []);
       if (r.data?.length) setProjectId(r.data[0].id);
     } catch (e) { toast.error('Projeler yüklenemedi'); }
   };
   const loadBloks = async () => {
     try {
-      const r = await axios.get(`${API}/api/mek/bloklar`, { params: { proje_id: projectId }, headers: authHeader() });
+      const r = await cachedGet('/api/mek/bloklar', { params: { proje_id: projectId } });
       setBloklar(r.data || []);
       if (!blokId && r.data?.length) setBlokId(r.data[0].id);
     } catch (e) { toast.error('Bloklar yüklenemedi'); }
   };
   const loadKalemler = async () => {
     try {
-      const r = await axios.get(`${API}/api/mek-imalat/is-kalemleri`, { params: { proje_id: projectId }, headers: authHeader() });
+      const r = await cachedGet('/api/mek-imalat/is-kalemleri', { params: { proje_id: projectId } });
       setKalemler(r.data || []);
     } catch (e) { toast.error('İş kalemleri yüklenemedi'); }
   };
   const loadKayitlar = async () => {
     setLoading(true);
     try {
-      const r = await axios.get(`${API}/api/mek-imalat/kayitlar`, { params: { proje_id: projectId }, headers: authHeader() });
-      setKayitlar(r.data || []);
+      const r = await cachedGet('/api/mek-imalat/kayitlar', { params: { proje_id: projectId } });
+      let liste = Array.isArray(r.data) ? [...r.data] : [];
+      // Çevrimdışı girilip henüz gönderilmemiş ilerlemeler (yalnızca bu kullanıcı+firma) üstüne yazılır
+      try {
+        const yereller = await getLocalRecordsFor('mek_imalat_kayit');
+        for (const lr of yereller) {
+          const d = lr.data || {};
+          if (d.proje_id !== projectId) continue;
+          const ayni = (x) => x.blok_id === d.blok_id && x.is_kalemi_id === d.is_kalemi_id &&
+            (x.kat_kod || null) === (d.kat_kod || null) && (x.daire_no || null) === (d.daire_no || null);
+          const yeni = { ...(liste.find(ayni) || {}), ...d, _localStatus: lr.status || 'pending' };
+          liste = [...liste.filter((x) => !ayni(x)), yeni];
+        }
+      } catch { /* noop */ }
+      setKayitlar(liste);
     } catch (e) { toast.error('Kayıtlar yüklenemedi'); }
     finally { setLoading(false); }
   };
@@ -142,13 +160,11 @@ export default function MekImalatMatrisPage() {
   };
 
   const uploadFoto = async (file) => {
-    const fd = new FormData();
-    fd.append('file', file);
     try {
-      const r = await axios.post(`${API}/api/mek-imalat/kayitlar/upload-foto`, fd, {
-        headers: { ...authHeader(), 'Content-Type': 'multipart/form-data' },
-      });
-      setSheetForm(f => ({ ...f, fotograflar: [...(f.fotograflar || []), r.data].slice(0, 6) }));
+      // Çevrimdışıysa fotoğraf cihazda bekler, kayıtla birlikte kuyruğa girer
+      const foto = await fotoYukleVeyaBekle('/mek-imalat/kayitlar/upload-foto', file);
+      if (foto._bekleyen) toast.info('Çevrimdışı: fotoğraf internet gelince yüklenecek');
+      setSheetForm(f => ({ ...f, fotograflar: [...(f.fotograflar || []), foto].slice(0, 6) }));
     } catch (e) { toast.error('Foto yüklenemedi'); }
   };
 
@@ -156,7 +172,19 @@ export default function MekImalatMatrisPage() {
     if (!sheetCtx) return;
     setSavingSheet(true);
     try {
-      await axios.post(`${API}/api/mek-imalat/kayitlar`, {
+      const { yuklenmis, files } = fotolariAyir(sheetForm.fotograflar, {
+        uploadUrl: '/mek-imalat/kayitlar/upload-foto', field: 'fotograflar',
+      });
+      const kalemKod = `${blokId}|${sheetCtx.kat_kod || ''}|${sheetCtx.daire_no || ''}|${sheetCtx.kalem.id}`;
+      const sonuc = await offlineAwareRequest({
+        method: 'POST',
+        url: '/mek-imalat/kayitlar',
+        entity: 'mek_imalat_kayit',
+        action: 'upsert',
+        files,
+        data: {
+        // Hücre başına sabit kimlik: aynı hücreye çevrimdışı birden fazla giriş tek işlemde birleşir
+        id: `imalat:${kalemKod}`,
         proje_id: projectId,
         blok_id: blokId,
         kat_kod: sheetCtx.kat_kod,
@@ -167,9 +195,10 @@ export default function MekImalatMatrisPage() {
         tarih: new Date().toISOString().slice(0, 10),
         ekip_veya_taseron: sheetForm.ekip,
         not: sheetForm.not,
-        fotograflar: sheetForm.fotograflar,
-      }, { headers: authHeader() });
-      toast.success('Kayıt güncellendi');
+        fotograflar: yuklenmis,
+        },
+      });
+      toast.success(sonuc.queued ? 'Çevrimdışı kaydedildi — internet gelince gönderilecek' : 'Kayıt güncellendi');
       setSheetOpen(false);
       loadKayitlar();
     } catch (e) { toast.error(e.response?.data?.detail || 'Kaydetme hatası'); }
@@ -204,9 +233,10 @@ export default function MekImalatMatrisPage() {
         <div className="flex items-center justify-between gap-2">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold flex items-center gap-2"><Factory className="h-5 w-5 text-cyan-700" />İmalat Matrisi</h1>
+            <OnbellekRozeti />
             <p className="text-xs text-muted-foreground">Vaziyet A3'ünü telefona taşıdık; hücreye dokun, iki adımda durum gir.</p>
           </div>
-          <Button variant="outline" size="sm" onClick={printQR} disabled={!blokId} data-testid="print-qr-btn"><QrCode className="h-4 w-4 mr-1" />QR Etiket</Button>
+          <OnlineOnlyButton variant="outline" size="sm" onClick={printQR} disabled={!blokId} data-testid="print-qr-btn"><QrCode className="h-4 w-4 mr-1" />QR Etiket</OnlineOnlyButton>
         </div>
 
         <Card>

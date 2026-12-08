@@ -1,6 +1,10 @@
 import React, { useEffect, useState, useRef } from 'react';
 import Layout from '@/components/Layout';
 import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
+import OnbellekRozeti from '@/components/OnbellekRozeti';
+import OnlineOnlyButton from '@/components/OnlineOnlyButton';
+import useOnlineStatus from '@/hooks/useOnlineStatus';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -26,6 +30,7 @@ const colorFor = (pct) => {
 };
 
 export default function MekVaziyetPage() {
+  const cevrimici = useOnlineStatus(); // dosya içe aktarma yalnızca çevrimiçi
   const [projeler, setProjeler] = useState([]);
   const [projectId, setProjectId] = useState('');
   const [plan, setPlan] = useState(null);
@@ -46,7 +51,7 @@ export default function MekVaziyetPage() {
 
   const loadProjects = async () => {
     try {
-      const r = await axios.get(`${API}/api/projeler`, { headers: authHeader() });
+      const r = await cachedGet('/api/projeler');
       setProjeler(r.data || []);
       if (r.data?.length) setProjectId(r.data[0].id);
     } catch (e) { toast.error('Projeler yüklenemedi'); }
@@ -55,11 +60,11 @@ export default function MekVaziyetPage() {
   const loadAll = async () => {
     try {
       const [p, b, k] = await Promise.all([
-        axios.get(`${API}/api/mek-imalat/vaziyet`, { params: { proje_id: projectId }, headers: authHeader() }),
-        axios.get(`${API}/api/mek/bloklar`, { params: { proje_id: projectId }, headers: authHeader() }),
-        axios.get(`${API}/api/mek-imalat/is-kalemleri`, { params: { proje_id: projectId }, headers: authHeader() }),
+        cachedGet('/api/mek-imalat/vaziyet', { params: { proje_id: projectId } }),
+        cachedGet('/api/mek/bloklar', { params: { proje_id: projectId } }),
+        cachedGet('/api/mek-imalat/is-kalemleri', { params: { proje_id: projectId } }),
       ]);
-      setPlan(p.data);
+      setPlan(Array.isArray(p.data) ? null : p.data); // çevrimdışı + önbellek yok → plan yok
       setBloklar(b.data || []);
       setKalemler(k.data || []);
       if (k.data?.length) setKalemId(k.data[0].id);
@@ -81,7 +86,7 @@ export default function MekVaziyetPage() {
 
   const loadIlerleme = async () => {
     try {
-      const r = await axios.get(`${API}/api/mek-imalat/ilerleme`, { params: { proje_id: projectId, is_kalemi_id: kalemId }, headers: authHeader() });
+      const r = await cachedGet('/api/mek-imalat/ilerleme', { params: { proje_id: projectId, is_kalemi_id: kalemId } });
       setIlerleme(r.data || []);
     } catch (e) { /* ignore */ }
   };
@@ -153,10 +158,11 @@ export default function MekVaziyetPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold flex items-center gap-2"><Map className="h-5 w-5 text-cyan-700" />Vaziyet Planı</h1>
+            <OnbellekRozeti />
             <p className="text-xs text-muted-foreground">Bir kere blokları işaretle, her iş kalemi için renkli ilerleme görünümü ve A3 çıktı hazır.</p>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={downloadA3} disabled={!plan || !kalemId} data-testid="vaziyet-a3-btn"><Download className="h-4 w-4 mr-1" />A3 PDF</Button>
+            <OnlineOnlyButton variant="outline" size="sm" onClick={downloadA3} disabled={!plan || !kalemId} data-testid="vaziyet-a3-btn"><Download className="h-4 w-4 mr-1" />A3 PDF</OnlineOnlyButton>
           </div>
         </div>
 
@@ -178,7 +184,7 @@ export default function MekVaziyetPage() {
             </div>
             <div className="flex gap-1">
               <Label className="sr-only">Plan</Label>
-              <Input type="file" accept="image/*,.pdf" onChange={e => { if (e.target.files?.[0]) uploadPlan(e.target.files[0]); e.target.value = ''; }} data-testid="vaziyet-upload" />
+              <Input type="file" accept="image/*,.pdf" disabled={!cevrimici} title={cevrimici ? undefined : 'İnternet gerekli'} onChange={e => { if (e.target.files?.[0]) uploadPlan(e.target.files[0]); e.target.value = ''; }} data-testid="vaziyet-upload" />
             </div>
           </CardContent>
         </Card>
@@ -195,10 +201,10 @@ export default function MekVaziyetPage() {
               <CardTitle className="text-sm flex items-center justify-between">
                 <span>{activeKalem ? `${activeKalem.grup} — ${activeKalem.ad}` : 'Vaziyet'}</span>
                 <div className="flex gap-1">
-                  <Button variant={editMode ? 'default' : 'outline'} size="sm" onClick={() => { setEditMode(v => !v); setCurrentPolygon([]); setEditingBlokId(''); }} data-testid="edit-blok-konum-btn">
+                  <OnlineOnlyButton variant={editMode ? 'default' : 'outline'} size="sm" onClick={() => { setEditMode(v => !v); setCurrentPolygon([]); setEditingBlokId(''); }} data-testid="edit-blok-konum-btn">
                     <Pencil className="h-3 w-3 mr-1" />{editMode ? 'Düzenlemeyi Bitir' : 'Blok Çiz'}
-                  </Button>
-                  {editMode && <Button size="sm" onClick={saveKonumlar} data-testid="save-konumlar-btn"><Save className="h-3 w-3 mr-1" />Kaydet</Button>}
+                  </OnlineOnlyButton>
+                  {editMode && <OnlineOnlyButton size="sm" onClick={saveKonumlar} data-testid="save-konumlar-btn"><Save className="h-3 w-3 mr-1" />Kaydet</OnlineOnlyButton>}
                 </div>
               </CardTitle>
             </CardHeader>

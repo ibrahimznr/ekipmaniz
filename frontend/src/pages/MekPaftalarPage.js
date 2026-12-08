@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import Layout from '@/components/Layout';
 import axios from 'axios';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,9 @@ import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { Plus, Trash2, Upload, FileText, Download, Eye, History, Layers } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { cachedGet } from '@/services/offlineReadApi';
+import FromCacheNote from '@/components/FromCacheNote';
+import OnlineOnlyButton from '@/components/OnlineOnlyButton';
 
 const API = process.env.REACT_APP_BACKEND_URL;
 
@@ -40,8 +43,9 @@ export default function MekPaftalarPage() {
   const [blokFilter, setBlokFilter] = useState('__all__');
   const [disiplinFilter, setDisiplinFilter] = useState('__all__');
   const [q, setQ] = useState('');
-  const [paftalar, setPaftalar] = useState([]);
+  const [tumPaftalar, setTumPaftalar] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [onbellek, setOnbellek] = useState(null); // { fetchedAt } çevrimdışı gösterimde
 
   // Dialogs
   const [createOpen, setCreateOpen] = useState(false);
@@ -57,33 +61,40 @@ export default function MekPaftalarPage() {
 
   useEffect(() => { loadProjects(); }, []);
   useEffect(() => { if (projectId) { loadBloks(); loadPaftalar(); } }, [projectId]);
-  useEffect(() => { if (projectId) loadPaftalar(); }, [blokFilter, disiplinFilter, q]);
 
+  // Okumalar çevrimdışı önbellekli (kullanıcı+firma anahtarlı readCache). Pafta listesi proje bazında
+  // tek seferde alınır, filtreler istemcide uygulanır: çevrimdışıyken her filtre birleşimi çalışır.
   const loadProjects = async () => {
     try {
-      const r = await axios.get(`${API}/api/projeler`, { headers: authHeader() });
-      setProjeler(r.data || []);
-      if (r.data?.length) setProjectId(r.data[0].id);
+      const r = await cachedGet('/api/projeler');
+      const liste = Array.isArray(r.data) ? r.data : [];
+      setProjeler(liste);
+      if (liste.length) setProjectId(liste[0].id);
     } catch (e) { toast.error('Projeler yüklenemedi'); }
   };
   const loadBloks = async () => {
     try {
-      const r = await axios.get(`${API}/api/mek/bloklar`, { params: { proje_id: projectId }, headers: authHeader() });
-      setBloklar(r.data || []);
+      const r = await cachedGet('/api/mek/bloklar', { params: { proje_id: projectId } });
+      setBloklar(Array.isArray(r.data) ? r.data : []);
     } catch (e) { toast.error('Bloklar yüklenemedi'); }
   };
   const loadPaftalar = async () => {
     setLoading(true);
     try {
-      const params = { proje_id: projectId };
-      if (blokFilter !== '__all__') params.blok_id = blokFilter;
-      if (disiplinFilter !== '__all__') params.disiplin = disiplinFilter;
-      if (q) params.q = q;
-      const r = await axios.get(`${API}/api/mek/paftalar`, { params, headers: authHeader() });
-      setPaftalar(r.data || []);
+      const r = await cachedGet('/api/mek/paftalar', { params: { proje_id: projectId } });
+      setTumPaftalar(Array.isArray(r.data) ? r.data : []);
+      setOnbellek(r.fromCache ? { fetchedAt: r.fetched_at } : null);
     } catch (e) { toast.error('Paftalar yüklenemedi'); }
     finally { setLoading(false); }
   };
+
+  const paftalar = useMemo(() => {
+    const ara = q.trim().toLocaleLowerCase('tr');
+    return tumPaftalar.filter((p) =>
+      (blokFilter === '__all__' || (p.blok_idleri || []).includes(blokFilter)) &&
+      (disiplinFilter === '__all__' || p.disiplin === disiplinFilter) &&
+      (!ara || `${p.pafta_adi || ''} ${p.pafta_no || ''}`.toLocaleLowerCase('tr').includes(ara)));
+  }, [tumPaftalar, blokFilter, disiplinFilter, q]);
 
   const createPafta = async () => {
     if (!form.pafta_adi.trim()) return toast.error('Pafta adı zorunlu');
@@ -178,7 +189,7 @@ export default function MekPaftalarPage() {
             <h1 className="text-2xl font-bold flex items-center gap-2"><FileText className="h-6 w-6 text-cyan-700" />Mekanik — Paftalar</h1>
             <p className="text-sm text-muted-foreground">PDF/DWG paftaları blok ve disiplin bazlı yönet, revizyonlu sakla, sahada aç.</p>
           </div>
-          <Button onClick={() => setCreateOpen(true)} disabled={!projectId} data-testid="new-pafta-btn"><Plus className="h-4 w-4 mr-1" />Yeni Pafta</Button>
+          <OnlineOnlyButton onClick={() => setCreateOpen(true)} disabled={!projectId} data-testid="new-pafta-btn"><Plus className="h-4 w-4 mr-1" />Yeni Pafta</OnlineOnlyButton>
         </div>
 
         <Card>
@@ -208,7 +219,10 @@ export default function MekPaftalarPage() {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Paftalar ({paftalar.length})</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>Paftalar ({paftalar.length})</CardTitle>
+            {onbellek && <FromCacheNote fetchedAt={onbellek.fetchedAt} />}
+          </CardHeader>
           <CardContent>
             {loading ? <p>Yükleniyor...</p> : paftalar.length === 0 ? (
               <p className="text-sm text-muted-foreground">Henüz pafta eklenmedi.</p>
@@ -234,10 +248,10 @@ export default function MekPaftalarPage() {
                         {gecerliRev && <span>• {formatSize(gecerliRev.boyut)} • {gecerliRev.dosya_turu?.toUpperCase()}</span>}
                       </div>
                       <div className="mt-2 flex gap-1 flex-wrap">
-                        <Button size="sm" variant="outline" disabled={!gecerliRev} onClick={() => nav(`/mek/paftalar/${p.id}/viewer`)} data-testid={`view-pafta-${p.id}`}><Eye className="h-3 w-3 mr-1" />Aç</Button>
-                        <Button size="sm" variant="outline" onClick={() => openUpload(p)} data-testid={`upload-rev-${p.id}`}><Upload className="h-3 w-3 mr-1" />Yeni Rev</Button>
-                        {gecerliRev && <Button size="sm" variant="outline" onClick={() => downloadRev(p, gecerliRev)} data-testid={`dl-pafta-${p.id}`}><Download className="h-3 w-3 mr-1" />İndir</Button>}
-                        <Button size="sm" variant="ghost" onClick={() => deletePafta(p)} data-testid={`del-pafta-${p.id}`}><Trash2 className="h-3 w-3 text-red-600" /></Button>
+                        <Button size="sm" variant="outline" disabled={!gecerliRev} onClick={() => nav(`/mek/paftalar/${p.id}/viewer`, { state: { pafta: p } })} data-testid={`view-pafta-${p.id}`}><Eye className="h-3 w-3 mr-1" />Aç</Button>
+                        <OnlineOnlyButton size="sm" variant="outline" onClick={() => openUpload(p)} data-testid={`upload-rev-${p.id}`}><Upload className="h-3 w-3 mr-1" />Yeni Rev</OnlineOnlyButton>
+                        {gecerliRev && <OnlineOnlyButton size="sm" variant="outline" onClick={() => downloadRev(p, gecerliRev)} data-testid={`dl-pafta-${p.id}`}><Download className="h-3 w-3 mr-1" />İndir</OnlineOnlyButton>}
+                        <OnlineOnlyButton size="sm" variant="ghost" onClick={() => deletePafta(p)} data-testid={`del-pafta-${p.id}`}><Trash2 className="h-3 w-3 text-red-600" /></OnlineOnlyButton>
                       </div>
                     </div>
                   );

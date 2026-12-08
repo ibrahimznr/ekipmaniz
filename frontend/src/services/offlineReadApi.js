@@ -36,6 +36,13 @@ function buildKey(sahip, url, params) {
   return `${sahip.user_id}|${encodeURIComponent(sahip.firma)}|${url}|${stableParams(params)}`;
 }
 
+/** Okuma kaynağını yayınla: OnbellekRozeti sayfadaki okumaların önbellekten gelip gelmediğini izler. */
+function kaynakBildir(url, fromCache, fetchedAt) {
+  try {
+    window.dispatchEvent(new CustomEvent('ekipmaniz:okuma-kaynagi', { detail: { url, fromCache, fetchedAt: fetchedAt || null } }));
+  } catch { /* noop */ }
+}
+
 function authHeaders() {
   const t = localStorage.getItem('token');
   return t ? { Authorization: `Bearer ${t}` } : {};
@@ -46,7 +53,11 @@ function isApiError(err) {
   return !!r && r.status >= 400 && r.status < 600;
 }
 
-export async function cachedGet(url, { params, ttlMinutes } = {}) {
+/**
+ * tekil: true → tek kayıt dönen uçlar (ör. /mek-ncr/{id}). Çevrimdışıyken önbellekte yoksa boş dizi
+ * yerine `code: 'CEVRIMDISI_YOK'` hatası fırlatılır; sayfa "çevrimdışı kullanılamıyor" diyebilir.
+ */
+export async function cachedGet(url, { params, ttlMinutes, tekil = false } = {}) {
   const sahip = aktifSahip();
   const key = sahip ? buildKey(sahip, url, params) : null;
   const fullUrl = url.startsWith('http') ? url : `${BACKEND}${url}`;
@@ -71,6 +82,7 @@ export async function cachedGet(url, { params, ttlMinutes } = {}) {
         });
       } catch { /* storage pressure — ignore */ }
     }
+    kaynakBildir(url, false);
     return { data, fromCache: false };
   } catch (err) {
     // 401 → oturum bitti: önbelleğe düşme, girişe yönlendir (kuyruk korunur)
@@ -85,10 +97,17 @@ export async function cachedGet(url, { params, ttlMinutes } = {}) {
     try {
       const entry = await getReadCache(key);
       if (entry) {
+        kaynakBildir(url, true, entry.fetched_at);
         return { data: entry.data, fromCache: true, fetched_at: entry.fetched_at };
       }
     } catch { /* ignore */ }
     // Empty fallback
+    kaynakBildir(url, true, null);
+    if (tekil) {
+      const hata = new Error('Bu kayıt çevrimdışı kullanılamıyor (cihazda önbelleği yok).');
+      hata.code = 'CEVRIMDISI_YOK';
+      throw hata;
+    }
     return { data: [], fromCache: true, empty: true };
   }
 }

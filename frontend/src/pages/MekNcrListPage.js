@@ -3,6 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import ResponsiveTable from '@/components/mobil/ResponsiveTable';
 import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
+import OnbellekRozeti from '@/components/OnbellekRozeti';
+import OnlineOnlyButton from '@/components/OnlineOnlyButton';
+import { getLocalRecordsFor } from '@/services/offlineDB';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,7 +46,7 @@ export default function MekNcrListPage() {
   const [sel, setSel] = useState(new Set());
 
   useEffect(() => { (async () => {
-    const r = await axios.get(`${API}/projeler`, auth());
+    const r = await cachedGet('/api/projeler');
     const liste = r.data || [];
     setProjects(liste);
     const istenen = aramaParam.get('proje_id');
@@ -51,7 +55,7 @@ export default function MekNcrListPage() {
   })(); }, []);
 
   useEffect(() => { if (!proje_id) return; (async () => {
-    const r = await axios.get(`${API}/mek/bloklar`, { params: { proje_id }, ...auth() });
+    const r = await cachedGet('/api/mek/bloklar', { params: { proje_id } });
     setBloklar(r.data || []);
   })(); }, [proje_id]);
 
@@ -59,12 +63,24 @@ export default function MekNcrListPage() {
     if (!proje_id) return;
     setLoading(true);
     try {
-      const params = { proje_id };
-      if (blok_id) params.blok_id = blok_id;
-      if (durum) params.durum = durum;
-      if (onem) params.onem = onem;
-      const r = await axios.get(`${API}/mek-ncr`, { params, ...auth() });
-      setRows(r.data || []);
+      // Proje bazında tek liste alınır (çevrimdışı önbellek her filtre birleşiminde çalışsın),
+      // blok/durum/önem filtresi istemcide uygulanır.
+      const r = await cachedGet('/api/mek-ncr', { params: { proje_id } });
+      let liste = Array.isArray(r.data) ? [...r.data] : [];
+      // Çevrimdışı açılan/güncellenen, henüz gönderilmemiş NCR'ler (yalnızca bu kullanıcı+firma)
+      try {
+        for (const lr of await getLocalRecordsFor('mek_ncr')) {
+          const d = lr.data || {};
+          if (d.proje_id && d.proje_id !== proje_id) continue;
+          const eski = liste.find((x) => x.id === lr.id);
+          if (!eski && !d.proje_id) continue;
+          const yeni = { ...(eski || { durum: 'Acik' }), ...d, id: lr.id, _localStatus: lr.status || 'pending',
+            uygunsuzluk_no: eski?.uygunsuzluk_no || 'Gönderilmedi' };
+          liste = [yeni, ...liste.filter((x) => x.id !== lr.id)];
+        }
+      } catch { /* noop */ }
+      setRows(liste.filter((x) =>
+        (!blok_id || x.konum?.blok_id === blok_id) && (!durum || x.durum === durum) && (!onem || x.onem === onem)));
     } catch (e) { toast.error('Yükleme hatası'); } finally { setLoading(false); }
   };
   useEffect(() => { load(); }, [proje_id, blok_id, durum, onem]);
@@ -96,9 +112,10 @@ export default function MekNcrListPage() {
       <div className="space-y-4 p-4" data-testid="ncr-list-page">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h1 className="text-2xl font-bold">Uygunsuzluklar (NCR)</h1>
+          <OnbellekRozeti />
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => bulk('xlsx')} data-testid="ncr-bulk-excel"><TableIcon className="h-4 w-4 mr-1" />Excel</Button>
-            <Button variant="outline" onClick={() => bulk('pdf')} data-testid="ncr-bulk-pdf"><FileDown className="h-4 w-4 mr-1" />Toplu PDF</Button>
+            <OnlineOnlyButton variant="outline" onClick={() => bulk('xlsx')} data-testid="ncr-bulk-excel"><TableIcon className="h-4 w-4 mr-1" />Excel</OnlineOnlyButton>
+            <OnlineOnlyButton variant="outline" onClick={() => bulk('pdf')} data-testid="ncr-bulk-pdf"><FileDown className="h-4 w-4 mr-1" />Toplu PDF</OnlineOnlyButton>
             <Button onClick={() => nav('/mek/uygunsuzluk/yeni' + (proje_id ? `?proje=${proje_id}` : ''))} data-testid="new-ncr-btn"><Plus className="h-4 w-4 mr-1" />Yeni</Button>
           </div>
         </div>
@@ -157,8 +174,8 @@ export default function MekNcrListPage() {
                 ]}
                 kartEylemleri={(r) => (
                   <>
-                    <Button size="sm" variant="outline" onClick={() => downloadPdf(r.id)} aria-label="NCR PDF indir"><Download className="h-4 w-4 mr-1" />PDF</Button>
-                    {r.durum === 'Kapandi' && <Button size="sm" variant="outline" onClick={() => downloadPdf(r.id, true)} aria-label="Kapanış PDF indir"><CheckCheck className="h-4 w-4 mr-1" />Kapanış</Button>}
+                    <OnlineOnlyButton size="sm" variant="outline" onClick={() => downloadPdf(r.id)} aria-label="NCR PDF indir"><Download className="h-4 w-4 mr-1" />PDF</OnlineOnlyButton>
+                    {r.durum === 'Kapandi' && <OnlineOnlyButton size="sm" variant="outline" onClick={() => downloadPdf(r.id, true)} aria-label="Kapanış PDF indir"><CheckCheck className="h-4 w-4 mr-1" />Kapanış</OnlineOnlyButton>}
                   </>
                 )}
               >
@@ -189,8 +206,8 @@ export default function MekNcrListPage() {
                           <td className="p-2 text-xs">{r.sorumlu_firma || '-'}</td>
                           <td className="p-2 flex gap-1">
                             <Button size="sm" variant="outline" onClick={() => nav(`/mek/uygunsuzluk/${r.id}`)} data-testid={`ncr-edit-${r.id}`}>Aç</Button>
-                            <Button size="sm" variant="outline" onClick={() => downloadPdf(r.id)}><Download className="h-3 w-3" /></Button>
-                            {r.durum === 'Kapandi' && <Button size="sm" variant="outline" onClick={() => downloadPdf(r.id, true)}><CheckCheck className="h-3 w-3" /></Button>}
+                            <OnlineOnlyButton size="sm" variant="outline" onClick={() => downloadPdf(r.id)}><Download className="h-3 w-3" /></OnlineOnlyButton>
+                            {r.durum === 'Kapandi' && <OnlineOnlyButton size="sm" variant="outline" onClick={() => downloadPdf(r.id, true)}><CheckCheck className="h-3 w-3" /></OnlineOnlyButton>}
                           </td>
                         </tr>
                       ))}

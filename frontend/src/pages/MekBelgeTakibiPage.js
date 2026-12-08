@@ -7,7 +7,8 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
+import OnbellekRozeti from '@/components/OnbellekRozeti';
 import { toast } from 'sonner';
 import Layout from '@/components/Layout';
 import { Button } from '@/components/ui/button';
@@ -19,11 +20,6 @@ import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { ArrowLeft, AlertTriangle, CheckCircle2, Clock, Mail, Eye, RefreshCw } from 'lucide-react';
 
-const API = process.env.REACT_APP_BACKEND_URL;
-const authHeader = () => {
-  const t = localStorage.getItem('token');
-  return t ? { Authorization: `Bearer ${t}` } : {};
-};
 
 const BELGE_STATU_RENK = {
   'Geçerli': 'bg-emerald-100 text-emerald-700 border-emerald-300',
@@ -49,7 +45,7 @@ export default function MekBelgeTakibiPage() {
   useEffect(() => {
     (async () => {
       try {
-        const { data } = await axios.get(`${API}/api/projeler`, { headers: authHeader() });
+        const { data } = await cachedGet('/api/projeler');
         setProjeler(data || []);
         if (data?.length) setProjectId(data[0].id);
       } catch { toast.error('Projeler alınamadı'); }
@@ -62,8 +58,8 @@ export default function MekBelgeTakibiPage() {
     setLoading(true);
     try {
       const [o, r] = await Promise.all([
-        axios.get(`${API}/api/mek/onay/belge-ozet`, { headers: authHeader(), params: { proje_id: projectId } }),
-        axios.get(`${API}/api/mek/onay/kullanilacak-markalar`, { headers: authHeader(), params: { proje_id: projectId } }),
+        cachedGet('/api/mek/onay/belge-ozet', { params: { proje_id: projectId } }),
+        cachedGet('/api/mek/onay/kullanilacak-markalar', { params: { proje_id: projectId } }),
       ]);
       setOzet(o.data);
       setRows(r.data || []);
@@ -94,6 +90,7 @@ export default function MekBelgeTakibiPage() {
           </Button>
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Belge Süresi Takibi</h1>
+            <OnbellekRozeti />
             <p className="text-xs text-gray-500">TSE belgeleri · geçerlilik ve kritik uyarılar</p>
           </div>
           <div className="ml-auto flex items-center gap-2">

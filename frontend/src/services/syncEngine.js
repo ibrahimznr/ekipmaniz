@@ -8,7 +8,10 @@
  */
 
 import axios from 'axios';
-import { getPendingOps, removeOp, markFailed, countPendingOps, resetAuthBackoffForCurrentUser } from './offlineDB';
+import {
+  getPendingOps, removeOp, markFailed, countPendingOps, resetAuthBackoffForCurrentUser,
+  getPendingFilesForOp, removePendingFile, updateOpData,
+} from './offlineDB';
 import { aktifSahip } from './oturumSahibi';
 import { oturumSuresiDoldu } from './oturumTemizligi';
 
@@ -59,6 +62,36 @@ async function pingServer() {
     }
     return false;
   }
+}
+
+/**
+ * Op'a bağlı bekleyen dosyaları yükle; dönen {url, storage_path} op.data[field]'a eklenir.
+ * Dönüş: 'ok' (dosya yok / hepsi yüklendi), 'network' (ağ hatası → op bu tur gönderilmez),
+ * '401', ya da { invalid: mesaj } (sunucu dosyayı reddetti → op başarısız işaretlenir).
+ */
+async function bekleyenDosyalariYukle(op, token) {
+  let dosyalar;
+  try { dosyalar = await getPendingFilesForOp(op.op_id); } catch { return 'ok'; }
+  if (!dosyalar.length) return 'ok';
+  let data = { ...(op.data || {}) };
+  for (const f of dosyalar) {
+    try {
+      const fd = new FormData();
+      fd.append('file', f.blob, f.name || 'dosya');
+      const url = f.upload_url.startsWith('http') ? f.upload_url : `${API}/api${f.upload_url}`;
+      const r = await axios.post(url, fd, { headers: { Authorization: `Bearer ${token}` }, timeout: 60000 });
+      data = { ...data, [f.field]: [...(data[f.field] || []), { ...(f.meta || {}), ...(r.data || {}) }] };
+      await updateOpData(op.op_id, data); // yüklenen dosya tekrar yüklenmesin
+      await removePendingFile(f.file_id);
+    } catch (err) {
+      const st = err?.response?.status;
+      if (!st) return 'network';
+      if (st === 401) return '401';
+      return { invalid: `Dosya yüklenemedi (${st}): ${err?.response?.data?.detail || f.name}` };
+    }
+  }
+  op.data = data;
+  return 'ok';
 }
 
 async function runSync() {
@@ -113,7 +146,22 @@ async function runSync() {
   try {
     for (let i = 0; i < retryable.length; i += BATCH_SIZE) {
       if (!oturumAyni()) break;
-      const batch = retryable.slice(i, i + BATCH_SIZE).filter((op) => String(op.user_id) === sahip.user_id);
+      const aday = retryable.slice(i, i + BATCH_SIZE).filter((op) => String(op.user_id) === sahip.user_id);
+      // Fotoğraflı op'lar: önce dosyalar yüklenir; yüklenemeyen op bu turda gönderilmez
+      const batch = [];
+      for (const op of aday) {
+        const sonuc = await bekleyenDosyalariYukle(op, token);
+        if (sonuc === 'ok') batch.push(op);
+        else if (sonuc === 'network') {
+          try { const { scheduleBackoff } = await import('./offlineDB'); await scheduleBackoff(op.op_id, 'dosya yüklenemedi (ağ)'); } catch {}
+        } else if (sonuc === '401') {
+          state.lastError = '401 — tekrar giriş gerekli';
+          oturumSuresiDoldu();
+          throw new Error('401');
+        } else {
+          await markFailed(op.op_id, sonuc.invalid, 'invalid');
+        }
+      }
       if (batch.length === 0) continue;
       // İşaretle
       try {

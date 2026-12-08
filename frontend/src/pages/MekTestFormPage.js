@@ -1,7 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
+import OnbellekRozeti from '@/components/OnbellekRozeti';
+import OnlineOnlyButton from '@/components/OnlineOnlyButton';
+import { offlineAwareRequest } from '@/services/offlineAwareApi';
+import { fotoYukleVeyaBekle, fotolariAyir } from '@/services/bekleyenFoto';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,6 +29,7 @@ export default function MekTestFormPage() {
   const [bloklar, setBloklar] = useState([]);
   const [ekipmanlar, setEkipmanlar] = useState([]);
   const [saving, setSaving] = useState(false);
+  const yeniKimlik = useRef(null); // yeni test için istemci kimliği (çevrimdışı tekrar gönderimde tekil)
   const [doc, setDoc] = useState({
     proje_id: sp.get('proje') || '',
     sablon_id: '',
@@ -45,9 +51,9 @@ export default function MekTestFormPage() {
 
   useEffect(() => { (async () => {
     const [p, s, e] = await Promise.all([
-      axios.get(`${API}/projeler`, auth()),
-      axios.get(`${API}/mek-test/sablonlar`, auth()),
-      axios.get(`${API}/raporlar`, auth()).catch(() => ({ data: [] })),
+      cachedGet('/api/projeler'),
+      cachedGet('/api/mek-test/sablonlar'),
+      cachedGet('/api/raporlar').catch(() => ({ data: [] })),
     ]);
     setProjects(p.data || []); setSablonlar(s.data || []);
     const ek = Array.isArray(e.data) ? e.data : (e.data?.raporlar || []);
@@ -55,7 +61,9 @@ export default function MekTestFormPage() {
   })(); }, []);
 
   useEffect(() => { if (id) { (async () => {
-    const r = await axios.get(`${API}/mek-test/kayitlar/${id}`, auth());
+    let r;
+    try { r = await cachedGet(`/api/mek-test/kayitlar/${id}`, { tekil: true }); }
+    catch (e) { toast.error(e.code === 'CEVRIMDISI_YOK' ? e.message : 'Test yüklenemedi'); return; }
     setDoc({ ...r.data,
       test_basinci: r.data.test_basinci ?? '', bekleme_sure_dk: r.data.bekleme_sure_dk ?? '',
       baslangic_basinci: r.data.baslangic_basinci ?? '', bitis_basinci: r.data.bitis_basinci ?? '',
@@ -63,7 +71,7 @@ export default function MekTestFormPage() {
   })(); } }, [id]);
 
   useEffect(() => { if (!doc.proje_id) return; (async () => {
-    const r = await axios.get(`${API}/mek/bloklar`, { params: { proje_id: doc.proje_id }, ...auth() });
+    const r = await cachedGet('/api/mek/bloklar', { params: { proje_id: doc.proje_id } });
     setBloklar(r.data || []);
   })(); }, [doc.proje_id]);
 
@@ -97,12 +105,17 @@ export default function MekTestFormPage() {
 
   const uploadFoto = async (e) => {
     const files = Array.from(e.target.files || []);
-    for (const f of files) {
-      const fd = new FormData(); fd.append('file', f);
-      const r = await axios.post(`${API}/mek-ncr/upload-foto`, fd, auth());
-      setDoc(d => ({ ...d, fotograflar: [...(d.fotograflar || []), { url: r.data.url, storage_path: r.data.storage_path }] }));
-    }
-    toast.success('Yüklendi'); e.target.value = '';
+    let bekleyen = false;
+    try {
+      for (const f of files) {
+        // Çevrimdışıysa fotoğraf cihazda bekler; test kaydıyla birlikte kuyruğa girer
+        const foto = await fotoYukleVeyaBekle('/mek-ncr/upload-foto', f);
+        bekleyen = bekleyen || !!foto._bekleyen;
+        setDoc(d => ({ ...d, fotograflar: [...(d.fotograflar || []), foto] }));
+      }
+      toast.success(bekleyen ? 'Çevrimdışı: fotoğraf internet gelince yüklenecek' : 'Yüklendi');
+    } catch (err) { toast.error('Yükleme hatası'); }
+    e.target.value = '';
   };
 
   const removeFoto = (idx) => setDoc(d => ({ ...d, fotograflar: d.fotograflar.filter((_, i) => i !== idx) }));
@@ -117,11 +130,19 @@ export default function MekTestFormPage() {
         baslangic_basinci: doc.baslangic_basinci === '' ? null : parseFloat(doc.baslangic_basinci),
         bitis_basinci: doc.bitis_basinci === '' ? null : parseFloat(doc.bitis_basinci),
       };
-      if (id) { await axios.put(`${API}/mek-test/kayitlar/${id}`, payload, auth()); toast.success('Güncellendi'); }
-      else {
-        const r = await axios.post(`${API}/mek-test/kayitlar`, payload, auth());
-        toast.success('Oluşturuldu'); nav(`/mek/test/${r.data.id}`);
-      }
+      const { yuklenmis, files } = fotolariAyir(payload.fotograflar, { uploadUrl: '/mek-ncr/upload-foto', field: 'fotograflar' });
+      if (!id && !yeniKimlik.current) yeniKimlik.current = crypto.randomUUID();
+      const sonuc = await offlineAwareRequest({
+        method: id ? 'PUT' : 'POST',
+        url: id ? `/mek-test/kayitlar/${id}` : '/mek-test/kayitlar',
+        entity: 'mek_test_kayit',
+        action: id ? 'update' : 'create',
+        files,
+        data: { ...payload, id: id || yeniKimlik.current, fotograflar: yuklenmis },
+      });
+      if (sonuc.queued) { toast.success('Çevrimdışı kaydedildi — internet gelince gönderilecek'); nav('/mek/testler'); }
+      else if (id) toast.success('Güncellendi');
+      else { toast.success('Oluşturuldu'); nav(`/mek/test/${sonuc.data.id}`); }
     } catch (e) { toast.error(e.response?.data?.detail || 'Hata'); } finally { setSaving(false); }
   };
 
@@ -146,12 +167,13 @@ export default function MekTestFormPage() {
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => nav('/mek/testler')}><ArrowLeft className="h-4 w-4" /></Button>
             <h1 className="text-xl font-bold">{id ? 'Test Kaydı' : 'Yeni Test'}</h1>
+            <OnbellekRozeti />
             {doc.sonuc && <Badge className={doc.sonuc === 'Uygun' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}>{doc.sonuc}</Badge>}
           </div>
           {id && (
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={downloadPdf}><Download className="h-4 w-4 mr-1" />PDF</Button>
-              {doc.sonuc === 'UygunDegil' && <Button variant="destructive" size="sm" onClick={toNcr} data-testid="test-to-ncr-btn"><AlertCircle className="h-4 w-4 mr-1" />Uygunsuzluk Aç</Button>}
+              <OnlineOnlyButton variant="outline" size="sm" onClick={downloadPdf}><Download className="h-4 w-4 mr-1" />PDF</OnlineOnlyButton>
+              {doc.sonuc === 'UygunDegil' && <OnlineOnlyButton variant="destructive" size="sm" onClick={toNcr} data-testid="test-to-ncr-btn"><AlertCircle className="h-4 w-4 mr-1" />Uygunsuzluk Aç</OnlineOnlyButton>}
             </div>
           )}
         </div>
@@ -264,7 +286,7 @@ export default function MekTestFormPage() {
             <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
               {(doc.fotograflar || []).map((f, i) => (
                 <div key={i} className="relative group">
-                  <img src={`${process.env.REACT_APP_BACKEND_URL}${f.url}`} className="w-full h-20 object-cover rounded border" alt="" />
+                  <img src={f._bekleyen ? f.onizleme : `${process.env.REACT_APP_BACKEND_URL}${f.url}`} className="w-full h-20 object-cover rounded border" alt="" />
                   <button onClick={() => removeFoto(i)} className="absolute top-0.5 right-0.5 p-0.5 bg-red-600 text-white rounded"><X className="h-3 w-3" /></button>
                 </div>
               ))}

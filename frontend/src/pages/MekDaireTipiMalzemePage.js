@@ -5,7 +5,9 @@
  */
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
+import OnbellekRozeti from '@/components/OnbellekRozeti';
+import OnlineOnlyButton from '@/components/OnlineOnlyButton';
 import Layout from '@/components/Layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -38,7 +40,7 @@ export default function MekDaireTipiMalzemePage() {
   useEffect(() => {
     (async () => {
       try {
-        const r = await axios.get(`${API}/api/projeler`, { headers: authHeader() });
+        const r = await cachedGet('/api/projeler');
         const list = Array.isArray(r.data) ? r.data : [];
         setProjeler(list);
         if (list.length) setProjeId(list[0].id);
@@ -60,7 +62,7 @@ export default function MekDaireTipiMalzemePage() {
       const qp = new URLSearchParams({ proje_id: projeId });
       const ap = adetParam();
       if (ap) qp.append('daire_adedi', ap);
-      const r = await axios.get(`${API}/api/mek/daire-tipi-malzeme?${qp.toString()}`, { headers: authHeader() });
+      const r = await cachedGet(`/api/mek/daire-tipi-malzeme?${qp.toString()}`);
       setData(r.data);
       // Backend'den gelen tip_adet'i ilk yüklemede UI'a yansıt
       if (!Object.keys(adetByTip).length && r.data?.tip_adet) setAdetByTip(r.data.tip_adet);
@@ -98,6 +100,7 @@ export default function MekDaireTipiMalzemePage() {
             <LayoutGrid className="h-6 w-6 text-emerald-700" />
             Daire Tipi Malzeme Listesi
           </h1>
+          <OnbellekRozeti />
           <div className="flex-1" />
           <Select value={projeId} onValueChange={setProjeId}>
             <SelectTrigger className="w-64" data-testid="dt-proje-select"><SelectValue placeholder="Proje seçin" /></SelectTrigger>
@@ -110,9 +113,9 @@ export default function MekDaireTipiMalzemePage() {
               <FolderOpen className="h-4 w-4 mr-1" />Mahal Listesi
             </Button>
           </Link>
-          <Button onClick={downloadExcel} size="sm" disabled={!tipler.length} data-testid="dt-excel">
+          <OnlineOnlyButton onClick={downloadExcel} size="sm" disabled={!tipler.length} data-testid="dt-excel">
             <Download className="h-4 w-4 mr-1" />Excel İndir
-          </Button>
+          </OnlineOnlyButton>
         </div>
 
         {loading && <p className="text-center text-sm text-slate-500">Yükleniyor…</p>}

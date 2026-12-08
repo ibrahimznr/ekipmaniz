@@ -137,8 +137,51 @@ export async function coalescePendingOps({ entity, record_id }) {
   const last = same[same.length - 1];
   // Tek bir op'u koru: create varsa create, yoksa son update
   const keeper = hasCreate ? { ...hasCreate, data: { ...hasCreate.data, ...last.data } } : last;
-  for (const o of same) if (o.op_id !== keeper.op_id) await db.delete(STORE, o.op_id);
+  for (const o of same) {
+    if (o.op_id === keeper.op_id) continue;
+    // Silinen op'a bağlı bekleyen dosyalar korunan op'a taşınır
+    for (const f of await db.getAllFromIndex(PENDING_FILES, 'by_op', o.op_id)) {
+      await db.put(PENDING_FILES, { ...f, op_id: keeper.op_id });
+    }
+    await db.delete(STORE, o.op_id);
+  }
   await db.put(STORE, keeper);
+}
+
+/** Op verisini güncelle (ör. bekleyen fotoğraf yüklendikten sonra storage_path eklemek için). */
+export async function updateOpData(op_id, data) {
+  const db = await getDB();
+  const op = await db.get(STORE, op_id);
+  if (op) await db.put(STORE, { ...op, data });
+}
+
+// ===== pendingFiles API =====
+// Çevrimdışıyken seçilen dosyalar (Blob) bir op'a bağlı bekler; senkronizasyonda op gönderilmeden
+// önce `upload_url`'e yüklenir ve dönen {url, storage_path} op.data[field] dizisine eklenir.
+
+export async function addPendingFile({ op_id, blob, name, type, upload_url, field, meta }) {
+  const sahip = aktifSahip();
+  const db = await getDB();
+  const rec = {
+    file_id: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `f-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    op_id, blob, name: name || 'dosya', type: type || blob?.type || 'application/octet-stream',
+    upload_url, field, meta: meta || {},
+    user_id: sahip?.user_id || null, firma: sahip?.firma ?? null,
+    status: 'pending', created_at: new Date().toISOString(),
+  };
+  await db.put(PENDING_FILES, rec);
+  return rec;
+}
+
+export async function getPendingFilesForOp(op_id) {
+  const db = await getDB();
+  const all = await db.getAllFromIndex(PENDING_FILES, 'by_op', op_id);
+  return all.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+}
+
+export async function removePendingFile(file_id) {
+  const db = await getDB();
+  await db.delete(PENDING_FILES, file_id);
 }
 
 /** Yalnızca o anki kullanıcının op'ları (giriş yoksa boş). */
@@ -186,6 +229,9 @@ export async function deleteQueueForUser(userId) {
 export async function removeOp(op_id) {
   const db = await getDB();
   await db.delete(STORE, op_id);
+  for (const f of await db.getAllFromIndex(PENDING_FILES, 'by_op', op_id)) {
+    await db.delete(PENDING_FILES, f.file_id);
+  }
 }
 
 export async function markSyncing(op_id) {

@@ -1,7 +1,7 @@
 // offlineAwareApi — tüm form POST/PUT/DELETE'leri bu modülden geçer.
 // Özellikler: online'da direkt istek, offline'da kuyruk, coalesce, base_updated_at, server_doc apply.
 import axios from 'axios';
-import { enqueueOp, refreshPendingCount, coalescePendingOps } from './offlineDB';
+import { enqueueOp, refreshPendingCount, coalescePendingOps, addPendingFile } from './offlineDB';
 import { triggerSync } from './syncEngine';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -23,8 +23,19 @@ function isNetworkError(err) {
  *   action: 'create'|'update'|'delete'
  *   base_updated_at: istemci son gördüğü updated_at (update için)
  *   force: conflict atla (kullanıcı "benimkini kullan" dediyse)
+ *   files: [{ file, name, upload_url, field, meta }] — gönderimden önce yüklenecek dosyalar
+ *          (ör. NCR fotoğrafı: upload_url '/mek-ncr/upload-foto', field 'tespit_fotograflari').
+ *          Çevrimiçiyse hemen yüklenir ve {...meta, url, storage_path} data[field]'a eklenir;
+ *          ağ yoksa dosyalar op'a bağlı olarak pendingFiles'a yazılır, senkronizasyonda yüklenir.
  */
-export async function offlineAwareRequest({ method, url, data, entity, action, base_updated_at, force }) {
+async function dosyaYukle(uploadUrl, f, headers) {
+  const fd = new FormData();
+  fd.append('file', f.file, f.name || f.file?.name || 'dosya');
+  const r = await axios.post(uploadUrl.startsWith('http') ? uploadUrl : `${API}${uploadUrl}`, fd, { headers, timeout: 60000 });
+  return { ...(f.meta || {}), ...(r.data || {}) }; // yükleme ucunun döndürdüğü tüm alanlar (dosya_id, url, storage_path)
+}
+
+export async function offlineAwareRequest({ method, url, data, entity, action, base_updated_at, force, files }) {
   const token = localStorage.getItem('token');
   const user = (() => { try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch { return null; } })();
   const cfg = {
@@ -47,9 +58,23 @@ export async function offlineAwareRequest({ method, url, data, entity, action, b
     } catch { /* noop */ }
   };
 
-  // Online değilse doğrudan kuyruğa
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+  data = data && typeof data === 'object' ? { ...data } : data; // çağıranın nesnesi değişmesin
+  let bekleyenDosyalar = [...(files || [])];
+
+  const kuyruga = async () => {
     const op = await enqueueOp({ entity, action, data, base_updated_at, force, user_id: user?.id });
+    for (const f of bekleyenDosyalar) {
+      await addPendingFile({
+        op_id: op.op_id, blob: f.file, name: f.name || f.file?.name, type: f.file?.type,
+        upload_url: f.upload_url, field: f.field, meta: f.meta,
+      });
+    }
+    return op;
+  };
+
+  // Online değilse doğrudan kuyruğa
+  if (typeof navigator !== 'undefined' && !navigator.onLine && entity && action) {
+    const op = await kuyruga();
     if (entity) await writeLocal(op.op_id);
     try { await coalescePendingOps({ entity, record_id: data?.id }); } catch {}
     await refreshPendingCount();
@@ -57,11 +82,19 @@ export async function offlineAwareRequest({ method, url, data, entity, action, b
   }
 
   try {
+    // Önce dosyalar; her başarılı yükleme data[field]'a eklenir, kalanlar kuyruk için tutulur
+    while (bekleyenDosyalar.length) {
+      const f = bekleyenDosyalar[0];
+      const yuklenen = await dosyaYukle(f.upload_url, f, cfg.headers);
+      data[f.field] = [...(data[f.field] || []), yuklenen];
+      bekleyenDosyalar = bekleyenDosyalar.slice(1);
+    }
+    cfg.data = data;
     const resp = await axios(cfg);
     return { queued: false, data: resp.data, status: resp.status };
   } catch (err) {
     if (isNetworkError(err) && entity && action) {
-      const op = await enqueueOp({ entity, action, data, base_updated_at, force, user_id: user?.id });
+      const op = await kuyruga();
       await writeLocal(op.op_id);
       try { await coalescePendingOps({ entity, record_id: data?.id }); } catch {}
       await refreshPendingCount();

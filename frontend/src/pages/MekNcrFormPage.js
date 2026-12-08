@@ -1,8 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import FormEylemCubugu from '@/components/mobil/FormEylemCubugu';
 import axios from 'axios';
+import { cachedGet } from '@/services/offlineReadApi';
+import OnbellekRozeti from '@/components/OnbellekRozeti';
+import OnlineOnlyButton from '@/components/OnlineOnlyButton';
+import { offlineAwareRequest } from '@/services/offlineAwareApi';
+import { fotoYukleVeyaBekle, fotolariAyir } from '@/services/bekleyenFoto';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,6 +31,8 @@ export default function MekNcrFormPage() {
   const [isKalemleri, setIsKalemleri] = useState([]);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  // Yeni NCR için istemci kimliği: çevrimdışı kuyruktan tekrar gönderimde çift kayıt oluşmaz
+  const yeniKimlik = useRef(null);
   const [doc, setDoc] = useState({
     proje_id: defProje,
     baslik: '',
@@ -43,18 +50,20 @@ export default function MekNcrFormPage() {
   });
 
   useEffect(() => { (async () => {
-    const r = await axios.get(`${API}/projeler`, auth()); setProjects(r.data || []);
+    const r = await cachedGet('/api/projeler'); setProjects(r.data || []);
   })(); }, []);
 
   useEffect(() => { if (!id) return; (async () => {
-    const r = await axios.get(`${API}/mek-ncr/${id}`, auth());
+    let r;
+    try { r = await cachedGet(`/api/mek-ncr/${id}`, { tekil: true }); }
+    catch (e) { toast.error(e.code === 'CEVRIMDISI_YOK' ? e.message : 'Uygunsuzluk yüklenemedi'); return; }
     setDoc({ ...r.data, dayanak: r.data.dayanak || { tip: 'mahal_listesi', madde_no: '', alinti: '' } });
   })(); }, [id]);
 
   useEffect(() => { if (!doc.proje_id) return; (async () => {
     const [b, k] = await Promise.all([
-      axios.get(`${API}/mek/bloklar`, { params: { proje_id: doc.proje_id }, ...auth() }),
-      axios.get(`${API}/mek-imalat/is-kalemleri`, { params: { proje_id: doc.proje_id }, ...auth() }),
+      cachedGet('/api/mek/bloklar', { params: { proje_id: doc.proje_id } }),
+      cachedGet('/api/mek-imalat/is-kalemleri', { params: { proje_id: doc.proje_id } }),
     ]);
     setBloklar(b.data || []);
     setIsKalemleri(k.data || []);
@@ -73,12 +82,11 @@ export default function MekNcrFormPage() {
     try {
       const uploaded = [];
       for (const f of files) {
-        const fd = new FormData(); fd.append('file', f);
-        const r = await axios.post(`${API}/mek-ncr/upload-foto`, fd, auth());
-        uploaded.push({ url: r.data.url, storage_path: r.data.storage_path });
+        // Çevrimdışıysa fotoğraf cihazda bekler; NCR ile birlikte kuyruğa girer
+        uploaded.push(await fotoYukleVeyaBekle('/mek-ncr/upload-foto', f));
       }
       setDoc(d => ({ ...d, [kind]: [...(d[kind] || []), ...uploaded] }));
-      toast.success('Yüklendi');
+      toast.success(uploaded.some((u) => u._bekleyen) ? 'Çevrimdışı: fotoğraf internet gelince yüklenecek' : 'Yüklendi');
     } catch (err) { toast.error('Yükleme hatası'); } finally { setUploading(false); e.target.value = ''; }
   };
 
@@ -90,24 +98,45 @@ export default function MekNcrFormPage() {
     if (!doc.proje_id || !doc.konum.blok_id || !doc.baslik) return toast.error('Proje, blok ve başlık gerekli');
     setSaving(true);
     try {
-      if (id) {
-        await axios.put(`${API}/mek-ncr/${id}`, doc, auth());
+      const sonuc = await gonder(id ? 'update' : 'create', doc);
+      if (sonuc.queued) {
+        toast.success('Çevrimdışı kaydedildi — internet gelince gönderilecek');
+        nav('/mek/uygunsuzluk');
+      } else if (id) {
         toast.success('Güncellendi');
       } else {
-        const r = await axios.post(`${API}/mek-ncr`, doc, auth());
-        toast.success(`Oluşturuldu: ${r.data.uygunsuzluk_no}`);
-        nav(`/mek/uygunsuzluk/${r.data.id}`);
+        toast.success(`Oluşturuldu: ${sonuc.data.uygunsuzluk_no}`);
+        nav(`/mek/uygunsuzluk/${sonuc.data.id}`);
       }
-    } catch (e) { toast.error('Kaydetme hatası'); } finally { setSaving(false); }
+    } catch (e) { toast.error(e.response?.data?.detail || 'Kaydetme hatası'); } finally { setSaving(false); }
+  };
+
+  // NCR yazma: çevrimiçiyse doğrudan, değilse kuyruk (sync 'mek_ncr'). Bekleyen fotoğraflar
+  // ilgili alana (tespit / kapanış) eklenmek üzere işlemle birlikte bekletilir.
+  const gonder = async (action, veri) => {
+    const tespit = fotolariAyir(veri.tespit_fotograflari, { uploadUrl: '/mek-ncr/upload-foto', field: 'tespit_fotograflari' });
+    const kapanis = fotolariAyir(veri.kapanis_fotograflari, { uploadUrl: '/mek-ncr/upload-foto', field: 'kapanis_fotograflari' });
+    if (action === 'create' && !yeniKimlik.current) yeniKimlik.current = crypto.randomUUID();
+    const kayitId = action === 'create' ? yeniKimlik.current : id;
+    return offlineAwareRequest({
+      method: action === 'create' ? 'POST' : 'PUT',
+      url: action === 'create' ? '/mek-ncr' : `/mek-ncr/${id}`,
+      entity: 'mek_ncr',
+      action,
+      base_updated_at: action === 'update' ? veri.updated_at : undefined,
+      files: [...tespit.files, ...kapanis.files],
+      data: { ...veri, id: kayitId, tespit_fotograflari: tespit.yuklenmis, kapanis_fotograflari: kapanis.yuklenmis },
+    });
   };
 
   const kapat = async () => {
     if (!doc.kapanis_aciklamasi) return toast.error('Kapanış açıklaması gerekli');
     setSaving(true);
     try {
-      await axios.put(`${API}/mek-ncr/${id}`, { ...doc, durum: 'Kapandi' }, auth());
-      toast.success('Uygunsuzluk kapatıldı'); nav('/mek/uygunsuzluk');
-    } catch (e) { toast.error('Kapatma hatası'); } finally { setSaving(false); }
+      const sonuc = await gonder('update', { ...doc, durum: 'Kapandi' });
+      toast.success(sonuc.queued ? 'Çevrimdışı kapatıldı — internet gelince gönderilecek' : 'Uygunsuzluk kapatıldı');
+      nav('/mek/uygunsuzluk');
+    } catch (e) { toast.error(e.response?.data?.detail || 'Kapatma hatası'); } finally { setSaving(false); }
   };
 
   const downloadPdf = async (closure = false) => {
@@ -128,7 +157,8 @@ export default function MekNcrFormPage() {
       <div className="grid grid-cols-3 gap-2">
         {(doc[kind] || []).map((f, i) => (
           <div key={i} className="relative group">
-            <img src={`${process.env.REACT_APP_BACKEND_URL}${f.url}`} className="w-full h-24 object-cover rounded border" alt="" />
+            <img src={f._bekleyen ? f.onizleme : `${process.env.REACT_APP_BACKEND_URL}${f.url}`} className="w-full h-24 object-cover rounded border" alt="" />
+            {f._bekleyen && <span className="absolute bottom-1 left-1 text-xs bg-amber-100 text-amber-900 rounded px-1">Bekliyor</span>}
             <button onClick={() => removeFoto(kind, i)} className="absolute top-0.5 right-0.5 p-0.5 bg-red-600 text-white rounded opacity-0 group-hover:opacity-100 transition">
               <X className="h-3 w-3" />
             </button>
@@ -145,12 +175,13 @@ export default function MekNcrFormPage() {
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => nav('/mek/uygunsuzluk')}><ArrowLeft className="h-4 w-4" /></Button>
             <h1 className="text-xl font-bold">{id ? (doc.uygunsuzluk_no || 'Uygunsuzluk') : 'Yeni Uygunsuzluk'}</h1>
+            <OnbellekRozeti />
             {doc.durum && <Badge>{doc.durum}</Badge>}
           </div>
           {id && (
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => downloadPdf(false)} data-testid="ncr-dl-tutanak"><Download className="h-4 w-4 mr-1" />Tutanak PDF</Button>
-              {doc.durum === 'Kapandi' && <Button variant="outline" size="sm" onClick={() => downloadPdf(true)} data-testid="ncr-dl-kapanis"><Download className="h-4 w-4 mr-1" />Kapanış PDF</Button>}
+              <OnlineOnlyButton variant="outline" size="sm" onClick={() => downloadPdf(false)} data-testid="ncr-dl-tutanak"><Download className="h-4 w-4 mr-1" />Tutanak PDF</OnlineOnlyButton>
+              {doc.durum === 'Kapandi' && <OnlineOnlyButton variant="outline" size="sm" onClick={() => downloadPdf(true)} data-testid="ncr-dl-kapanis"><Download className="h-4 w-4 mr-1" />Kapanış PDF</OnlineOnlyButton>}
             </div>
           )}
         </div>
