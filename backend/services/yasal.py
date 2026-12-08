@@ -44,7 +44,7 @@ _IZINLI_ETIKETLER = {"p", "br", "strong", "b", "em", "i", "u", "s", "h1", "h2", 
                      "blockquote", "a", "hr", "code", "pre"}
 _IZINLI_OZNITELIKLER = {"a": {"href", "title", "target"}}
 
-KAPI_ACIK_YOLLAR = ("/api/auth/", "/api/yasal/", "/api/users/me/", "/health")
+KAPI_ACIK_YOLLAR = ("/api/auth/", "/api/yasal/", "/api/users/me/", "/api/kvkk-basvuru", "/health")
 TR_SAAT = timezone(timedelta(hours=3))
 
 

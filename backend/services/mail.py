@@ -154,3 +154,8 @@ def is_configured() -> bool:
         return True
     except MailNotConfiguredError:
         return False
+
+
+async def send_mail(to_email: str, to_name: str, subject: str, html_body: str, text_body: str) -> None:
+    """Genel amaçlı gönderim (KVKK başvuru doğrulaması/yanıtı vb.). Yapılandırma yoksa MailNotConfiguredError."""
+    await asyncio.to_thread(_send_sync, to_email, to_name, subject, html_body, text_body)
