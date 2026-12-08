@@ -151,8 +151,8 @@ tek-oturum kuralı (`SESSION_EXPIRED_OTHER_DEVICE`) ve hız sınırı (429). Yen
 
 ## İzolasyon envanteri
 
-Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (335 uç nokta).
-Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-07 güvenlik turu sonrası; ✅284 · ⚪51 · ❌0):
+Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (357 uç nokta).
+Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-08; ✅307 · ⚪50 · ❌0):
 
 | Router | Durum | Not |
 |---|---|---|
@@ -166,6 +166,7 @@ Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-07 g
 | kalibrasyon | ⚪ karar | global cihaz listesi (admin yönetir) |
 | trash, backup, arsiv, users, firmalar | ✅ | yalnızca platform admin (firma yöneticisi rolü yok) |
 | draws, vocabulary, notifications | ✅ | kullanıcıya ait (`user_id` / alıcı) |
+| yasal (KVKK) | ✅ | public uçlar yalnızca yayındaki/arşiv sürümler; kullanıcı uçları kendi `user_id`'si; yönetim yalnızca platform admin; `user_consents` yalnızca eklenir |
 | auth, ayarlar, kategoriler, static, ziyaretci_mesajlari | ⚪ | firma verisi yok / global ya da admin |
 
 Çapraz-firma testleri: `tests/test_isolation_matrix.py` (A/B firması, firmasız kullanıcı, admin, anonim).

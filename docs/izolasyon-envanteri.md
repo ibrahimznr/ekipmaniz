@@ -1,6 +1,6 @@
 # Firma izolasyonu — uç nokta envanteri
 
-Son güncelleme: 2026-12-07. Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
+Son güncelleme: 2026-12-08 (KVKK / yasal metinler eklendi). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
 sınıflandırıldı. Kural seti: CLAUDE.md → "Kalıcı kurallar" madde 1.
 
 Sütunlar:
@@ -33,8 +33,6 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | auth | `/api/auth/profile` | PUT | ✔ | – | – | ⚪ |  |  |
 | auth | `/api/auth/change-password` | PUT | ✔ | – | – | ⚪ |  |  |
 | auth | `/api/auth/admin/bootstrap` | POST | — | – | – | ✅ |  | public (tasarım gereği) |
-| ayarlar | `/api/ayarlar/kullanici-sozlesmesi` | GET | — | – | – | ✅ |  | public (tasarım gereği) |
-| ayarlar | `/api/ayarlar/kullanici-sozlesmesi` | PUT | ✔ | – | – | ⚪ |  |  |
 | ayarlar | `/api/ayarlar/system-logo` | GET | — | – | – | ✅ |  | public (tasarım gereği) |
 | ayarlar | `/api/ayarlar/system-logo` | PUT | ✔ | – | – | ⚪ |  |  |
 | ayarlar | `/api/ayarlar/system-logo` | DELETE | ✔ | – | – | ⚪ |  |  |
@@ -342,6 +340,30 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | vocabulary | `/api/vocabulary/{word_id}` | GET | ✔ | – | – | ✅ |  | kullanıcıya ait (user_id) |
 | vocabulary | `/api/vocabulary/{word_id}` | PUT | ✔ | – | – | ✅ |  | kullanıcıya ait (user_id) |
 | vocabulary | `/api/vocabulary/{word_id}` | DELETE | ✔ | – | – | ✅ |  | kullanıcıya ait (user_id) |
+| yasal | `/api/yasal/public/metinler` | GET | — | – | – | ✅ |  | public: yalnızca yayındaki/arşiv sürümler |
+| yasal | `/api/yasal/public/{yol}` | GET | — | – | – | ✅ |  | public: yalnızca yayındaki/arşiv sürümler |
+| yasal | `/api/yasal/public/{yol}/surumler` | GET | — | – | – | ✅ |  | public: yalnızca yayındaki/arşiv sürümler |
+| yasal | `/api/yasal/public/{yol}/v/{no}` | GET | — | – | – | ✅ |  | public: yalnızca yayındaki/arşiv sürümler |
+| yasal | `/api/yasal/dosya/{surum_id}` | GET | — | – | – | ✅ |  | public: yalnızca yayındaki/arşiv sürümler |
+| yasal | `/api/yasal/bekleyen` | GET | ✔ | – | – | ✅ |  | kullanıcıya ait (kendi user_id'si) |
+| yasal | `/api/yasal/onay` | POST | ✔ | – | – | ✅ |  | kullanıcıya ait (kendi user_id'si) |
+| yasal | `/api/yasal/benim` | GET | ✔ | – | – | ✅ |  | kullanıcıya ait (kendi user_id'si) |
+| yasal | `/api/yasal/geri-cek` | POST | ✔ | – | – | ✅ |  | kullanıcıya ait (kendi user_id'si) |
+| yasal | `/api/yasal/admin/metinler` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| yasal | `/api/yasal/admin/metinler` | POST | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| yasal | `/api/yasal/admin/metinler/{metin_id}` | PATCH | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| yasal | `/api/yasal/admin/surumler/{surum_id}` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| yasal | `/api/yasal/admin/metinler/{metin_id}` | DELETE | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| yasal | `/api/yasal/admin/metinler/{metin_id}/surumler` | POST | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| yasal | `/api/yasal/admin/surumler/{surum_id}` | PUT | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| yasal | `/api/yasal/admin/surumler/{surum_id}` | DELETE | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| yasal | `/api/yasal/admin/surumler/{surum_id}/dosya` | POST | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| yasal | `/api/yasal/admin/surumler/{surum_id}/dosya` | DELETE | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| yasal | `/api/yasal/admin/surumler/{surum_id}/dosya` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| yasal | `/api/yasal/admin/surumler/{surum_id}/yayinla` | POST | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| yasal | `/api/yasal/admin/rapor` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| yasal | `/api/yasal/admin/kullanici/{user_id}` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| yasal | `/api/yasal/admin/disari-aktar` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
 | ziyaretci_mesajlari | `/api/public/mesaj` | POST | — | – | – | ✅ |  | public (tasarım gereği) |
 | ziyaretci_mesajlari | `/api/admin/mesajlar` | GET | ✔ | – | – | ⚪ |  |  |
 | ziyaretci_mesajlari | `/api/admin/mesajlar/unread-count` | GET | ✔ | – | – | ⚪ |  |  |
