@@ -15,7 +15,16 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Save, Upload, Trash2, X, Download, CheckCircle2, Loader2 } from 'lucide-react';
+import { ArrowLeft, Save, Upload, Trash2, X, Download, CheckCircle2, Loader2, Camera } from 'lucide-react';
+import useTamEkranGorunum from '@/hooks/useTamEkranGorunum';
+
+// Mobil önem seçimi: renkli düğmeler
+const ONEM_SECENEKLERI = [
+  { v: 'Dusuk', ad: 'Düşük', renk: 'border-slate-400 bg-slate-100 text-slate-800', secili: 'bg-slate-600 text-white border-slate-600' },
+  { v: 'Orta', ad: 'Orta', renk: 'border-amber-400 bg-amber-50 text-amber-900', secili: 'bg-amber-500 text-white border-amber-500' },
+  { v: 'Yuksek', ad: 'Yüksek', renk: 'border-orange-400 bg-orange-50 text-orange-900', secili: 'bg-orange-600 text-white border-orange-600' },
+  { v: 'IsGuvenligi', ad: 'İş Güvenliği', renk: 'border-red-400 bg-red-50 text-red-900', secili: 'bg-red-700 text-white border-red-700' },
+];
 import { toast } from 'sonner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -75,6 +84,7 @@ export default function MekNcrFormPage() {
   const updKonum = (patch) => setDoc(d => ({ ...d, konum: { ...d.konum, ...patch } }));
   const updDayanak = (patch) => setDoc(d => ({ ...d, dayanak: { ...d.dayanak, ...patch } }));
 
+  useTamEkranGorunum(); // mobilde alt menü gizlenir: form tam ekran, Kaydet altta sabit
   const uploadFoto = async (e, kind = 'tespit_fotograflari') => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
@@ -159,8 +169,8 @@ export default function MekNcrFormPage() {
           <div key={i} className="relative group">
             <img src={f._bekleyen ? f.onizleme : `${process.env.REACT_APP_BACKEND_URL}${f.url}`} className="w-full h-24 object-cover rounded border" alt="" />
             {f._bekleyen && <span className="absolute bottom-1 left-1 text-xs bg-amber-100 text-amber-900 rounded px-1">Bekliyor</span>}
-            <button onClick={() => removeFoto(kind, i)} className="absolute top-0.5 right-0.5 p-0.5 bg-red-600 text-white rounded opacity-0 group-hover:opacity-100 transition">
-              <X className="h-3 w-3" />
+            <button onClick={() => removeFoto(kind, i)} aria-label={`Fotoğraf ${i + 1} kaldır`} className="absolute top-0.5 right-0.5 p-0.5 bg-red-600 text-white rounded opacity-0 group-hover:opacity-100 transition max-md:opacity-100 max-md:p-2 max-md:rounded-full">
+              <X className="h-3 w-3 max-md:h-4 max-md:w-4" />
             </button>
           </div>
         ))}
@@ -171,9 +181,9 @@ export default function MekNcrFormPage() {
   return (
     <Layout>
       <div className="max-w-4xl mx-auto p-4 space-y-4" data-testid="ncr-form-page">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" onClick={() => nav('/mek/uygunsuzluk')}><ArrowLeft className="h-4 w-4" /></Button>
+        <div className="flex items-center justify-between max-md:flex-wrap max-md:gap-2">
+          <div className="flex items-center gap-2 max-md:flex-wrap">
+            <Button size="sm" variant="outline" aria-label="Listeye dön" onClick={() => nav('/mek/uygunsuzluk')}><ArrowLeft className="h-4 w-4" /></Button>
             <h1 className="text-xl font-bold">{id ? (doc.uygunsuzluk_no || 'Uygunsuzluk') : 'Yeni Uygunsuzluk'}</h1>
             <OnbellekRozeti />
             {doc.durum && <Badge>{doc.durum}</Badge>}
@@ -186,6 +196,22 @@ export default function MekNcrFormPage() {
           )}
         </div>
 
+        {/* Mobil: en üstte büyük kamera düğmesi */}
+        <div className="md:hidden space-y-2" data-testid="ncr-kamera-mobil">
+          <label className={`flex h-16 w-full cursor-pointer items-center justify-center gap-3 rounded-xl bg-cyan-700 text-lg font-semibold text-white shadow active:bg-cyan-800 ${uploading || (doc.tespit_fotograflari || []).length >= 6 ? 'opacity-60 pointer-events-none' : ''}`}>
+            {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <Camera className="h-7 w-7" />}
+            Fotoğraf çek ({(doc.tespit_fotograflari || []).length}/6)
+            <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => uploadFoto(e, 'tespit_fotograflari')} data-testid="ncr-kamera-input" />
+          </label>
+          {(doc.tespit_fotograflari || []).length > 0 && (
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {(doc.tespit_fotograflari || []).map((f, i) => (
+                <img key={i} src={f._bekleyen ? f.onizleme : `${process.env.REACT_APP_BACKEND_URL}${f.url}`} alt={`Tespit fotoğrafı ${i + 1}`} className="h-16 w-16 shrink-0 rounded border object-cover" />
+              ))}
+            </div>
+          )}
+        </div>
+
         <Card>
           <CardHeader><CardTitle>Genel Bilgi</CardTitle></CardHeader>
           <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -194,7 +220,17 @@ export default function MekNcrFormPage() {
                 <SelectTrigger data-testid="ncr-proje-sel"><SelectValue placeholder="Proje seç" /></SelectTrigger>
                 <SelectContent>{projects.map(p => <SelectItem key={p.id} value={p.id}>{p.proje_adi}</SelectItem>)}</SelectContent>
               </Select></div>
-            <div><Label>Önem</Label>
+            <div className="md:hidden" role="radiogroup" aria-label="Önem">
+              <Label>Önem</Label>
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                {ONEM_SECENEKLERI.map((o) => (
+                  <button key={o.v} type="button" role="radio" aria-checked={doc.onem === o.v} onClick={() => update({ onem: o.v })}
+                    className={`min-h-dokunma rounded-lg border-2 px-3 text-base font-semibold ${doc.onem === o.v ? o.secili : o.renk}`}
+                    data-testid={`ncr-onem-${o.v}`}>{o.ad}</button>
+                ))}
+              </div>
+            </div>
+            <div className="max-md:hidden"><Label>Önem</Label>
               <Select value={doc.onem} onValueChange={(v) => update({ onem: v })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>

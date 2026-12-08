@@ -9,7 +9,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
-import { Plus, Trash2, Upload, FileText, Download, Eye, History, Layers } from 'lucide-react';
+import { Plus, Trash2, Upload, FileText, Download, Eye, History, Layers, WifiOff } from 'lucide-react';
+import { listCachedKeys } from '@/lib/dxfCache';
 import { useNavigate } from 'react-router-dom';
 import { cachedGet } from '@/services/offlineReadApi';
 import FromCacheNote from '@/components/FromCacheNote';
@@ -46,6 +47,7 @@ export default function MekPaftalarPage() {
   const [tumPaftalar, setTumPaftalar] = useState([]);
   const [loading, setLoading] = useState(false);
   const [onbellek, setOnbellek] = useState(null); // { fetchedAt } çevrimdışı gösterimde
+  const [cihazdakiler, setCihazdakiler] = useState(() => new Set()); // "paftaId::revNo" — çevrimdışı açılabilir
 
   // Dialogs
   const [createOpen, setCreateOpen] = useState(false);
@@ -60,6 +62,7 @@ export default function MekPaftalarPage() {
   const fileInputRef = useRef();
 
   useEffect(() => { loadProjects(); }, []);
+  useEffect(() => { listCachedKeys().then((k) => setCihazdakiler(new Set(k))).catch(() => {}); }, [tumPaftalar]);
   useEffect(() => { if (projectId) { loadBloks(); loadPaftalar(); } }, [projectId]);
 
   // Okumalar çevrimdışı önbellekli (kullanıcı+firma anahtarlı readCache). Pafta listesi proje bazında
@@ -201,20 +204,36 @@ export default function MekPaftalarPage() {
               </SelectContent>
             </Select>
             <Select value={blokFilter} onValueChange={setBlokFilter}>
-              <SelectTrigger data-testid="paftalar-blok-select"><SelectValue /></SelectTrigger>
+              <SelectTrigger data-testid="paftalar-blok-select" className="max-md:hidden"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__all__">Tüm Bloklar</SelectItem>
                 {bloklar.map(b => <SelectItem key={b.id} value={b.id}>{b.blok_adi}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={disiplinFilter} onValueChange={setDisiplinFilter}>
-              <SelectTrigger data-testid="paftalar-disiplin-select"><SelectValue /></SelectTrigger>
+              <SelectTrigger data-testid="paftalar-disiplin-select" className="max-md:hidden"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__all__">Tüm Disiplinler</SelectItem>
                 {DISIPLIN_OPTIONS.map(d => <SelectItem key={d.key} value={d.key}>{d.label}</SelectItem>)}
               </SelectContent>
             </Select>
             <Input placeholder="Pafta adı/no ara…" value={q} onChange={e => setQ(e.target.value)} data-testid="paftalar-search" />
+            {/* Mobil: disiplin ve blok filtre çipleri (yatay kayar) */}
+            <div className="md:hidden -mx-6 space-y-2" data-testid="paftalar-cipler">
+              {[
+                { ad: 'Disiplin', deger: disiplinFilter, ayarla: setDisiplinFilter, secenekler: [{ key: '__all__', label: 'Tüm disiplinler' }, ...DISIPLIN_OPTIONS] },
+                { ad: 'Blok', deger: blokFilter, ayarla: setBlokFilter, secenekler: [{ key: '__all__', label: 'Tüm bloklar' }, ...bloklar.map((b) => ({ key: b.id, label: b.blok_adi }))] },
+              ].map((grup) => (
+                <div key={grup.ad} role="group" aria-label={`${grup.ad} filtresi`} className="flex gap-2 overflow-x-auto px-6 pb-1 [scrollbar-width:none]">
+                  {grup.secenekler.map((s) => (
+                    <button key={s.key} type="button" aria-pressed={grup.deger === s.key} onClick={() => grup.ayarla(s.key)}
+                      className={`shrink-0 min-h-dokunma rounded-full border px-4 text-sm font-medium whitespace-nowrap ${grup.deger === s.key ? 'bg-cyan-700 text-white border-cyan-700' : 'bg-white text-slate-700'}`}>
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
           </CardContent>
         </Card>
 
@@ -230,28 +249,37 @@ export default function MekPaftalarPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {paftalar.map(p => {
                   const gecerliRev = (p.revizyonlar || []).find(r => r.rev_no === p.gecerli_rev_no);
+                  const cihazda = gecerliRev && cihazdakiler.has(`${p.id}::${gecerliRev.rev_no}`);
                   return (
                     <div key={p.id} className="border rounded-lg p-3 bg-white shadow-sm" data-testid={`pafta-card-${p.id}`}>
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="font-bold text-sm truncate">{p.pafta_adi}</div>
-                          <div className="text-xs text-muted-foreground">{p.pafta_no || '—'}</div>
+                          <div className="font-bold text-sm max-md:text-kart-baslik truncate">{p.pafta_adi}</div>
+                          <div className="text-xs max-md:text-sm text-muted-foreground">{p.pafta_no || '—'}</div>
                         </div>
-                        {gecerliRev && <Badge className="bg-emerald-100 text-emerald-800 text-xs shrink-0">{gecerliRev.rev_no}</Badge>}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {cihazda && (
+                            <span title="Cihazda kayıtlı — çevrimdışı açılabilir" className="text-cyan-700 md:hidden" data-testid={`pafta-cihazda-${p.id}`}>
+                              <WifiOff className="h-4 w-4" aria-hidden="true" /><span className="sr-only">Çevrimdışı açılabilir</span>
+                            </span>
+                          )}
+                          {gecerliRev && <Badge className="bg-emerald-100 text-emerald-800 text-xs shrink-0">{gecerliRev.rev_no}</Badge>}
+                        </div>
                       </div>
                       <div className="mt-2 text-xs flex flex-wrap gap-1 items-center">
                         <Badge className="bg-cyan-100 text-cyan-900">{DL[p.disiplin] || p.disiplin}</Badge>
                         {blokAdlari(p.blok_idleri)}
                       </div>
-                      <div className="mt-2 text-xs text-slate-500 flex items-center gap-2">
+                      <div className="mt-2 text-xs max-md:text-sm text-slate-500 flex items-center gap-2 flex-wrap">
                         <History className="h-3 w-3" /> {(p.revizyonlar || []).length} revizyon
+                        {gecerliRev?.rev_tarihi && <span className="md:hidden">• Son rev. {gecerliRev.rev_tarihi}</span>}
                         {gecerliRev && <span>• {formatSize(gecerliRev.boyut)} • {gecerliRev.dosya_turu?.toUpperCase()}</span>}
                       </div>
                       <div className="mt-2 flex gap-1 flex-wrap">
-                        <Button size="sm" variant="outline" disabled={!gecerliRev} onClick={() => nav(`/mek/paftalar/${p.id}/viewer`, { state: { pafta: p } })} data-testid={`view-pafta-${p.id}`}><Eye className="h-3 w-3 mr-1" />Aç</Button>
+                        <Button size="sm" variant="outline" className="max-md:flex-1 max-md:bg-cyan-700 max-md:text-white max-md:border-cyan-700" disabled={!gecerliRev} onClick={() => nav(`/mek/paftalar/${p.id}/viewer`, { state: { pafta: p } })} data-testid={`view-pafta-${p.id}`}><Eye className="h-3 w-3 mr-1" />Aç</Button>
                         <OnlineOnlyButton size="sm" variant="outline" onClick={() => openUpload(p)} data-testid={`upload-rev-${p.id}`}><Upload className="h-3 w-3 mr-1" />Yeni Rev</OnlineOnlyButton>
                         {gecerliRev && <OnlineOnlyButton size="sm" variant="outline" onClick={() => downloadRev(p, gecerliRev)} data-testid={`dl-pafta-${p.id}`}><Download className="h-3 w-3 mr-1" />İndir</OnlineOnlyButton>}
-                        <OnlineOnlyButton size="sm" variant="ghost" onClick={() => deletePafta(p)} data-testid={`del-pafta-${p.id}`}><Trash2 className="h-3 w-3 text-red-600" /></OnlineOnlyButton>
+                        <OnlineOnlyButton size="sm" variant="ghost" aria-label={`${p.pafta_adi} paftasını sil`} onClick={() => deletePafta(p)} data-testid={`del-pafta-${p.id}`}><Trash2 className="h-3 w-3 text-red-600" /></OnlineOnlyButton>
                       </div>
                     </div>
                   );
@@ -325,7 +353,7 @@ export default function MekPaftalarPage() {
                     {(uploadTarget.revizyonlar || []).slice().reverse().map(r => (
                       <div key={r.rev_no} className="text-xs flex items-center justify-between">
                         <span><Badge className="mr-2">{r.rev_no}</Badge>{r.dosya_adi} — {formatSize(r.boyut)}</span>
-                        <Button size="sm" variant="ghost" onClick={() => downloadRev(uploadTarget, r)}><Download className="h-3 w-3" /></Button>
+                        <Button size="sm" variant="ghost" aria-label={`${r.rev_no} indir`} onClick={() => downloadRev(uploadTarget, r)}><Download className="h-3 w-3" /></Button>
                       </div>
                     ))}
                   </CardContent>

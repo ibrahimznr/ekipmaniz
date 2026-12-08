@@ -139,9 +139,9 @@ export default function MekCihazListesiPage() {
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <Wrench className="h-6 w-6 text-orange-700" /> Cihaz Listesi
           </h1>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap max-md:w-full max-md:flex-col-reverse max-md:items-stretch">
             <Select value={projeId} onValueChange={setProjeId}>
-              <SelectTrigger className="w-60" data-testid="cz-proje"><SelectValue placeholder="Proje" /></SelectTrigger>
+              <SelectTrigger className="w-60 max-md:w-full" data-testid="cz-proje"><SelectValue placeholder="Proje" /></SelectTrigger>
               <SelectContent>{projects.map(p => <SelectItem key={p.id} value={p.id}>{p.proje_adi || p.adi || p.name || p.id}</SelectItem>)}</SelectContent>
             </Select>
             <Button onClick={openNew} data-testid="btn-yeni-cihaz"><Plus className="h-4 w-4 mr-1" />Yeni Cihaz</Button>
@@ -155,7 +155,7 @@ export default function MekCihazListesiPage() {
               <div className="flex items-center gap-2 mb-2 text-sm font-medium text-slate-700">
                 <Gauge className="h-4 w-4" /> Basınçlı Kaplar — Periyodik Kontrol
               </div>
-              <div className="grid grid-cols-5 gap-2 text-center text-xs">
+              <div className="grid grid-cols-5 gap-2 text-center text-xs max-md:grid-cols-3 max-md:text-sm">
                 <StatCell label="Toplam" value={ozet.toplam} color="text-slate-800" />
                 <StatCell label="Süresi geçmiş" value={ozet.Gecmis} color="text-red-700" />
                 <StatCell label="30 gün içinde" value={ozet['30Gun']} color="text-amber-700" />
@@ -169,14 +169,14 @@ export default function MekCihazListesiPage() {
         {/* Filtreler */}
         <div className="flex items-center gap-3 flex-wrap">
           <Select value={filterBlok} onValueChange={setFilterBlok}>
-            <SelectTrigger className="w-44" data-testid="cz-blok-filter"><SelectValue placeholder="Blok" /></SelectTrigger>
+            <SelectTrigger className="w-44 max-md:w-full" data-testid="cz-blok-filter"><SelectValue placeholder="Blok" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Tüm bloklar</SelectItem>
               {bloklar.map(b => <SelectItem key={b.id} value={b.id}>{b.ad || b.blok_adi || b.id}</SelectItem>)}
             </SelectContent>
           </Select>
-          <label className="inline-flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={filterBasincli} onChange={(e) => setFilterBasincli(e.target.checked)} data-testid="cz-basincli-filter" />
+          <label className="inline-flex items-center gap-2 text-sm max-md:min-h-dokunma">
+            <input type="checkbox" className="max-md:h-5 max-md:w-5" checked={filterBasincli} onChange={(e) => setFilterBasincli(e.target.checked)} data-testid="cz-basincli-filter" />
             Sadece basınçlı kaplar
           </label>
         </div>
@@ -197,15 +197,15 @@ export default function MekCihazListesiPage() {
                       {c.basincli_kap && <Badge className="bg-orange-100 text-orange-800">Basınçlı</Badge>}
                       {c.basincli_kap && c.kontrol_durumu && statusBadge(c.kontrol_durumu)}
                     </div>
-                    <div className="text-xs text-slate-600 mt-1">
+                    <div className="text-xs max-md:text-sm text-slate-600 mt-1">
                       {c.kapasite_metni && <>Kapasite: <b>{c.kapasite_metni}</b> · </>}
                       {c.adet && <>Adet: {c.adet} · </>}
                       {c.blok_id && <>Blok: {blokName[c.blok_id] || '-'} · </>}
                       {c.mahal_adi && <>Mahal: {c.mahal_adi}</>}
                     </div>
-                    {(c.marka || c.model) && <div className="text-xs text-slate-500 mt-1">{[c.marka, c.model].filter(Boolean).join(' / ')}</div>}
+                    {(c.marka || c.model) && <div className="text-xs max-md:text-sm text-slate-500 mt-1">{[c.marka, c.model].filter(Boolean).join(' / ')}</div>}
                     {c.basincli_kap && c.sonraki_kontrol_tarihi && (
-                      <div className="text-xs text-slate-500 mt-1 flex items-center gap-1">
+                      <div className="text-xs max-md:text-sm text-slate-500 mt-1 flex items-center gap-1">
                         {c.kontrol_durumu?.status === 'Gecmis'
                           ? <AlertTriangle className="h-3 w-3 text-red-600" />
                           : <CheckCircle2 className="h-3 w-3 text-emerald-600" />}
@@ -214,8 +214,8 @@ export default function MekCihazListesiPage() {
                     )}
                   </div>
                   <div className="flex gap-1">
-                    <Button size="sm" variant="outline" onClick={() => openEdit(c)} data-testid={`cz-edit-${c.id}`}><Edit2 className="h-3 w-3" /></Button>
-                    <Button size="sm" variant="ghost" onClick={() => del(c.id)}><Trash2 className="h-3 w-3" /></Button>
+                    <Button size="sm" variant="outline" aria-label={`${c.cihaz_adi} düzenle`} onClick={() => openEdit(c)} data-testid={`cz-edit-${c.id}`}><Edit2 className="h-3 w-3" /></Button>
+                    <Button size="sm" variant="ghost" aria-label={`${c.cihaz_adi} sil`} onClick={() => del(c.id)}><Trash2 className="h-3 w-3" /></Button>
                   </div>
                 </div>
               </CardContent>

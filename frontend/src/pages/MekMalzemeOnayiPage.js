@@ -115,7 +115,7 @@ export default function MekMalzemeOnayiPage() {
               <p className="text-sm text-gray-500">TOKİ Malzeme Öneri ve Onay Formları — dosya listesi</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-md:w-full max-md:flex-col-reverse max-md:items-stretch">
             <Button variant="outline" onClick={() => nav('/mek/onay/belge-takibi')} data-testid="btn-belge-takibi">
               <FileCheck2 className="h-4 w-4 mr-2" />
               Belge Takibi
@@ -180,7 +180,7 @@ export default function MekMalzemeOnayiPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <CardTitle className="text-base break-words">{it.dosya_adi}</CardTitle>
-                      <p className="text-xs text-gray-500 mt-1">
+                      <p className="text-xs max-md:text-sm text-gray-500 mt-1">
                         {it.sunum_yazisi?.sayi ? `Sunum: ${it.sunum_yazisi.sayi}` : '—'}
                         {it.sunum_yazisi?.tarih ? ` · ${it.sunum_yazisi.tarih}` : ''}
                       </p>
@@ -194,7 +194,7 @@ export default function MekMalzemeOnayiPage() {
                     <Button size="sm" variant="outline" onClick={() => nav(`/mek/onay/${it.id}`)} className="flex-1" data-testid={`btn-detay-${it.id}`}>
                       <Eye className="h-4 w-4 mr-2" />Detay
                     </Button>
-                    <OnlineOnlyButton size="sm" variant="outline" className="text-red-600 border-red-200 hover:bg-red-50" onClick={() => handleDelete(it.id)} data-testid={`btn-sil-${it.id}`}>
+                    <OnlineOnlyButton size="sm" variant="outline" className="text-red-600 border-red-200 hover:bg-red-50" aria-label={`${it.dosya_adi} dosyasını sil`} onClick={() => handleDelete(it.id)} data-testid={`btn-sil-${it.id}`}>
                       <Trash2 className="h-4 w-4" />
                     </OnlineOnlyButton>
                   </div>

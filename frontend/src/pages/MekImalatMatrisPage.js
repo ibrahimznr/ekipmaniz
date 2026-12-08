@@ -16,7 +16,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
-import { Camera, Check, X, Clock, Hash, CircleAlert, Wrench, Download, QrCode, Factory } from 'lucide-react';
+import { Camera, Check, X, Clock, Hash, CircleAlert, Wrench, Download, QrCode, Factory, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { useMasaustu } from '@/hooks/useMedya';
 
 const API = process.env.REACT_APP_BACKEND_URL;
 
@@ -53,6 +54,12 @@ export default function MekImalatMatrisPage() {
   const [sheetForm, setSheetForm] = useState({ durum: 'Tamamlandi', yuzde: 100, ekip: '', not: '', fotograflar: [] });
   const [savingSheet, setSavingSheet] = useState(false);
 
+  // Mobil akış: önce blok (arama + liste) → o bloğun katları → katın iş kalemleri
+  const masaustu = useMasaustu();
+  const [mobilAdim, setMobilAdim] = useState('blok'); // 'blok' | 'katlar' | 'kat'
+  const [mobilKat, setMobilKat] = useState(null);
+  const [blokArama, setBlokArama] = useState('');
+
   useEffect(() => { loadProjects(); }, []);
   useEffect(() => { if (projectId) { loadBloks(); loadKalemler(); loadKayitlar(); } }, [projectId]);
 
@@ -65,6 +72,7 @@ export default function MekImalatMatrisPage() {
     if (pid !== projectId) setProjectId(pid);
     setTimeout(() => setBlokId(bid), 100);
     if (bid && kat) {
+      setMobilKat(kat); setMobilAdim('kat');
       // Scroll to that row; sheet doesn't auto-open (user picks the kalem)
       setTimeout(() => {
         const row = document.querySelector(`[data-testid='matrix-row-${kat}']`);
@@ -106,7 +114,9 @@ export default function MekImalatMatrisPage() {
           if (d.proje_id !== projectId) continue;
           const ayni = (x) => x.blok_id === d.blok_id && x.is_kalemi_id === d.is_kalemi_id &&
             (x.kat_kod || null) === (d.kat_kod || null) && (x.daire_no || null) === (d.daire_no || null);
-          const yeni = { ...(liste.find(ayni) || {}), ...d, _localStatus: lr.status || 'pending' };
+          const sunucudaki = liste.find(ayni);
+          if (lr.status === 'synced' && !sunucudaki) continue; // gönderilmiş ve sunucuda silinmiş → geri getirme
+          const yeni = { ...(sunucudaki || {}), ...d, ...(lr.status === 'synced' ? {} : { _localStatus: lr.status || 'pending' }) };
           liste = [...liste.filter((x) => !ayni(x)), yeni];
         }
       } catch { /* noop */ }
@@ -205,6 +215,44 @@ export default function MekImalatMatrisPage() {
     finally { setSavingSheet(false); }
   };
 
+  // Mobil: bir kattaki iş kaleminin ilerlemesi (0-100) ve uygunsuzluk bilgisi
+  const kalemIlerleme = (kat_kod, kalem) => {
+    if (kalem.uygulama_seviyesi === 'daire') {
+      const s = daireHucreSummary(kat_kod, kalem);
+      if (s) return { yuzde: s.total ? Math.round(s.done / s.total * 100) : 0, etiket: `${s.done}/${s.total}`, uygunsuz: false };
+    }
+    const kay = kayitFind(kat_kod, null, kalem.id);
+    if (!kay) return { yuzde: 0, etiket: '', uygunsuz: false, kay };
+    const yuzde = kay.durum === 'Tamamlandi' || kay.durum === 'KontrolEdildi' ? 100 : (kay.yuzde ?? 0);
+    return { yuzde, etiket: `%${yuzde}`, uygunsuz: kay.durum === 'Uygunsuz', kay };
+  };
+
+  // Mobil: katın disiplin (grup) bazında özeti → renkli çipler
+  const katDisiplinOzeti = (kat_kod) => {
+    const gruplanmis = {};
+    for (const k of kalemlerFilt) {
+      const i = kalemIlerleme(kat_kod, k);
+      const g = gruplanmis[k.grup] || (gruplanmis[k.grup] = { toplam: 0, adet: 0, uygunsuz: false });
+      g.toplam += i.yuzde; g.adet += 1; g.uygunsuz = g.uygunsuz || i.uygunsuz;
+    }
+    return Object.entries(gruplanmis).map(([grup, g]) => ({ grup, yuzde: Math.round(g.toplam / (g.adet || 1)), uygunsuz: g.uygunsuz }));
+  };
+  const cipRenk = ({ yuzde, uygunsuz }) =>
+    uygunsuz ? 'bg-rose-600 text-white' : yuzde >= 100 ? 'bg-emerald-500 text-white' : yuzde > 0 ? 'bg-amber-300 text-amber-950' : 'bg-slate-200 text-slate-700';
+
+  const blokListesi = useMemo(() => {
+    const q = blokArama.trim().toLocaleLowerCase('tr');
+    return q ? bloklar.filter((b) => (b.blok_adi || '').toLocaleLowerCase('tr').includes(q)) : bloklar;
+  }, [bloklar, blokArama]);
+
+  const yuzdeAyarla = (y) => setSheetForm((f) => {
+    let durum = f.durum;
+    if (y >= 100 && durum !== 'KontrolEdildi') durum = 'Tamamlandi';
+    else if (y <= 0) durum = 'Baslanmadi';
+    else if (durum === 'Baslanmadi' || durum === 'Tamamlandi' || durum === 'KontrolEdildi') durum = 'Devam';
+    return { ...f, yuzde: y, durum };
+  });
+
   const hucreClass = (kay, summary) => {
     if (summary) {
       // Daire-seviye hücre: daire tamam oranına göre renk
@@ -230,13 +278,13 @@ export default function MekImalatMatrisPage() {
   return (
     <Layout>
       <div className="p-3 sm:p-6 space-y-3" data-testid="imalat-matris-page">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 max-md:flex-wrap">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold flex items-center gap-2"><Factory className="h-5 w-5 text-cyan-700" />İmalat Matrisi</h1>
             <OnbellekRozeti />
-            <p className="text-xs text-muted-foreground">Vaziyet A3'ünü telefona taşıdık; hücreye dokun, iki adımda durum gir.</p>
+            <p className="text-xs max-md:text-sm text-muted-foreground">Vaziyet A3'ünü telefona taşıdık; hücreye dokun, iki adımda durum gir.</p>
           </div>
-          <OnlineOnlyButton variant="outline" size="sm" onClick={printQR} disabled={!blokId} data-testid="print-qr-btn"><QrCode className="h-4 w-4 mr-1" />QR Etiket</OnlineOnlyButton>
+          <OnlineOnlyButton variant="outline" size="sm" className="max-md:w-full" onClick={printQR} disabled={!blokId} data-testid="print-qr-btn"><QrCode className="h-4 w-4 mr-1" />QR Etiket</OnlineOnlyButton>
         </div>
 
         <Card>
@@ -246,7 +294,7 @@ export default function MekImalatMatrisPage() {
               <SelectContent>{projeler.map(p => <SelectItem key={p.id} value={p.id}>{p.proje_adi || p.adi || p.ad}</SelectItem>)}</SelectContent>
             </Select>
             <Select value={blokId} onValueChange={setBlokId}>
-              <SelectTrigger data-testid="matris-blok"><SelectValue placeholder="Blok" /></SelectTrigger>
+              <SelectTrigger data-testid="matris-blok" className="max-md:hidden"><SelectValue placeholder="Blok" /></SelectTrigger>
               <SelectContent>{bloklar.map(b => <SelectItem key={b.id} value={b.id}>{b.blok_adi}</SelectItem>)}</SelectContent>
             </Select>
             <Select value={grupFilter} onValueChange={setGrupFilter}>
@@ -259,7 +307,105 @@ export default function MekImalatMatrisPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        {!masaustu && (
+          <div data-testid="imalat-mobil">
+            {mobilAdim === 'blok' && (
+              <div className="space-y-2">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                  <Input value={blokArama} onChange={(e) => setBlokArama(e.target.value)} placeholder="Blok ara…" className="pl-10" aria-label="Blok ara" data-testid="imalat-blok-ara" />
+                </div>
+                {blokListesi.length === 0 ? (
+                  <p className="p-4 text-center text-muted-foreground">Blok bulunamadı.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {blokListesi.map((b) => (
+                      <li key={b.id}>
+                        <button type="button" onClick={() => { setBlokId(b.id); setMobilAdim('katlar'); }}
+                          className={`w-full min-h-dokunma rounded-xl border bg-white p-3 text-left flex items-center gap-2 shadow-sm ${b.id === blokId ? 'border-cyan-600' : ''}`}
+                          data-testid={`imalat-blok-${b.id}`}>
+                          <div className="flex-1 min-w-0">
+                            <div className="font-semibold text-kart-baslik break-words">{b.blok_adi}</div>
+                            <div className="text-ikincil text-slate-500">{(b.katlar || []).length} kat · {(b.daireler || []).length} daire</div>
+                          </div>
+                          <ChevronRight className="h-5 w-5 text-slate-400 shrink-0" aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            {mobilAdim === 'katlar' && (
+              <div className="space-y-2">
+                <Button variant="ghost" className="-ml-2" onClick={() => setMobilAdim('blok')} data-testid="imalat-geri-blok">
+                  <ChevronLeft className="h-5 w-5 mr-1" />Bloklar
+                </Button>
+                <h2 className="text-lg font-semibold">{activeBlok?.blok_adi || 'Blok'}</h2>
+                {loading ? <p>Yükleniyor…</p> : katlar.length === 0 ? (
+                  <p className="text-muted-foreground">Bu bloğa kat tanımlı değil. "Bloklar" sayfasından ekleyin.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {katlar.map((kat) => (
+                      <li key={kat.kod}>
+                        <button type="button" onClick={() => { setMobilKat(kat.kod); setMobilAdim('kat'); }}
+                          className="w-full min-h-dokunma rounded-xl border bg-white p-3 text-left shadow-sm"
+                          data-testid={`imalat-kat-${kat.kod}`}>
+                          <div className="flex items-center gap-2">
+                            <div className="flex-1 font-semibold">{kat.kod}{kat.ad ? <span className="ml-2 font-normal text-slate-500">{kat.ad}</span> : null}</div>
+                            <ChevronRight className="h-5 w-5 text-slate-400 shrink-0" aria-hidden="true" />
+                          </div>
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {katDisiplinOzeti(kat.kod).map((d) => (
+                              <span key={d.grup} className={`rounded-full px-2.5 py-1 text-xs font-medium ${cipRenk(d)}`}>
+                                {d.grup} {d.uygunsuz ? '!' : `%${d.yuzde}`}
+                              </span>
+                            ))}
+                          </div>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            {mobilAdim === 'kat' && (
+              <div className="space-y-2">
+                <Button variant="ghost" className="-ml-2" onClick={() => setMobilAdim('katlar')} data-testid="imalat-geri-katlar">
+                  <ChevronLeft className="h-5 w-5 mr-1" />{activeBlok?.blok_adi || 'Katlar'}
+                </Button>
+                <h2 className="text-lg font-semibold">Kat {mobilKat}</h2>
+                <ul className="divide-y rounded-xl border bg-white">
+                  {kalemlerFilt.map((kalem) => {
+                    const i = kalemIlerleme(mobilKat, kalem);
+                    return (
+                      <li key={kalem.id}>
+                        <button type="button" className="w-full min-h-dokunma p-3 text-left flex items-center gap-3"
+                          onClick={() => {
+                            const ilkDaire = kalem.uygulama_seviyesi === 'daire' ? (activeBlok?.daireler || []).find((d) => d.kat_kod === mobilKat) : null;
+                            openSheet(mobilKat, kalem, ilkDaire?.daire_no || null);
+                          }}
+                          data-testid={`imalat-kalem-${kalem.id}`}>
+                          <div className="flex-1 min-w-0">
+                            <div className="break-words">{kalem.ad}</div>
+                            <div className="text-ikincil text-slate-500">{kalem.grup}</div>
+                          </div>
+                          <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${i.kay ? (DURUM_META[i.kay.durum]?.cls || cipRenk(i)) : cipRenk(i)}`}>
+                            {i.uygunsuz ? 'Uygunsuz' : (i.etiket || '—')}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+
+        <Card className="max-md:hidden">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center justify-between">
               <span>{activeBlok?.blok_adi || 'Blok'} — {katlar.length} kat × {kalemlerFilt.length} iş kalemi</span>
@@ -347,7 +493,7 @@ export default function MekImalatMatrisPage() {
                 <div className="flex flex-wrap gap-1 mt-1">
                   {(activeBlok?.daireler || []).filter(d => d.kat_kod === sheetCtx.kat_kod).map(d => (
                     <Badge key={d.daire_no}
-                      className={`cursor-pointer ${sheetCtx.daire_no === d.daire_no ? 'bg-cyan-700 text-white' : 'bg-slate-100 text-slate-700'}`}
+                      className={`cursor-pointer max-md:min-h-dokunma max-md:min-w-dokunma max-md:justify-center max-md:text-sm ${sheetCtx.daire_no === d.daire_no ? 'bg-cyan-700 text-white' : 'bg-slate-100 text-slate-700'}`}
                       onClick={() => {
                         const mevcut = kayitFind(sheetCtx.kat_kod, d.daire_no, sheetCtx.kalem.id);
                         setSheetCtx(c => ({ ...c, daire_no: d.daire_no, mevcut }));
@@ -370,7 +516,7 @@ export default function MekImalatMatrisPage() {
 
             <div>
               <Label>Durum</Label>
-              <div className="grid grid-cols-5 gap-1 mt-1">
+              <div className="grid grid-cols-5 gap-1 mt-1 max-md:grid-cols-3">
                 {DURUM_SIRALI.map(k => {
                   const m = DURUM_META[k];
                   const Icon = m.icon;
@@ -379,7 +525,7 @@ export default function MekImalatMatrisPage() {
                     <button
                       key={k}
                       onClick={() => setSheetForm(f => ({ ...f, durum: k, yuzde: k === 'Tamamlandi' || k === 'KontrolEdildi' ? 100 : (k === 'Baslanmadi' ? 0 : (f.yuzde || 50)) }))}
-                      className={`p-2 rounded text-[11px] font-semibold flex flex-col items-center gap-0.5 ${active ? `${m.cls} ring-2 ring-offset-1 ring-cyan-600` : 'bg-slate-100 text-slate-700'}`}
+                      className={`p-2 rounded text-[11px] max-md:min-h-dokunma max-md:text-xs font-semibold flex flex-col items-center justify-center gap-0.5 ${active ? `${m.cls} ring-2 ring-offset-1 ring-cyan-600` : 'bg-slate-100 text-slate-700'}`}
                       data-testid={`sheet-durum-${k}`}
                     >
                       <Icon className="h-3 w-3" />
@@ -390,8 +536,24 @@ export default function MekImalatMatrisPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div>
+            {/* Mobil: büyük kaydırıcı + hızlı yüzde düğmeleri */}
+            <div className="md:hidden" data-testid="sheet-yuzde-mobil">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="sheet-yuzde-kaydirici">İlerleme</Label>
+                <span className="text-2xl font-bold tabular-nums">%{sheetForm.yuzde}</span>
+              </div>
+              <input id="sheet-yuzde-kaydirici" type="range" min="0" max="100" step="5" value={sheetForm.yuzde}
+                onChange={(e) => yuzdeAyarla(parseInt(e.target.value, 10) || 0)}
+                className="mt-2 h-12 w-full cursor-pointer accent-cyan-700" data-testid="sheet-kaydirici" />
+              <div className="mt-2 grid grid-cols-4 gap-2">
+                {[25, 50, 75, 100].map((y) => (
+                  <Button key={y} type="button" variant={sheetForm.yuzde === y ? 'default' : 'outline'} onClick={() => yuzdeAyarla(y)} data-testid={`sheet-hizli-${y}`}>%{y}</Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 max-md:grid-cols-1">
+              <div className="max-md:hidden">
                 <Label>Yüzde</Label>
                 <Input type="number" min="0" max="100" value={sheetForm.yuzde} onChange={e => setSheetForm(f => ({ ...f, yuzde: parseInt(e.target.value) || 0 }))} data-testid="sheet-yuzde" />
               </div>

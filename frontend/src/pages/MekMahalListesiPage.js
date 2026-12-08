@@ -20,7 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Upload, FileText, Trash2, Pencil, FolderOpen, LayoutGrid, Plus } from 'lucide-react';
+import { Upload, FileText, Trash2, Pencil, FolderOpen, LayoutGrid, Plus, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API = process.env.REACT_APP_BACKEND_URL;
@@ -33,6 +33,7 @@ export default function MekMahalListesiPage() {
   const cevrimici = useOnlineStatus(); // dosya içe aktarma yalnızca çevrimiçi
   const [projeler, setProjeler] = useState([]);
   const [projeId, setProjeId] = useState('');
+  const [iceAktarAcik, setIceAktarAcik] = useState(false); // mobilde katlanır içe aktarma bölümü
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [dialog, setDialog] = useState(null); // {mode:'edit'|'new', data}
@@ -157,13 +158,13 @@ export default function MekMahalListesiPage() {
           <OnbellekRozeti />
           <div className="flex-1" />
           <Select value={projeId} onValueChange={setProjeId}>
-            <SelectTrigger className="w-64" data-testid="mahal-proje-select"><SelectValue placeholder="Proje seçin" /></SelectTrigger>
+            <SelectTrigger className="w-64 max-md:w-full" data-testid="mahal-proje-select"><SelectValue placeholder="Proje seçin" /></SelectTrigger>
             <SelectContent>
               {projeler.map(p => <SelectItem key={p.id} value={p.id}>{p.proje_adi || p.name || p.id}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Link to="/mek/daire-tipi-malzeme">
-            <Button variant="outline" size="sm" data-testid="mahal-goto-daire-tipi">
+          <Link to="/mek/daire-tipi-malzeme" className="max-md:w-full">
+            <Button variant="outline" size="sm" className="max-md:w-full" data-testid="mahal-goto-daire-tipi">
               <LayoutGrid className="h-4 w-4 mr-1" />Daire Tipi Malzeme Listesi
             </Button>
           </Link>
@@ -171,10 +172,17 @@ export default function MekMahalListesiPage() {
 
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm flex items-center gap-2"><FileText className="h-4 w-4" />.docx İçe Aktar</CardTitle>
+            <CardTitle className="text-sm flex items-center gap-2">
+              {/* Mobilde katlanır bölüm: varsayılan kapalı */}
+              <button type="button" className="md:hidden flex w-full min-h-dokunma items-center gap-2 text-left" aria-expanded={iceAktarAcik} onClick={() => setIceAktarAcik((v) => !v)} data-testid="mahal-ice-aktar-ac">
+                <FileText className="h-4 w-4" /><span className="flex-1">.docx İçe Aktar / Manuel Ekle</span>
+                <ChevronDown className={`h-5 w-5 transition-transform ${iceAktarAcik ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+              <span className="max-md:hidden contents"><FileText className="h-4 w-4" />.docx İçe Aktar</span>
+            </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2">
-            <p className="text-xs text-slate-600">
+          <CardContent className={`space-y-2 ${iceAktarAcik ? '' : 'max-md:hidden'}`}>
+            <p className="text-xs max-md:text-sm text-slate-600">
               Word belgesinde <b>daire tipi başlıkları</b> ("A Tipi", "B Tipi"...) ve <b>mahal adları</b> (ör. BANYO, MUTFAK, SALON) ALLCAPS olarak yazılırsa otomatik eşleşir. Alt satırlar o mahalin açıklaması olur.
             </p>
             <div className="flex items-center gap-3 flex-wrap">
@@ -217,10 +225,10 @@ export default function MekMahalListesiPage() {
                       {r.bolum && <Badge variant="outline" className="text-xs">{r.bolum}</Badge>}
                       {r.projede_var === 'Hayir' && <Badge className="bg-slate-500 text-white text-xs">Projede yok</Badge>}
                     </div>
-                    {r.aciklama && <div className="text-xs text-slate-500 whitespace-pre-wrap mt-0.5">{r.aciklama}</div>}
+                    {r.aciklama && <div className="text-xs max-md:text-sm text-slate-500 whitespace-pre-wrap mt-0.5">{r.aciklama}</div>}
                   </div>
-                  <OnlineOnlyButton size="sm" variant="ghost" onClick={() => openEdit(r)} data-testid={`mahal-edit-${r.id}`}><Pencil className="h-3.5 w-3.5" /></OnlineOnlyButton>
-                  <OnlineOnlyButton size="sm" variant="ghost" className="text-red-600" onClick={() => removeRow(r)} data-testid={`mahal-del-${r.id}`}><Trash2 className="h-3.5 w-3.5" /></OnlineOnlyButton>
+                  <OnlineOnlyButton size="sm" variant="ghost" aria-label={`${r.mahal_adi} düzenle`} onClick={() => openEdit(r)} data-testid={`mahal-edit-${r.id}`}><Pencil className="h-3.5 w-3.5" /></OnlineOnlyButton>
+                  <OnlineOnlyButton size="sm" variant="ghost" className="text-red-600" aria-label={`${r.mahal_adi} sil`} onClick={() => removeRow(r)} data-testid={`mahal-del-${r.id}`}><Trash2 className="h-3.5 w-3.5" /></OnlineOnlyButton>
                 </div>
               ))}
             </CardContent>

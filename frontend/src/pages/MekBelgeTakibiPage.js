@@ -9,6 +9,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { cachedGet } from '@/services/offlineReadApi';
 import OnbellekRozeti from '@/components/OnbellekRozeti';
+import ResponsiveTable from '@/components/mobil/ResponsiveTable';
 import { toast } from 'sonner';
 import Layout from '@/components/Layout';
 import { Button } from '@/components/ui/button';
@@ -155,7 +156,7 @@ export default function MekBelgeTakibiPage() {
               otomatik gönderilecek. Şu an bu bir yer tutucudur; gerçek gönderim altyapısı bir sonraki fazda eklenecek.
             </p>
             <div className="flex items-center gap-3 flex-wrap">
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex items-center gap-2 text-sm max-md:min-h-dokunma max-md:w-full">
                 <Switch checked={email.aktif} onCheckedChange={(v) => saveEmail({ ...email, aktif: v })} data-testid="switch-email-aktif" />
                 Haftalık özet gönderimi
               </label>
@@ -176,12 +177,34 @@ export default function MekBelgeTakibiPage() {
         {/* Kullanılacak markalar listesi */}
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-base">Kullanılacak Markalar ({filtered.length})</CardTitle></CardHeader>
-          <CardContent className="p-0 overflow-x-auto">
+          <CardContent className="p-0 overflow-x-auto max-md:px-3 max-md:pb-3">
             {loading ? (
               <p className="text-center text-gray-500 py-8">Yükleniyor...</p>
             ) : filtered.length === 0 ? (
               <p className="text-center text-gray-500 py-8">Bu filtreye uygun kayıt yok.</p>
             ) : (
+              <ResponsiveTable
+                satirlar={filtered}
+                satirAnahtari={(r) => r.kalem_id}
+                satiraTikla={(r) => nav(`/mek/onay/${r.dosya_id}`)}
+                mobilAlanSayisi={4}
+                kolonlar={[
+                  { key: 'malzeme', baslik: 'Malzeme', mobil: 'baslik', render: (r) => `${r.sira_no}. ${r.malzeme_cinsi}` },
+                  { key: 'durum', baslik: 'Durum', mobil: 'rozet', render: (r) => {
+                    const statu = r.kullanilacak_marka?.belge_statusu || (r.onayli_var_mi ? 'Bilinmiyor' : 'Onaylı Yok');
+                    return <Badge className={`${BELGE_STATU_RENK[statu] || 'bg-red-100 text-red-700 border-red-300'} border text-xs`}>{statu}</Badge>;
+                  } },
+                  { key: 'marka', baslik: 'Marka', mobil: 'alan', render: (r) => r.kullanilacak_marka
+                    ? `${r.kullanilacak_marka.marka}${r.kullanilacak_marka.firma_unvani ? ` (${r.kullanilacak_marka.firma_unvani})` : ''}`
+                    : <span className="text-red-600 font-semibold">Onaylı marka yok</span> },
+                  { key: 'belge', baslik: 'Belge No', mobil: 'alan', render: (r) => r.kullanilacak_marka?.belge_no || '—' },
+                  { key: 'gecerlilik', baslik: 'Geçerlilik', mobil: 'alan', render: (r) => {
+                    const km = r.kullanilacak_marka;
+                    return `${km?.belge_gecerlilik_tarihi || '—'}${typeof km?.kalan_gun === 'number' ? ` (${km.kalan_gun} gün)` : ''}`;
+                  } },
+                  { key: 'yedek', baslik: 'Yedek', mobil: 'alan', render: (r) => (r.yedekler?.length ? `${r.yedekler.length} yedek` : '—') },
+                ]}
+              >
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 border-b">
                   <tr>
@@ -225,7 +248,7 @@ export default function MekBelgeTakibiPage() {
                           {r.yedekler?.length ? `${r.yedekler.length} yedek` : '—'}
                         </td>
                         <td className="px-2 py-2">
-                          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => nav(`/mek/onay/${r.dosya_id}`)} title="Dosyayı aç">
+                          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => nav(`/mek/onay/${r.dosya_id}`)} title="Dosyayı aç" aria-label="Dosyayı aç">
                             <Eye className="h-4 w-4" />
                           </Button>
                         </td>
@@ -234,6 +257,7 @@ export default function MekBelgeTakibiPage() {
                   })}
                 </tbody>
               </table>
+              </ResponsiveTable>
             )}
           </CardContent>
         </Card>
@@ -250,7 +274,7 @@ function SummaryCard({ label, value, icon: Icon, color, bg, testId }) {
           <Icon className={`h-5 w-5 ${color}`} />
         </div>
         <div>
-          <p className="text-[10px] uppercase tracking-wide text-gray-500">{label}</p>
+          <p className="text-[10px] max-md:text-xs uppercase tracking-wide text-gray-500">{label}</p>
           <p className={`text-xl font-bold ${color}`}>{value ?? 0}</p>
         </div>
       </CardContent>

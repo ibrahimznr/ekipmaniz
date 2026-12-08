@@ -21,3 +21,6 @@ export default function useMedya(sorgu) {
 }
 
 export const useMasaustu = () => useMedya('(min-width: 768px)');
+
+/** Pafta/vaziyet görüntüleyicisi tam ekran mı? Dar ekran ya da yatay çevrilmiş telefon (kısa yükseklik). */
+export const useTamEkranGoruntuleyici = () => useMedya('(max-width: 767px), (max-height: 500px) and (orientation: landscape)');

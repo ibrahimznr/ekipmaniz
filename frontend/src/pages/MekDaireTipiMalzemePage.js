@@ -165,8 +165,37 @@ export default function MekDaireTipiMalzemePage() {
             {satirlar.length > 0 && (
               <Card>
                 <CardHeader className="pb-2"><CardTitle className="text-sm">Daire Tipi × Malzeme Matrisi</CardTitle></CardHeader>
-                <CardContent className="overflow-x-auto">
-                  <table className="w-full text-xs border-collapse" data-testid="dt-matrix">
+                <CardContent className="overflow-x-auto max-md:px-3">
+                  {/* Mobil: her malzeme bir kart, daire tipleri alt alta */}
+                  <ul className="md:hidden space-y-3" data-testid="dt-kartlar">
+                    {satirlar.map((row, i) => (
+                      <li key={i} className="rounded-xl border bg-white p-3 shadow-sm">
+                        <div className="font-semibold text-kart-baslik break-words">{row.malzeme_cinsi}</div>
+                        {row.mahaller.length > 0 && <div className="text-govde text-slate-600 break-words">{row.mahaller.join(', ')}</div>}
+                        <dl className="mt-2 divide-y">
+                          {tipler.map((t) => {
+                            const c = row.tipler[t];
+                            return (
+                              <div key={t} className="flex items-start gap-2 py-1.5 text-govde">
+                                <dt className="w-16 shrink-0 font-medium text-slate-700">Tip {t}</dt>
+                                <dd className="min-w-0 flex-1">
+                                  {!c ? <span className="text-slate-400">—</span> : (
+                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                      <span className={`rounded border px-2 py-0.5 text-xs ${DURUM_COLOR[c.durum] || ''}`}>{c.durum}</span>
+                                      {(c.durum === 'Reddedildi' || !c.marka)
+                                        ? <span className="font-semibold text-red-700">Onaylı marka yok</span>
+                                        : <span className="break-words"><b>{c.marka}</b>{c.firma ? ` · ${c.firma}` : ''}</span>}
+                                    </div>
+                                  )}
+                                </dd>
+                              </div>
+                            );
+                          })}
+                        </dl>
+                      </li>
+                    ))}
+                  </ul>
+                  <table className="w-full text-xs border-collapse max-md:hidden" data-testid="dt-matrix">
                     <thead>
                       <tr className="bg-slate-100">
                         <th className="border p-2 text-left w-64">Malzeme Cinsi</th>

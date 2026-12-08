@@ -18,6 +18,8 @@ import { toast } from 'sonner';
 import { ArrowLeft, ChevronLeft, ChevronRight, Pin, Trash2, Camera, ZoomIn, ZoomOut, Maximize2, Download, WifiOff } from 'lucide-react';
 import DxfViewerComponent from '@/components/mek/DxfViewerComponent';
 import { getCachedDxf, putCachedDxf } from '@/lib/dxfCache';
+import useTamEkranGorunum from '@/hooks/useTamEkranGorunum';
+import { useTamEkranGoruntuleyici } from '@/hooks/useMedya';
 
 // Configure pdf.js worker — use CDN matching the version bundled
 pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.mjs`;
@@ -57,6 +59,9 @@ export default function MekPaftaViewerPage() {
   const [noteForm, setNoteForm] = useState({ baslik: '', aciklama: '', durum: 'Acik', fotograflar: [] });
 
   const pageRef = useRef(null);
+  const tamEkran = useTamEkranGoruntuleyici();
+  const sigdirildiRef = useRef(false); // mobilde ilk sayfa ekran genişliğine sığdırılır
+  useTamEkranGorunum(tamEkran);
   const containerRef = useRef(null);
 
   // Load pafta
@@ -93,11 +98,16 @@ export default function MekPaftaViewerPage() {
     }
     let cancelled = false;
     (async () => {
-      // DXF için önce önbelleğe bak (çevrimdışı destek)
-      if (rev.dosya_turu === 'dxf') {
+      // DXF/PDF için önce cihazdaki kopyaya bak (çevrimdışı destek)
+      const onbelleklenir = rev.dosya_turu === 'dxf' || rev.dosya_turu === 'pdf';
+      const onbellektenAc = (blob) => {
+        if (rev.dosya_turu === 'dxf') { setDxfBlob(blob); setDxfOffline(true); }
+        else setPdfBlobUrl(URL.createObjectURL(blob));
+      };
+      if (onbelleklenir) {
         const cached = await getCachedDxf(pafta.id, selectedRev);
         if (cached?.blob && !navigator.onLine) {
-          if (!cancelled) { setDxfBlob(cached.blob); setDxfOffline(true); }
+          if (!cancelled) onbellektenAc(cached.blob);
           return;
         }
       }
@@ -118,14 +128,14 @@ export default function MekPaftaViewerPage() {
           putCachedDxf(pafta.id, selectedRev, { dosya_adi: rev.dosya_adi, dosya_turu: rev.dosya_turu }, b);
         } else {
           setPdfBlobUrl(URL.createObjectURL(b));
+          if (rev.dosya_turu === 'pdf') putCachedDxf(pafta.id, selectedRev, { dosya_adi: rev.dosya_adi, dosya_turu: rev.dosya_turu }, b);
         }
       } catch (e) {
         // Online fetch başarısız → önbellek dene
-        if (rev.dosya_turu === 'dxf') {
+        if (onbelleklenir) {
           const cached = await getCachedDxf(pafta.id, selectedRev);
           if (cached?.blob && !cancelled) {
-            setDxfBlob(cached.blob);
-            setDxfOffline(true);
+            onbellektenAc(cached.blob);
             toast.info('Çevrimdışı önbellekten açıldı');
             return;
           }
@@ -155,6 +165,11 @@ export default function MekPaftaViewerPage() {
     // store page CSS size for pin positioning
     const vp = p.view ? { w: p.view[2] - p.view[0], h: p.view[3] - p.view[1] } : null;
     if (vp) setPageSize(vp);
+    if (vp && tamEkran && !sigdirildiRef.current && containerRef.current) {
+      sigdirildiRef.current = true;
+      const w = containerRef.current.clientWidth;
+      if (vp.w > w) setScale(Math.max(0.3, Math.floor((w / vp.w) * 100) / 100));
+    }
   };
 
   const handlePageClick = (e) => {
@@ -254,14 +269,15 @@ export default function MekPaftaViewerPage() {
 
   return (
     <Layout>
-      <div className="flex flex-col h-[calc(100vh-64px)]" data-testid="pafta-viewer-page">
-        {/* Toolbar */}
-        <div className="border-b bg-white px-3 py-2 flex flex-wrap items-center gap-2 text-sm">
-          <Button variant="ghost" size="sm" onClick={() => nav(-1)} data-testid="viewer-back"><ArrowLeft className="h-4 w-4 mr-1" />Geri</Button>
-          <div className="font-semibold truncate max-w-xs">{pafta.pafta_adi}</div>
-          <Badge variant="outline">{pafta.pafta_no || '—'}</Badge>
+      {/* Mobilde tam ekran: üst çubuk ve alt menünün üstüne çıkar (yatay ekranda da 100dvh) */}
+      <div className={`flex flex-col ${tamEkran ? 'fixed inset-0 z-50 h-[100dvh] bg-white pt-[var(--safe-ust)] pb-[var(--safe-alt)]' : 'h-[calc(100vh-64px)]'}`} data-testid="pafta-viewer-page">
+        {/* Toolbar — mobilde ince: geri, pafta adı, Rev seçimi */}
+        <div className="border-b bg-white px-3 py-2 flex flex-wrap items-center gap-2 text-sm max-md:flex-nowrap max-md:px-1 max-md:py-0">
+          <Button variant="ghost" size="sm" onClick={() => nav(-1)} aria-label="Geri" className="max-md:w-12 max-md:px-0 shrink-0" data-testid="viewer-back"><ArrowLeft className="h-4 w-4 mr-1 max-md:mr-0 max-md:h-5 max-md:w-5" /><span className="max-md:sr-only">Geri</span></Button>
+          <div className="font-semibold truncate max-w-xs max-md:flex-1 max-md:min-w-0 max-md:text-base">{pafta.pafta_adi}</div>
+          <Badge variant="outline" className="max-md:hidden">{pafta.pafta_no || '—'}</Badge>
           <Select value={selectedRev} onValueChange={setSelectedRev}>
-            <SelectTrigger className="w-32 h-8" data-testid="viewer-rev-select"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-32 h-8 max-md:w-28 max-md:shrink-0" aria-label="Revizyon" data-testid="viewer-rev-select"><SelectValue /></SelectTrigger>
             <SelectContent>
               {(pafta.revizyonlar || []).map(r => (
                 <SelectItem key={r.rev_no} value={r.rev_no}>
@@ -270,12 +286,12 @@ export default function MekPaftaViewerPage() {
               ))}
             </SelectContent>
           </Select>
-          {!isCurrentRev && <Badge className="bg-amber-100 text-amber-900 text-xs">önceki revizyon</Badge>}
+          {!isCurrentRev && <Badge className="bg-amber-100 text-amber-900 text-xs max-md:hidden">önceki revizyon</Badge>}
 
-          <div className="flex-1" />
+          <div className="flex-1 max-md:hidden" />
 
           {isPdf && numPages > 0 && (
-            <>
+            <div className="contents max-md:hidden">
               <Button variant="ghost" size="sm" onClick={() => setPageNum(p => Math.max(1, p - 1))} data-testid="viewer-prev-page"><ChevronLeft className="h-4 w-4" /></Button>
               <span className="text-xs min-w-[64px] text-center">{pageNum} / {numPages}</span>
               <Button variant="ghost" size="sm" onClick={() => setPageNum(p => Math.min(numPages, p + 1))} data-testid="viewer-next-page"><ChevronRight className="h-4 w-4" /></Button>
@@ -285,11 +301,14 @@ export default function MekPaftaViewerPage() {
               <Button variant={pinMode ? 'default' : 'outline'} size="sm" onClick={() => setPinMode(v => !v)} data-testid="viewer-pin-mode">
                 <Pin className="h-4 w-4 mr-1" />{pinMode ? 'Pin Modu AÇIK' : 'Not Ekle'}
               </Button>
-            </>
+            </div>
           )}
         </div>
+        {!isCurrentRev && (
+          <div className="md:hidden bg-amber-100 text-amber-900 text-sm px-3 py-1" data-testid="viewer-onceki-rev">Önceki revizyon görüntüleniyor</div>
+        )}
 
-        <div ref={containerRef} className="flex-1 overflow-auto bg-slate-200 flex items-start justify-center p-2 relative" data-testid="viewer-canvas-container">
+        <div ref={containerRef} className="flex-1 min-h-0 overflow-auto bg-slate-200 flex items-start justify-center p-2 relative max-md:p-0" data-testid="viewer-canvas-container">
           {isDxf && dxfBlob && (
             <div className="absolute inset-0" data-testid="viewer-dxf-wrapper">
               {dxfOffline && (
@@ -352,11 +371,28 @@ export default function MekPaftaViewerPage() {
           )}
         </div>
 
+        {/* Mobil PDF araçları: sayfa, yakınlaştırma ve büyük yuvarlak "Not ekle" düğmesi */}
+        {isPdf && numPages > 0 && (
+          <div className="md:hidden border-t bg-white px-2 py-1 flex items-center gap-1" data-testid="viewer-mobil-araclar">
+            <Button variant="ghost" size="icon" aria-label="Önceki sayfa" onClick={() => setPageNum(p => Math.max(1, p - 1))}><ChevronLeft className="h-5 w-5" /></Button>
+            <span className="text-sm tabular-nums min-w-[48px] text-center">{pageNum}/{numPages}</span>
+            <Button variant="ghost" size="icon" aria-label="Sonraki sayfa" onClick={() => setPageNum(p => Math.min(numPages, p + 1))}><ChevronRight className="h-5 w-5" /></Button>
+            <Button variant="ghost" size="icon" aria-label="Uzaklaştır" onClick={() => setScale(s => Math.max(0.3, s - 0.2))}><ZoomOut className="h-5 w-5" /></Button>
+            <Button variant="ghost" size="icon" aria-label="Yakınlaştır" onClick={() => setScale(s => Math.min(3, s + 0.2))}><ZoomIn className="h-5 w-5" /></Button>
+            <div className="flex-1" />
+            <button type="button" onClick={() => setPinMode(v => !v)} aria-pressed={pinMode}
+              className={`h-14 w-14 rounded-full shadow-lg flex items-center justify-center ${pinMode ? 'bg-cyan-700 text-white' : 'bg-white text-cyan-800 border-2 border-cyan-700'}`}
+              aria-label={pinMode ? 'Not ekleme açık — paftaya dokunun' : 'Not ekle'} data-testid="viewer-pin-mobil">
+              <Pin className="h-6 w-6" />
+            </button>
+          </div>
+        )}
+
         {/* Notes side list (below on mobile) */}
         {notes.length > 0 && (
           <div className="border-t bg-white px-3 py-2 overflow-x-auto flex gap-2">
             {notes.map(n => (
-              <button key={n.id} onClick={() => { setPageNum(n.sayfa); openExistingNote(n); }} className="text-xs border rounded px-2 py-1 shrink-0 bg-slate-50 hover:bg-slate-100">
+              <button key={n.id} onClick={() => { setPageNum(n.sayfa); openExistingNote(n); }} className="text-xs max-md:text-sm max-md:min-h-dokunma border rounded px-2 py-1 shrink-0 bg-slate-50 hover:bg-slate-100">
                 <span className={`inline-block w-2 h-2 rounded-full mr-1 align-middle ${DURUM_COLORS[n.durum] || 'bg-slate-500'}`} />
                 s.{n.sayfa} — {n.baslik || n.aciklama?.slice(0, 40) || '(notsuz)'}
                 {n.rev_no !== pafta.gecerli_rev_no && <span className="ml-1 text-amber-700">(önceki rev.)</span>}

@@ -5,6 +5,7 @@ import axios from 'axios';
 import { cachedGet } from '@/services/offlineReadApi';
 import OnbellekRozeti from '@/components/OnbellekRozeti';
 import OnlineOnlyButton from '@/components/OnlineOnlyButton';
+import ResponsiveTable from '@/components/mobil/ResponsiveTable';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -107,10 +108,10 @@ export default function MekTestlerPage() {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h1 className="text-2xl font-bold">Testler</h1>
           <OnbellekRozeti />
-          <div className="flex gap-2">
-            <OnlineOnlyButton variant="outline" onClick={downloadBlokPdf} disabled={!blok_id} data-testid="blok-test-pdf"><Download className="h-4 w-4 mr-1" />Blok Tutanak PDF</OnlineOnlyButton>
+          <div className="flex gap-2 max-md:w-full max-md:grid max-md:grid-cols-2">
+            <OnlineOnlyButton variant="outline" onClick={downloadBlokPdf} disabled={!blok_id} data-testid="blok-test-pdf"><Download className="h-4 w-4 mr-1" /><span className="md:hidden">Blok PDF</span><span className="max-md:hidden">Blok Tutanak PDF</span></OnlineOnlyButton>
             <OnlineOnlyButton variant="outline" onClick={() => setBulkOpen(true)} data-testid="bulk-test-btn"><Layers className="h-4 w-4 mr-1" />Toplu (Kat)</OnlineOnlyButton>
-            <Button onClick={() => nav(`/mek/test/yeni?proje=${proje_id}`)} data-testid="new-test-btn"><Plus className="h-4 w-4 mr-1" />Yeni Test</Button>
+            <Button className="max-md:order-first max-md:col-span-2" onClick={() => nav(`/mek/test/yeni?proje=${proje_id}`)} data-testid="new-test-btn"><Plus className="h-4 w-4 mr-1" />Yeni Test</Button>
           </div>
         </div>
 
@@ -127,10 +128,29 @@ export default function MekTestlerPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="max-md:border-0 max-md:bg-transparent max-md:shadow-none">
           <CardContent className="p-0">
             {loading ? <div className="p-6 text-center"><Loader2 className="h-5 w-5 animate-spin mx-auto" /></div> : (
               rows.length === 0 ? <p className="p-6 text-center text-muted-foreground">Test kaydı yok.</p> : (
+                <ResponsiveTable
+                  satirlar={rows}
+                  satiraTikla={(r) => nav(`/mek/test/${r.id}`)}
+                  kolonlar={[
+                    { key: 'sablon', baslik: 'Şablon', mobil: 'baslik', render: (r) => (sablonMap[r.sablon_id] || {}).ad || '-' },
+                    { key: 'sonuc', baslik: 'Sonuç', mobil: 'rozet', render: (r) => <Badge className={sonucRenk(r.sonuc)}>{r.sonuc || 'Beklemede'}</Badge> },
+                    { key: 'konum', baslik: 'Konum', mobil: 'alan', render: (r) => `${(blokMap[r.konum.blok_id] || {}).blok_adi || '-'} / ${r.konum.kat_kod || '-'} / D${r.konum.daire_no || '-'}` },
+                    { key: 'tarih', baslik: 'Tarih', mobil: 'alan', render: (r) => r.tarih || '-' },
+                    { key: 'basinc', baslik: 'Basınç', mobil: 'alan', render: (r) => `${r.test_basinci ? `${r.test_basinci} bar` : '-'} / ${r.bitis_basinci ? `${r.bitis_basinci}` : '-'}` },
+                  ]}
+                  kartEylemleri={(r) => (
+                    <>
+                      <OnlineOnlyButton variant="outline" onClick={() => downloadTestPdf(r.id)}><Download className="h-4 w-4 mr-1" />PDF</OnlineOnlyButton>
+                      {r.sonuc === 'UygunDegil' && (
+                        <OnlineOnlyButton variant="destructive" onClick={() => toNcr(r.id)}><AlertCircle className="h-4 w-4 mr-1" />NCR Aç</OnlineOnlyButton>
+                      )}
+                    </>
+                  )}
+                >
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="bg-slate-100">
@@ -158,6 +178,7 @@ export default function MekTestlerPage() {
                     </tbody>
                   </table>
                 </div>
+                </ResponsiveTable>
               )
             )}
           </CardContent>

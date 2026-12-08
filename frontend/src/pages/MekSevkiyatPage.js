@@ -307,20 +307,20 @@ export default function MekSevkiyatPage() {
             <Truck className="h-6 w-6 text-indigo-700" /> Sevkiyat, Numune ve Laboratuvar
           </h1>
           <Select value={projeId} onValueChange={setProjeId}>
-            <SelectTrigger className="w-72" data-testid="sev-proje-select"><SelectValue placeholder="Proje" /></SelectTrigger>
+            <SelectTrigger className="w-72 max-md:w-full" data-testid="sev-proje-select"><SelectValue placeholder="Proje" /></SelectTrigger>
             <SelectContent>
               {projects.map(p => <SelectItem key={p.id} value={p.id}>{p.adi}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
 
-        <div className="flex gap-2 border-b">
+        <div className="flex gap-2 border-b max-md:gap-0">
           <button onClick={() => setTab('sevkiyat')} data-testid="tab-sevkiyat"
-            className={`px-4 py-2 text-sm font-medium border-b-2 ${tab === 'sevkiyat' ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-600'}`}>
+            className={`px-4 py-2 text-sm font-medium border-b-2 max-md:min-h-dokunma max-md:flex-1 max-md:px-2 ${tab === 'sevkiyat' ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-600'}`}>
             Sevkiyatlar ({sevkiyatlar.length})
           </button>
           <button onClick={() => setTab('numune')} data-testid="tab-numune"
-            className={`px-4 py-2 text-sm font-medium border-b-2 ${tab === 'numune' ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-600'}`}>
+            className={`px-4 py-2 text-sm font-medium border-b-2 max-md:min-h-dokunma max-md:flex-1 max-md:px-2 ${tab === 'numune' ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-600'}`}>
             Numune / Laboratuvar ({numuneler.length})
           </button>
         </div>
@@ -328,7 +328,7 @@ export default function MekSevkiyatPage() {
         {tab === 'sevkiyat' && (
           <>
             <div className="flex justify-end">
-              <Button onClick={openSevModal} data-testid="btn-yeni-sevkiyat">
+              <Button className="max-md:w-full" onClick={openSevModal} data-testid="btn-yeni-sevkiyat">
                 <Plus className="h-4 w-4 mr-1" /> Yeni Sevkiyat
               </Button>
             </div>
@@ -338,29 +338,29 @@ export default function MekSevkiyatPage() {
                 <Card key={s.id} data-testid={`sev-card-${s.id}`}>
                   <CardContent className="p-4">
                     <div className="flex flex-wrap items-center gap-3 justify-between">
-                      <div className="flex-1 min-w-[260px]">
+                      <div className="flex-1 min-w-[260px] max-md:min-w-0 max-md:basis-full">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-semibold">{s.marka || '-'}</span>
-                          <span className="text-xs text-slate-500">({s.firma_unvani || '-'})</span>
+                          <span className="text-xs max-md:text-sm text-slate-500">({s.firma_unvani || '-'})</span>
                           {kabulBadge(s.kabul_durumu)}
                           {belgeKontrolBadge(s.belge_kontrolu)}
                         </div>
-                        <div className="text-xs text-slate-600 mt-1">
+                        <div className="text-xs max-md:text-sm text-slate-600 mt-1">
                           İrsaliye: <b>{s.irsaliye_no}</b> · {s.tarih?.slice(0, 10)} · {s.miktar} {s.birim}
                           {s.parti_lot_no && <> · Lot: {s.parti_lot_no}</>}
                           {s.teslim_alan && <> · Teslim alan: {s.teslim_alan}</>}
                         </div>
                       </div>
-                      <div className="flex gap-1 flex-wrap">
+                      <div className="flex gap-1 flex-wrap max-md:w-full max-md:gap-2">
                         <Select value={s.kabul_durumu} onValueChange={(v) => updateSevkiyatDurum(s.id, v)}>
-                          <SelectTrigger className="w-28 h-8 text-xs"><SelectValue /></SelectTrigger>
+                          <SelectTrigger className="w-28 h-8 text-xs max-md:text-sm" aria-label="Kabul durumu"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="Kabul">Kabul</SelectItem>
                             <SelectItem value="Sartli">Şartlı</SelectItem>
                             <SelectItem value="Red">Red</SelectItem>
                           </SelectContent>
                         </Select>
-                        <label className="inline-flex items-center gap-1 text-xs bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded cursor-pointer">
+                        <label className="inline-flex items-center gap-1 text-xs bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded cursor-pointer max-md:min-h-dokunma max-md:px-3 max-md:text-sm">
                           <Upload className="h-3 w-3" /> Foto
                           <input type="file" accept="image/*" className="hidden"
                             onChange={(e) => e.target.files?.[0] && uploadFoto(s.id, e.target.files[0], 'irsaliye')} />
@@ -368,7 +368,7 @@ export default function MekSevkiyatPage() {
                         <Button size="sm" variant="outline" onClick={() => openNumModal(s)} data-testid={`btn-numune-${s.id}`}>
                           <FlaskConical className="h-3 w-3 mr-1" /> Numune
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={() => deleteSevkiyat(s.id)}><Trash2 className="h-3 w-3" /></Button>
+                        <Button size="sm" variant="ghost" aria-label="Sevkiyatı sil" onClick={() => deleteSevkiyat(s.id)}><Trash2 className="h-3 w-3" /></Button>
                       </div>
                     </div>
                     {(s.fotolar || []).length > 0 && (
@@ -376,7 +376,7 @@ export default function MekSevkiyatPage() {
                         {s.fotolar.map(f => (
                           <a key={f.file_id} href={`${API}/api/mek/sevkiyatlar/${s.id}/foto/${f.file_id}`}
                             target="_blank" rel="noopener noreferrer"
-                            className="text-xs bg-slate-100 px-2 py-1 rounded hover:underline">
+                            className="text-xs max-md:text-sm bg-slate-100 px-2 py-1 rounded hover:underline">
                             {f.tur || 'foto'} — {(f.dosya_adi || '').slice(0, 24)}
                           </a>
                         ))}
@@ -399,26 +399,26 @@ export default function MekSevkiyatPage() {
                   <Card key={n.id} data-testid={`num-card-${n.id}`}>
                     <CardContent className="p-4">
                       <div className="flex flex-wrap items-center gap-3 justify-between">
-                        <div className="flex-1 min-w-[260px]">
+                        <div className="flex-1 min-w-[260px] max-md:min-w-0 max-md:basis-full">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-semibold">{sev?.marka || '-'}</span>
-                            <span className="text-xs text-slate-500">İrsaliye: {sev?.irsaliye_no || '-'}</span>
+                            <span className="text-xs max-md:text-sm text-slate-500">İrsaliye: {sev?.irsaliye_no || '-'}</span>
                             {sonucBadge(n.sonuc)}
                             {n.ncr_id && <Badge className="bg-rose-100 text-rose-800">NCR açıldı</Badge>}
                           </div>
-                          <div className="text-xs text-slate-600 mt-1">
+                          <div className="text-xs max-md:text-sm text-slate-600 mt-1">
                             Mühür: <b>{n.muhur_no || '-'}</b> · {n.numune_tarihi?.slice(0, 10)}
                             {n.laboratuvar_adi && <> · {n.laboratuvar_adi}</>}
                             {n.rapor_no && <> · Rapor #{n.rapor_no}</>}
                             {(n.sahit_numune?.var) && <> · Şahit: {n.sahit_numune.saklama_yeri || 'var'}</>}
                           </div>
                           {(n.istenen_deneyler || []).length > 0 && (
-                            <div className="text-xs text-slate-500 mt-1">Deneyler: {n.istenen_deneyler.join(', ')}</div>
+                            <div className="text-xs max-md:text-sm text-slate-500 mt-1">Deneyler: {n.istenen_deneyler.join(', ')}</div>
                           )}
                         </div>
-                        <div className="flex gap-1 flex-wrap">
+                        <div className="flex gap-1 flex-wrap max-md:w-full max-md:gap-2">
                           <Select value={n.sonuc} onValueChange={(v) => updateNumuneSonuc(n.id, v)}>
-                            <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
+                            <SelectTrigger className="w-32 h-8 text-xs max-md:text-sm" aria-label="Numune sonucu"><SelectValue /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="Bekleniyor">Bekleniyor</SelectItem>
                               <SelectItem value="Uygun">Uygun</SelectItem>
@@ -428,7 +428,7 @@ export default function MekSevkiyatPage() {
                           <Button size="sm" variant="outline" onClick={() => downloadTutanak(n.id)} data-testid={`btn-tutanak-${n.id}`}>
                             <Download className="h-3 w-3 mr-1" /> Tutanak
                           </Button>
-                          <label className="inline-flex items-center gap-1 text-xs bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded cursor-pointer">
+                          <label className="inline-flex items-center gap-1 text-xs bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded cursor-pointer max-md:min-h-dokunma max-md:px-3 max-md:text-sm">
                             <Upload className="h-3 w-3" /> Rapor
                             <input type="file" accept="application/pdf" className="hidden"
                               onChange={(e) => e.target.files?.[0] && uploadRapor(n.id, e.target.files[0])} />
@@ -443,7 +443,7 @@ export default function MekSevkiyatPage() {
                               <AlertTriangle className="h-3 w-3 mr-1" /> Red + NCR
                             </Button>
                           )}
-                          <Button size="sm" variant="ghost" onClick={() => deleteNumune(n.id)}><Trash2 className="h-3 w-3" /></Button>
+                          <Button size="sm" variant="ghost" aria-label="Numuneyi sil" onClick={() => deleteNumune(n.id)}><Trash2 className="h-3 w-3" /></Button>
                         </div>
                       </div>
                     </CardContent>
@@ -502,7 +502,7 @@ export default function MekSevkiyatPage() {
                     <span>{validateResult.belge_durumu.aciklama}</span>
                   </div>
                 )}
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-3 max-md:grid-cols-2">
                   <div><Label>Miktar</Label><Input type="number" step="0.01" value={sevDraft.miktar} onChange={(e) => setSevDraft({ ...sevDraft, miktar: e.target.value })} data-testid="sev-miktar" /></div>
                   <div><Label>Birim</Label>
                     <Select value={sevDraft.birim} onValueChange={(v) => setSevDraft({ ...sevDraft, birim: v })}>

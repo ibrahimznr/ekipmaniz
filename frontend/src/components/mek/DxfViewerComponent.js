@@ -270,7 +270,7 @@ export default function DxfViewerComponent({
         <Button size="sm" variant="secondary" onClick={() => setDark(d => !d)} title="Arka plan" data-testid="dxf-theme">
           {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </Button>
-        <Button size="sm" variant={measureMode ? 'default' : 'secondary'} onClick={() => { setMeasureMode(m => !m); setMeasurePoints([]); }} title="Ölçü" data-testid="dxf-measure-toggle">
+        <Button size="sm" variant={measureMode ? 'default' : 'secondary'} className="max-md:hidden" onClick={() => { setMeasureMode(m => !m); setMeasurePoints([]); }} title="Ölçü" data-testid="dxf-measure-toggle">
           <Ruler className="h-4 w-4 mr-1" />{measureMode ? 'Ölçü AÇIK' : 'Ölçü'}
         </Button>
         {measureMode && (
@@ -292,7 +292,7 @@ export default function DxfViewerComponent({
             <Download className="h-4 w-4" />
           </Button>
         )}
-        <Button size="sm" variant="secondary" onClick={toggleFullscreen} title="Tam ekran" data-testid="dxf-fullscreen">
+        <Button size="sm" variant="secondary" className="max-md:hidden" onClick={toggleFullscreen} title="Tam ekran" data-testid="dxf-fullscreen">
           {fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
         </Button>
       </div>
@@ -306,8 +306,20 @@ export default function DxfViewerComponent({
         data-testid="dxf-canvas-container"
       />
 
+      {/* Mobil: ölçü aracı için büyük yuvarlak düğme */}
+      <button
+        type="button"
+        onClick={() => { setMeasureMode(m => !m); setMeasurePoints([]); }}
+        aria-pressed={measureMode}
+        aria-label={measureMode ? 'Ölçüyü kapat' : 'Ölçü aracı'}
+        className={`md:hidden absolute bottom-4 right-4 z-10 h-16 w-16 rounded-full shadow-xl flex items-center justify-center ${measureMode ? 'bg-emerald-600 text-white ring-4 ring-emerald-200' : 'bg-white text-slate-800'}`}
+        data-testid="dxf-measure-fab"
+      >
+        <Ruler className="h-7 w-7" />
+      </button>
+
       {/* Alt bilgi: koordinat + ölçü */}
-      <div className="absolute bottom-2 left-2 z-10 flex flex-col gap-1 text-[11px]">
+      <div className="absolute bottom-2 left-2 z-10 flex flex-col gap-1 text-[11px] max-md:text-sm max-md:bottom-4 max-md:right-24">
         <div className="bg-black/60 text-white px-2 py-1 rounded font-mono" data-testid="dxf-coord">
           X: {coord.x.toFixed(1)} &nbsp; Y: {coord.y.toFixed(1)}
         </div>
@@ -379,7 +391,7 @@ function LayerPanelBody({ layers, totalCount, search, setSearch, onToggle, onAll
         <span className="font-semibold text-sm">Katmanlar</span>
         <span className="text-xs text-slate-500">({layers.length}/{totalCount})</span>
         <div className="flex-1" />
-        <Button size="sm" variant="ghost" onClick={onClose}><X className="h-4 w-4" /></Button>
+        <Button size="sm" variant="ghost" aria-label="Katman panelini kapat" onClick={onClose}><X className="h-4 w-4" /></Button>
       </div>
       <div className="px-3 py-2 border-b space-y-2">
         <div className="relative">
@@ -400,7 +412,7 @@ function LayerPanelBody({ layers, totalCount, search, setSearch, onToggle, onAll
           <button
             key={l.name}
             onClick={() => onToggle(l.name, !l.visible)}
-            className={`w-full flex items-center gap-2 px-3 py-2 text-sm border-b hover:bg-slate-50 ${l.visible ? '' : 'opacity-50'}`}
+            className={`w-full flex items-center gap-2 px-3 py-2 text-sm border-b hover:bg-slate-50 max-md:min-h-dokunma ${l.visible ? '' : 'opacity-50'}`}
             data-testid={`dxf-layer-${l.name}`}
           >
             {l.visible ? <Eye className="h-4 w-4 text-emerald-600" /> : <EyeOff className="h-4 w-4 text-slate-400" />}

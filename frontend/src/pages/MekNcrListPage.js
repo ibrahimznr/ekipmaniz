@@ -30,6 +30,8 @@ const ONEM_RENK = {
   Yuksek: 'bg-orange-100 text-orange-800',
   IsGuvenligi: 'bg-red-200 text-red-900',
 };
+const ONEM_ETIKET = { Dusuk: 'Düşük', Orta: 'Orta', Yuksek: 'Yüksek', IsGuvenligi: 'İş Güvenliği' };
+const DURUM_ETIKET = { Acik: 'Açık', Duzeltiliyor: 'Düzeltiliyor', KontrolBekliyor: 'Kontrol Bekliyor', Kapandi: 'Kapandı' };
 
 export default function MekNcrListPage() {
   const nav = useNavigate();
@@ -74,8 +76,12 @@ export default function MekNcrListPage() {
           if (d.proje_id && d.proje_id !== proje_id) continue;
           const eski = liste.find((x) => x.id === lr.id);
           if (!eski && !d.proje_id) continue;
-          const yeni = { ...(eski || { durum: 'Acik' }), ...d, id: lr.id, _localStatus: lr.status || 'pending',
-            uygunsuzluk_no: eski?.uygunsuzluk_no || 'Gönderilmedi' };
+          // Gönderilmiş (synced) kayıt yalnızca sunucu listesinde hâlâ varsa üstüne yazılır; silinmişse geri getirilmez
+          const gonderildi = lr.status === 'synced';
+          if (gonderildi && !eski) continue;
+          const yeni = { ...(eski || { durum: 'Acik' }), ...d, id: lr.id,
+            ...(gonderildi ? {} : { _localStatus: lr.status || 'pending' }),
+            uygunsuzluk_no: eski?.uygunsuzluk_no || d.uygunsuzluk_no || 'Gönderilmedi' };
           liste = [yeni, ...liste.filter((x) => x.id !== lr.id)];
         }
       } catch { /* noop */ }
@@ -164,13 +170,15 @@ export default function MekNcrListPage() {
                 satirlar={rows}
                 bosMetin="Kayıt yok."
                 bosSimge={AlertCircle}
+                mobilAlanSayisi={4}
                 satiraTikla={(r) => nav(`/mek/uygunsuzluk/${r.id}`)}
                 kolonlar={[
                   { key: 'baslik', baslik: 'Başlık', mobil: 'baslik', render: (r) => r.baslik || r.uygunsuzluk_no },
-                  { key: 'durum', baslik: 'Durum', mobil: 'rozet', render: (r) => <Badge className={DURUM_RENK[r.durum] || ''}>{r.durum}</Badge> },
-                  { key: 'no', baslik: 'NCR No', mobil: 'alan', render: (r) => r.uygunsuzluk_no },
+                  { key: 'durum', baslik: 'Durum', mobil: 'rozet', render: (r) => <Badge className={DURUM_RENK[r.durum] || ''}>{DURUM_ETIKET[r.durum] || r.durum}</Badge> },
+                  { key: 'konum', baslik: 'Konum', mobil: 'alan', render: (r) => [bloklar.find((b) => b.id === r.konum?.blok_id)?.blok_adi, r.konum?.kat_kod && `Kat ${r.konum.kat_kod}`].filter(Boolean).join(' / ') || '-' },
+                  { key: 'onem', baslik: 'Önem', mobil: 'alan', render: (r) => <Badge className={ONEM_RENK[r.onem] || ''}>{ONEM_ETIKET[r.onem] || r.onem}</Badge> },
                   { key: 'termin', baslik: 'Termin', mobil: 'alan', render: (r) => <span className={isOverdue(r) ? 'text-red-700 font-semibold' : ''}>{r.termin_tarihi || '-'}{isOverdue(r) ? ' (gecikti)' : ''}</span> },
-                  { key: 'onem', baslik: 'Önem', mobil: 'alan', render: (r) => r.onem },
+                  { key: 'no', baslik: 'NCR No', mobil: 'alan', render: (r) => r.uygunsuzluk_no || 'Gönderilmedi' },
                 ]}
                 kartEylemleri={(r) => (
                   <>

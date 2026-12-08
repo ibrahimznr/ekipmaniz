@@ -197,6 +197,14 @@ html.klavye-acik .alt-menu-guvenli {
     display: none;
 }
 
+/* Tam ekran görüntüleyiciler (pafta, vaziyet): mobilde alt menü gizlenir */
+html.tam-ekran-gorunum {
+    --alt-menu-toplam: var(--safe-alt);
+}
+html.tam-ekran-gorunum .alt-menu-guvenli {
+    display: none;
+}
+
 /* Formlar için yapışkan eylem (Kaydet) çubuğu — mobilde alt menünün ve klavyenin üstünde */
 .form-eylem-cubugu {
     position: sticky;
