@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import EmailStr
 from typing import Optional
@@ -13,6 +13,7 @@ import uuid
 from models import User, UserCreate, UserLogin, UserResponse, VerifyEmail, Token
 from database import db
 from services import user_lifecycle as ul
+from services import yasal as ys
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 logger = logging.getLogger(__name__)
@@ -53,7 +54,7 @@ def create_access_token(data: dict):
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
-async def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)):
+async def get_current_user(request: Request, credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)):
     if credentials is None or not credentials.credentials:
         raise HTTPException(
             status_code=401,
@@ -88,6 +89,10 @@ async def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] =
             status_code=401, 
             detail="SESSION_EXPIRED_OTHER_DEVICE"
         )
+
+    # KVKK: yayımlanmış zorunlu metin onaylanmadan yalnızca onay/çıkış/hesap uçları açık (services/yasal.py)
+    if user.get("yasal_bekleyen") and not request.url.path.startswith(ys.KAPI_ACIK_YOLLAR):
+        raise HTTPException(status_code=403, detail="YASAL_ONAY_GEREKLI")
     
     if "username" not in user:
         user["username"] = user["email"].split("@")[0]
@@ -95,15 +100,15 @@ async def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] =
     return user
 
 
-async def get_optional_user(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)) -> Optional[dict]:
+async def get_optional_user(request: Request, credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)) -> Optional[dict]:
     """Authorization başlığı varsa ve geçerliyse kullanıcıyı, yoksa None döndürür.
     Başlık var ama geçersizse 401 (sessizce anonim sayılmaz)."""
     if credentials is None or not credentials.credentials:
         return None
-    return await get_current_user(credentials)
+    return await get_current_user(request, credentials)
 
 @router.post("/register")
-async def register(user_create: UserCreate):
+async def register(user_create: UserCreate, request: Request):
     
     if user_create.password != user_create.password_confirm:
         raise HTTPException(status_code=400, detail="Şifreler eşleşmiyor")
@@ -134,6 +139,18 @@ async def register(user_create: UserCreate):
     existing_username = await db.users.find_one({"username": user_create.username})
     if existing_username:
         raise HTTPException(status_code=400, detail="Bu kullanıcı adı zaten alınmış")
+
+    # KVKK: yayındaki zorunlu metinler (Aydınlatma okundu, zorunlu onaylar) kayıt formunda işaretlenmeli
+    gelen = {o.surum_id: o.islem for o in (user_create.onaylar or [])}
+    onay_kalemleri = []
+    for m, s in await ys.yayindaki_metinler(db):
+        if m["onay_tipi"] == "yok":
+            continue
+        beklenen = "okundu" if m["onay_tipi"] == "okundu" else "onay"
+        if gelen.get(s["id"]) == beklenen:
+            onay_kalemleri.append({"surum_id": s["id"], "islem": beklenen})
+        elif m.get("zorunlu") or m["onay_tipi"] == "okundu":
+            raise HTTPException(status_code=400, detail=f"{m['ad']} onaylanmadan kayıt olunamaz")
     
     user = User(
         username=user_create.username,
@@ -157,6 +174,8 @@ async def register(user_create: UserCreate):
     doc['approval_status'] = 'pending'  # 'pending' | 'approved' | 'rejected'
     doc['approval_requested_at'] = doc['created_at']
     await db.users.insert_one(doc)
+    if onay_kalemleri:
+        await ys.kaydet(db, doc, onay_kalemleri, "kayit", ys.istemci_bilgisi(request))
     
     # Adminlere yeni kullanıcı onay bildirimi gönder
     from routers.notifications import notify_admins_new_user
@@ -240,6 +259,8 @@ async def login(user_login: UserLogin):
             detail="Hesabınız pasif durumda. Yöneticinizle iletişime geçin."
         )
     
+    yasal_bekleyen = await ys.bayrak_guncelle(db, user["id"])
+
     # Generate unique session token for single-device enforcement
     session_token = str(uuid.uuid4())
     
@@ -278,7 +299,8 @@ async def login(user_login: UserLogin):
             profil_resmi=user.get("profil_resmi"),
             telefon=user.get("telefon"),
             permissions=merged_perms,
-            created_at=datetime.fromisoformat(user["created_at"]) if isinstance(user["created_at"], str) else user["created_at"]
+            created_at=datetime.fromisoformat(user["created_at"]) if isinstance(user["created_at"], str) else user["created_at"],
+            yasal_bekleyen=yasal_bekleyen,
         )
     )
 
@@ -300,7 +322,8 @@ async def get_me(current_user: dict = Depends(get_current_user)):
         profil_resmi=current_user.get("profil_resmi"),
         telefon=current_user.get("telefon"),
         permissions=merged_perms,
-        created_at=datetime.fromisoformat(current_user["created_at"]) if isinstance(current_user["created_at"], str) else current_user["created_at"]
+        created_at=datetime.fromisoformat(current_user["created_at"]) if isinstance(current_user["created_at"], str) else current_user["created_at"],
+        yasal_bekleyen=bool(current_user.get("yasal_bekleyen")),
     )
 
 @router.post("/logout")

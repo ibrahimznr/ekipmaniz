@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from services.object_storage import init_storage
 
 from database import db
+from routers.yasal import router as yasal_router
 from constants import KATEGORI_ALT_KATEGORI
 from models import Kategori, Proje
 
@@ -115,6 +116,7 @@ api_router.include_router(qr_router)
 api_router.include_router(ziyaretci_mesajlari_router)
 api_router.include_router(trash_router)
 api_router.include_router(firmalar_router)
+api_router.include_router(yasal_router)
 
 # Include the main API router
 app.include_router(api_router)
@@ -154,6 +156,13 @@ async def startup_db():
     import asyncio
     from services.user_lifecycle import zamanlanmis_silme_dongusu
     app.state.silme_gorevi = asyncio.create_task(zamanlanmis_silme_dongusu(db))
+
+    # KVKK ve yasal metinler: türler + yer tutuculu taslak v1 (yayımlanmaz); eski sözleşme taslağa aktarılır
+    try:
+        from services.yasal import varsayilanlari_olustur
+        await varsayilanlari_olustur(db)
+    except Exception as e:
+        logger.error(f"Yasal metin başlangıç hatası: {e}")
 
     # Init object storage session (persistent uploads across redeploys)
     try:

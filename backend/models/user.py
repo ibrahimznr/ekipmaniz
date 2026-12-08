@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, ConfigDict, EmailStr
-from typing import Optional
+from typing import List, Optional
 from datetime import datetime, timezone, date
 import uuid
 
@@ -23,6 +23,10 @@ class User(BaseModel):
     permissions: Optional[dict] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+class OnayKalemiIn(BaseModel):
+    surum_id: str
+    islem: str
+
 class UserCreate(BaseModel):
     username: str
     email: EmailStr
@@ -37,6 +41,8 @@ class UserCreate(BaseModel):
     dogum_tarihi: Optional[str] = None  # ISO date string YYYY-MM-DD
     profil_resmi: Optional[str] = None
     telefon: Optional[str] = None
+    # KVKK: [{surum_id, islem: onay|okundu}] — yayındaki zorunlu metinler için gerekli (routers/auth.register)
+    onaylar: Optional[List[OnayKalemiIn]] = None
 
 class UserLogin(BaseModel):
     email: EmailStr
@@ -62,6 +68,7 @@ class UserResponse(BaseModel):
     hesap_durumu: str = "aktif"
     silme_tarihi: Optional[str] = None
     silme_talebi: Optional[dict] = None
+    yasal_bekleyen: bool = False
 
 class VerifyEmail(BaseModel):
     email: EmailStr
