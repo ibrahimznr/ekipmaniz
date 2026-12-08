@@ -9,7 +9,7 @@ import { FileText, ArrowRight, CheckCircle2, XCircle, Calendar, Loader2 } from '
 import { useDashboardProject } from '@/context/DashboardProjectContext';
 import api from '@/utils/api';
 
-export default function EkipmanOzetWidget() {
+export default function EkipmanOzetWidget({ onOzet } = {}) {
   const navigate = useNavigate();
   const { projectId } = useDashboardProject();
   const [stats, setStats] = useState(null);
@@ -29,6 +29,13 @@ export default function EkipmanOzetWidget() {
       }
     })();
   }, [projectId]);
+
+  // Mobil Ana Sayfa (PanelAkordeon) için tek satırlık özet ve veri var/yok bilgisi
+  useEffect(() => {
+    if (loading || !onOzet) return;
+    const t = stats?.total_raporlar ?? 0;
+    onOzet({ veriVar: t > 0, ozet: `${t} rapor · ${stats?.uygun_count ?? 0} uygun · ${stats?.uygun_degil_count ?? 0} uygun değil` });
+  }, [loading, stats]);
 
   return (
     <Card className="p-5 border-l-4 border-l-blue-500 shadow-sm">

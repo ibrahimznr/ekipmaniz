@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 import api from '@/utils/api';
 import { downloadExcel } from '@/utils/fileDownload';
 
-export default function StokDetayWidget() {
+export default function StokDetayWidget({ onOzet } = {}) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -31,6 +31,12 @@ export default function StokDetayWidget() {
       }
     })();
   }, []);
+
+  // Mobil Ana Sayfa (PanelAkordeon) için tek satırlık özet ve veri var/yok bilgisi
+  useEffect(() => {
+    if (loading || !onOzet) return;
+    onOzet({ veriVar: rows.length > 0, ozet: `${rows.length} kalem stok kaydı` });
+  }, [loading, rows]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

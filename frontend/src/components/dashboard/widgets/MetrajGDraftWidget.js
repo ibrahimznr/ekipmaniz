@@ -9,11 +9,12 @@ import { Badge } from '@/components/ui/badge';
 import { Calculator, Pencil, ArrowRight, FileText, Loader2 } from 'lucide-react';
 import api from '@/utils/api';
 
-export default function MetrajGDraftWidget() {
+export default function MetrajGDraftWidget({ onOzet } = {}) {
   const navigate = useNavigate();
   const [metrajList, setMetrajList] = useState([]);
   const [gdraftList, setGdraftList] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [toplam, setToplam] = useState({ metraj: 0, gdraft: 0 });
 
   useEffect(() => {
     (async () => {
@@ -24,6 +25,7 @@ export default function MetrajGDraftWidget() {
         ]);
         setMetrajList((Array.isArray(m.data) ? m.data : []).slice(0, 3));
         setGdraftList((Array.isArray(g.data) ? g.data : []).slice(0, 3));
+        setToplam({ metraj: Array.isArray(m.data) ? m.data.length : 0, gdraft: Array.isArray(g.data) ? g.data.length : 0 });
       } finally {
         setLoading(false);
       }
@@ -31,6 +33,12 @@ export default function MetrajGDraftWidget() {
   }, []);
 
   const totalMetrajItems = metrajList.reduce((s, m) => s + (m.satirlar?.length || m.toplam_satir || 0), 0);
+
+  // Mobil Ana Sayfa (PanelAkordeon) için tek satırlık özet ve veri var/yok bilgisi
+  useEffect(() => {
+    if (loading || !onOzet) return;
+    onOzet({ veriVar: toplam.metraj + toplam.gdraft > 0, ozet: `${toplam.metraj} metraj · ${toplam.gdraft} röleve` });
+  }, [loading, toplam]);
 
   return (
     <Card className="p-5 border-l-4 border-l-emerald-500 shadow-sm">

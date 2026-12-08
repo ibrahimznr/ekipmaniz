@@ -9,7 +9,7 @@ import { Factory, ArrowRight, Loader2, TrendingUp } from 'lucide-react';
 import { useDashboardProject } from '@/context/DashboardProjectContext';
 import api from '@/utils/api';
 
-export default function MekImalatWidget() {
+export default function MekImalatWidget({ onOzet } = {}) {
   const navigate = useNavigate();
   const { projectId } = useDashboardProject();
   const [loading, setLoading] = useState(true);
@@ -45,6 +45,12 @@ export default function MekImalatWidget() {
   }).slice(0, 6);
 
   const colorPct = (p) => p >= 75 ? 'bg-emerald-500' : p >= 25 ? 'bg-amber-400' : p > 0 ? 'bg-orange-400' : 'bg-slate-300';
+
+  // Mobil Ana Sayfa (PanelAkordeon) için tek satırlık özet ve veri var/yok bilgisi
+  useEffect(() => {
+    if (loading || !onOzet) return;
+    onOzet({ veriVar: bloklar.length > 0, ozet: `${bloklar.length} blok · son 7 gün ${son7Count} kayıt` });
+  }, [loading, bloklar, son7Count]);
 
   return (
     <Card className="p-4" data-testid="mek-imalat-widget">

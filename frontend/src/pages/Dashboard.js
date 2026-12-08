@@ -27,7 +27,16 @@ import HafizaOyunuWidget from '@/components/dashboard/widgets/HafizaOyunuWidget'
 import BirIslemWidget from '@/components/dashboard/widgets/BirIslemWidget';
 import StokDetayWidget from '@/components/dashboard/widgets/StokDetayWidget';
 import { DashboardProjectProvider } from '@/context/DashboardProjectContext';
-import { Trash2 } from 'lucide-react';
+import { Trash2, SlidersHorizontal } from 'lucide-react';
+import { useMasaustu } from '@/hooks/useMedya';
+import AnaEkranaEkleCubugu from '@/components/mobil/AnaEkranaEkleCubugu';
+import BugunSeridi from '@/components/dashboard/mobil/BugunSeridi';
+import MekKisayollari from '@/components/dashboard/mobil/MekKisayollari';
+import MobilHizliIslemler from '@/components/dashboard/mobil/MobilHizliIslemler';
+import PanelAkordeon from '@/components/dashboard/mobil/PanelAkordeon';
+import EkstralarKarti from '@/components/dashboard/mobil/EkstralarKarti';
+import MobilPanoDuzenle from '@/components/dashboard/mobil/MobilPanoDuzenle';
+import { MOBIL_PANELLER, tercihOku, tercihYaz } from '@/components/dashboard/mobil/mobilPanoTercihleri';
 
 const STORAGE_KEY = 'ekos_dashboard_widgets_v1';
 
@@ -49,10 +58,87 @@ const UTILITY_WIDGETS = [
   { key: 'birIslem', label: 'Bir İşlem', color: 'bg-amber-500', adminOnly: true },
 ];
 
+// Mobil panel anahtarı → bileşen
+const MOBIL_PANEL_BILESEN = {
+  ekipman: EkipmanOzetWidget,
+  metrajGDraft: MetrajGDraftWidget,
+  iskele: IskeleWidget,
+  makine: MakineWidget,
+  mekImalat: MekImalatWidget,
+  ekipmanDagilim: EkipmanDagilimAnaliziWidget,
+  stokDetay: StokDetayWidget,
+};
+
+/**
+ * Mobil Ana Sayfa (< md): selamlama · Bugün · Mekanik kısayolları · Hızlı İşlemler ·
+ * açılır-kapanır paneller · Ekstralar. Proje filtresi üst çubuktaki proje seçicidedir.
+ */
+function MobilAnaSayfa({ user, greeting, today }) {
+  const [tercih, setTercih] = useState(() => tercihOku(user));
+  const [duzenleAcik, setDuzenleAcik] = useState(false);
+  const ad = user.ad || user.username || 'Kullanıcı';
+
+  const kaydet = (t) => {
+    setTercih(t);
+    tercihYaz(t);
+    toast.success('Mobil Ana Sayfa tercihleri kaydedildi');
+  };
+
+  return (
+    <div className="space-y-3" data-testid="mobil-ana-sayfa">
+      <AnaEkranaEkleCubugu />
+
+      <div className="flex items-center gap-2">
+        <h1 className="flex-1 min-w-0 truncate text-sayfa-baslik font-bold text-gray-800">
+          {greeting}, <span className="text-blue-700">{ad}</span>
+        </h1>
+        <span className="shrink-0 text-ikincil text-gray-500">
+          {today.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}
+        </span>
+        <button
+          type="button"
+          onClick={() => setDuzenleAcik(true)}
+          className="shrink-0 w-12 h-12 -mr-2 flex items-center justify-center rounded-lg text-gray-600 active:bg-gray-100"
+          aria-label="Ana Sayfayı düzenle"
+          data-testid="mobil-pano-duzenle-ac"
+        >
+          <SlidersHorizontal className="h-5 w-5" />
+        </button>
+      </div>
+
+      <BugunSeridi />
+      <MekKisayollari />
+      <MobilHizliIslemler secili={tercih.hizli} />
+
+      <section aria-label="Paneller" className="space-y-3">
+        {tercih.paneller.filter((p) => p.gorunur && MOBIL_PANEL_BILESEN[p.key]).map((p) => {
+          const Bilesen = MOBIL_PANEL_BILESEN[p.key];
+          const baslik = MOBIL_PANELLER.find((x) => x.key === p.key)?.label || p.key;
+          return (
+            <PanelAkordeon key={p.key} panelKey={p.key} baslik={baslik} render={(onOzet) => <Bilesen onOzet={onOzet} />} />
+          );
+        })}
+      </section>
+
+      {user.role === 'admin' && <EkstralarKarti />}
+
+      <MobilPanoDuzenle
+        acik={duzenleAcik}
+        kapat={() => setDuzenleAcik(false)}
+        user={user}
+        tercih={tercih}
+        kaydet={kaydet}
+      />
+    </div>
+  );
+}
+
 const Dashboard = () => {
   const navigate = useNavigate();
   const user = useMemo(() => JSON.parse(localStorage.getItem('user') || '{}'), []);
   const [visible, setVisible] = useState({});
+  // Mobil ve masaüstü ayrı ağaç: yalnızca biri bağlanır (widget'lar veriyi iki kez çekmez)
+  const masaustu = useMasaustu();
 
   // Load visibility from localStorage
   useEffect(() => {
@@ -91,6 +177,16 @@ const Dashboard = () => {
   const greeting =
     today.getHours() < 12 ? 'Günaydın' :
     today.getHours() < 18 ? 'İyi günler' : 'İyi akşamlar';
+
+  if (!masaustu) {
+    return (
+      <Layout>
+        <DashboardProjectProvider>
+          <MobilAnaSayfa user={user} greeting={greeting} today={today} />
+        </DashboardProjectProvider>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>

@@ -50,7 +50,7 @@ const BarTooltip = ({ active, payload, label }) => {
   );
 };
 
-export default function EkipmanDagilimAnaliziWidget() {
+export default function EkipmanDagilimAnaliziWidget({ onOzet } = {}) {
   const { projectId } = useDashboardProject();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -90,6 +90,12 @@ export default function EkipmanDagilimAnaliziWidget() {
 
   const hasData = totalKategoriCount > 0;
 
+  // Mobil Ana Sayfa (PanelAkordeon) için tek satırlık özet ve veri var/yok bilgisi
+  useEffect(() => {
+    if (loading || !onOzet) return;
+    onOzet({ veriVar: hasData, ozet: `${kategoriData.length} kategori · ${totalKategoriCount} ekipman` });
+  }, [loading, data]);
+
   return (
     <Card className="p-4 sm:p-5 shadow-sm border-l-4 border-l-emerald-500" data-testid="ekipman-dagilim-analizi-card">
       <div className="flex items-center gap-2 mb-4">
@@ -114,7 +120,7 @@ export default function EkipmanDagilimAnaliziWidget() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-4" data-testid="ekipman-dagilim-charts">
           {/* Pie chart */}
-          <div className="lg:col-span-2" data-testid="ekipman-dagilim-pie">
+          <div className="lg:col-span-2 min-w-0" data-testid="ekipman-dagilim-pie">
             <div className="flex items-center gap-2 mb-2">
               <PieIcon className="h-4 w-4 text-blue-600" />
               <h4 className="text-sm font-medium text-gray-700">Kategori Dağılımı</h4>
@@ -151,7 +157,7 @@ export default function EkipmanDagilimAnaliziWidget() {
           </div>
 
           {/* Stacked bar chart */}
-          <div className="lg:col-span-3" data-testid="ekipman-dagilim-bar">
+          <div className="lg:col-span-3 min-w-0" data-testid="ekipman-dagilim-bar">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
                 <BarChart3 className="h-4 w-4 text-emerald-600" />

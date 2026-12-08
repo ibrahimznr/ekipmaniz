@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Truck, ArrowRight, Wrench, AlertCircle, Loader2 } from 'lucide-react';
 import api from '@/utils/api';
 
-export default function MakineWidget() {
+export default function MakineWidget({ onOzet } = {}) {
   const navigate = useNavigate();
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -42,6 +42,12 @@ export default function MakineWidget() {
     const d = (m.durum || '').toLowerCase();
     return d === 'arızalı' || d === 'arizali' || d === 'pasif';
   }).length;
+
+  // Mobil Ana Sayfa (PanelAkordeon) için tek satırlık özet ve veri var/yok bilgisi
+  useEffect(() => {
+    if (loading || !onOzet) return;
+    onOzet({ veriVar: list.length > 0, ozet: `${list.length} makine · ${aktifMakine} aktif · ${arizali} arıza/pasif` });
+  }, [loading, list, aktifMakine, arizali]);
 
   return (
     <Card className="p-5 border-l-4 border-l-amber-500 shadow-sm">

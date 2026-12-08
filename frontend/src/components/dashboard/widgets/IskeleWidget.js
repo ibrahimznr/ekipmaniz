@@ -9,7 +9,7 @@ import { Building2, ArrowRight, CheckCircle2, AlertTriangle, Loader2 } from 'luc
 import { useDashboardProject } from '@/context/DashboardProjectContext';
 import api from '@/utils/api';
 
-export default function IskeleWidget() {
+export default function IskeleWidget({ onOzet } = {}) {
   const navigate = useNavigate();
   const { projectId } = useDashboardProject();
   const [stats, setStats] = useState(null);
@@ -39,6 +39,13 @@ export default function IskeleWidget() {
 
   const totalAlan = cepheList.reduce((s, x) => s + (Number(x.alan_m2) || 0), 0);
   const uygunOran = stats && stats.toplam ? Math.round((stats.uygun / stats.toplam) * 100) : 0;
+
+  // Mobil Ana Sayfa (PanelAkordeon) için tek satırlık özet ve veri var/yok bilgisi
+  useEffect(() => {
+    if (loading || !onOzet) return;
+    const t = stats?.toplam ?? 0;
+    onOzet({ veriVar: t > 0 || cepheList.length > 0, ozet: `İskele: ${t} bileşen, %${uygunOran} uygun${cepheList.length ? ` · ${cepheList.length} cephe` : ''}` });
+  }, [loading, stats, cepheList, uygunOran]);
 
   return (
     <Card className="p-5 border-l-4 border-l-indigo-500 shadow-sm">

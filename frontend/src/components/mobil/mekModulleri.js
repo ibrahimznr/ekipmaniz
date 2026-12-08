@@ -8,7 +8,7 @@ import { Layers, FileText, Factory, MapPin, AlertCircle, Gauge, ClipboardCheck, 
 export const MEK_MODULLERI = [
   { key: 'paftalar', path: '/mek/paftalar', label: 'Paftalar', uzun: 'Mek. Paftalar', icon: FileText, renk: 'text-teal-700 bg-teal-50', izin: 'mek_pafta_view' },
   { key: 'imalat', path: '/mek/imalat', label: 'İmalat', uzun: 'İmalat Takibi', icon: Factory, renk: 'text-cyan-700 bg-cyan-50', izin: 'mek_imalat_view' },
-  { key: 'ncr', path: '/mek/uygunsuzluk', label: 'Uygunsuzluklar', uzun: 'Uygunsuzluklar (NCR)', icon: AlertCircle, renk: 'text-red-700 bg-red-50', izin: 'mek_ncr_view' },
+  { key: 'ncr', path: '/mek/uygunsuzluk', label: 'Uygunsuzluk', uzun: 'Uygunsuzluklar (NCR)', icon: AlertCircle, renk: 'text-red-700 bg-red-50', izin: 'mek_ncr_view' },
   { key: 'vaziyet', path: '/mek/vaziyet', label: 'Vaziyet', uzun: 'Vaziyet Planı', icon: MapPin, renk: 'text-violet-700 bg-violet-50', izin: 'mek_imalat_view' },
   { key: 'testler', path: '/mek/testler', label: 'Testler', uzun: 'Testler', icon: Gauge, renk: 'text-amber-700 bg-amber-50', izin: 'mek_test_view' },
   { key: 'onay', path: '/mek/onay', label: 'Malzeme Onayı', uzun: 'Malzeme Onayı', icon: ClipboardCheck, renk: 'text-emerald-700 bg-emerald-50', izin: 'mek_onay_view' },

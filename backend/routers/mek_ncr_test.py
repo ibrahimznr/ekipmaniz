@@ -218,10 +218,11 @@ async def ncr_stats(proje_id: Optional[str] = Query(None), user: dict = Depends(
     bugun = datetime.now(timezone.utc).date().isoformat()
     total = await db.mek_uygunsuzluklar.count_documents(flt)
     acik = await db.mek_uygunsuzluklar.count_documents({**flt, "durum": {"$in": ["Acik", "Duzeltiliyor", "KontrolBekliyor"]}})
+    kontrol_bekliyor = await db.mek_uygunsuzluklar.count_documents({**flt, "durum": "KontrolBekliyor"})
     overdue = await db.mek_uygunsuzluklar.count_documents({
         **flt, "durum": {"$ne": "Kapandi"}, "termin_tarihi": {"$lt": bugun, "$ne": None},
     })
-    return {"total": total, "acik": acik, "termin_gecen": overdue}
+    return {"total": total, "acik": acik, "kontrol_bekliyor": kontrol_bekliyor, "termin_gecen": overdue}
 
 
 @router.put("/mek-ncr/{ncr_id}")

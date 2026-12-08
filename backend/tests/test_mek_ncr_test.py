@@ -74,6 +74,9 @@ def test_ncr_crud_pdf_closure():
     r = requests.get(f"{API}/mek-ncr/stats/summary", params={"proje_id": pid}, headers=_auth(tok), timeout=15)
     assert r.status_code == 200
     assert "total" in r.json() and "acik" in r.json() and "termin_gecen" in r.json()
+    # Ana Sayfa "Bugün" kartı: kontrol bekleyenler açıkların alt kümesidir
+    assert "kontrol_bekliyor" in r.json()
+    assert 0 <= r.json()["kontrol_bekliyor"] <= r.json()["acik"]
 
     # Cleanup
     requests.delete(f"{API}/mek-ncr/{nid}", headers=_auth(tok), timeout=15)
