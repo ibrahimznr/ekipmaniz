@@ -656,7 +656,7 @@ const Layout = ({ children }) => {
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-gray-800 truncate">{user.username || user.email?.split('@')[0]}</p>
                 <p className="text-xs text-gray-500">
-                  {user.role === 'admin' ? t('auth.manager') : user.role === 'inspector' ? 'Inspector' : 'Viewer'}
+                  {user.role === 'admin' ? t('auth.manager') : (user.rol_adi || (user.role === 'inspector' ? 'Inspector' : 'Viewer'))}
                 </p>
               </div>
             </div>
@@ -758,7 +758,7 @@ const Layout = ({ children }) => {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-gray-800 truncate">{user.username || user.email}</p>
                   <p className="text-xs text-gray-600">
-                    {user.role === 'admin' ? 'Platform Yöneticisi' : user.role === 'inspector' ? 'Müfettiş' : 'Görüntüleyici'}
+                    {user.rol_adi || (user.role === 'admin' ? 'Platform Yöneticisi' : user.role === 'inspector' ? 'Müfettiş' : 'Görüntüleyici')}
                   </p>
                 </div>
               </div>
@@ -1000,7 +1000,7 @@ const Layout = ({ children }) => {
                   <p className="text-sm font-medium text-gray-800">{user.username || user.email?.split('@')[0]}</p>
                   <p className="text-xs text-gray-500">{user.email}</p>
                   <p className="text-xs text-blue-600 font-medium mt-1">
-                    {user.role === 'admin' ? 'Platform Yöneticisi' : user.role === 'inspector' ? 'Müfettiş' : 'Görüntüleyici'}
+                    {user.rol_adi || (user.role === 'admin' ? 'Platform Yöneticisi' : user.role === 'inspector' ? 'Müfettiş' : 'Görüntüleyici')}
                   </p>
                 </div>
                 <DropdownMenuItem 
@@ -1118,7 +1118,7 @@ const Layout = ({ children }) => {
                 <p className="text-sm font-medium text-gray-800">{user.username || user.email?.split('@')[0]}</p>
                 <p className="text-xs text-gray-500">{user.email}</p>
                 <p className="text-xs text-blue-600 font-medium mt-1">
-                  {user.role === 'admin' ? 'Platform Yöneticisi' : user.role === 'inspector' ? 'Müfettiş' : 'Görüntüleyici'}
+                  {user.rol_adi || (user.role === 'admin' ? 'Platform Yöneticisi' : user.role === 'inspector' ? 'Müfettiş' : 'Görüntüleyici')}
                 </p>
               </div>
               <DropdownMenuItem className="cursor-pointer" onClick={() => navigate('/ayarlar')} data-testid="mobile-nav-profil-item">

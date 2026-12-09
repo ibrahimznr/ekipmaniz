@@ -36,11 +36,12 @@ import {
 import Layout from '@/components/Layout';
 import FirmaSelect from '@/components/admin/FirmaSelect';
 import KullaniciIslemDialog from '@/components/admin/KullaniciIslemDialog';
+import RolYonetimi from '@/components/admin/RolYonetimi';
 import KvkkOnaylariDialog from '@/components/yasal/KvkkOnaylariDialog';
 import api from '@/utils/api';
 import { toast } from 'sonner';
 import { downloadExcel, downloadWithSaveDialog } from '@/utils/fileDownload';
-import { Plus, Trash2, Users, FolderTree, Shield, AlertCircle, FolderKanban, X, Eye, EyeOff, Gauge, ChevronRight, ArrowLeft, Building2, FileText, Save, Download, Upload, FileSpreadsheet, Loader2, Send, Check, Archive, HardDrive, FolderArchive, Database, FileJson, Image, Clock, Ban, Scale, Inbox } from 'lucide-react';
+import { Plus, Trash2, Users, FolderTree, Shield, AlertCircle, FolderKanban, X, Eye, EyeOff, Gauge, ChevronRight, ArrowLeft, Building2, FileText, Save, Download, Upload, FileSpreadsheet, Loader2, Send, Check, Archive, HardDrive, FolderArchive, Database, FileJson, Image, Clock, Ban, Scale, Inbox, UserCog } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -91,7 +92,9 @@ const AdminPanel = () => {
   const [editingItem, setEditingItem] = useState(null);
   const [editType, setEditType] = useState(''); // 'user', 'kategori', 'proje', or 'kalibrasyon'
 
+  // newUser.role: rol seçimi — 'admin' (Platform Yöneticisi) ya da db.roller kaydının id'si (routers/roller.py)
   const [newUser, setNewUser] = useState({ username: '', email: '', password: '', password_confirm: '', role: 'viewer', firma_adi: '' });
+  const [roller, setRoller] = useState([]);
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
   const [firmalar, setFirmalar] = useState([]);
@@ -152,9 +155,23 @@ const AdminPanel = () => {
   }, [navigate]);
 
   const fetchData = async () => {
-    await Promise.all([fetchUsers(), fetchKategoriler(), fetchProjeler(), fetchIskeleBilesenAdlari(), fetchKalibrasyonCihazlari()]);
+    await Promise.all([fetchUsers(), fetchRoller(), fetchKategoriler(), fetchProjeler(), fetchIskeleBilesenAdlari(), fetchKalibrasyonCihazlari()]);
     setLoading(false);
   };
+
+  const fetchRoller = async () => {
+    try {
+      const { data } = await api.get('/roller');
+      setRoller(data.roller || []);
+    } catch (_e) {
+      setRoller([]);
+    }
+  };
+
+  const varsayilanRolSecimi = () => roller.find((r) => r.varsayilan)?.id || 'viewer';
+
+  // Seçim → API alanları: admin iç kodu ya da rol_id
+  const rolGovdesi = (secim) => (secim === 'admin' ? { role: 'admin' } : { rol_id: secim });
 
   const fetchUsers = async () => {
     try {
@@ -300,7 +317,7 @@ const AdminPanel = () => {
         const updateData = {
           username: newUser.username,
           email: newUser.email,
-          role: newUser.role,
+          ...rolGovdesi(newUser.role),
           firma_adi: firmaAdi
         };
 
@@ -316,7 +333,8 @@ const AdminPanel = () => {
         toast.success('Kullanıcı güncellendi');
       } else {
         // Create new user via admin endpoint
-        await axios.post(`${API}/users`, { ...newUser, firma_adi: firmaAdi }, {
+        const { role: secim, ...digerAlanlar } = newUser;
+        await axios.post(`${API}/users`, { ...digerAlanlar, ...rolGovdesi(secim), firma_adi: firmaAdi }, {
           headers: { Authorization: `Bearer ${token}` },
         });
         toast.success('Kullanıcı oluşturuldu');
@@ -798,7 +816,7 @@ const AdminPanel = () => {
         email: item.email || '',
         password: '',
         password_confirm: '',
-        role: item.role || 'viewer',
+        role: item.role === 'admin' ? 'admin' : (item.rol_id || item.role || 'viewer'),
         firma_adi: item.firma_adi || ''
       });
       setShowUserDialog(true);
@@ -844,7 +862,7 @@ const AdminPanel = () => {
 
     if (type === 'user') {
       setShowUserDialog(false);
-      setNewUser({ username: '', email: '', password: '', password_confirm: '', role: 'viewer', firma_adi: '' });
+      setNewUser({ username: '', email: '', password: '', password_confirm: '', role: varsayilanRolSecimi(), firma_adi: '' });
       setShowPassword(false);
       setShowPasswordConfirm(false);
     } else if (type === 'kategori') {
@@ -902,7 +920,7 @@ const AdminPanel = () => {
       'Şehir': u.sehir || '',
       'Doğum Tarihi': u.dogum_tarihi || '',
       'Firma': u.firma_adi || '',
-      'Rol': getRoleLabel(u.role),
+      'Rol': u.rol_adi || getRoleLabel(u.role),
       'Email Doğrulandı': u.email_verified ? 'Evet' : 'Hayır',
       'Kayıt Tarihi': u.created_at ? new Date(u.created_at).toLocaleDateString('tr-TR') : ''
     }));
@@ -1070,6 +1088,7 @@ const AdminPanel = () => {
               <p className="text-sm text-gray-600">
                 {activeSection ? (
                   activeSection === 'users' ? 'Kullanıcı Yönetimi' :
+                  activeSection === 'roller' ? 'Rol Yönetimi' :
                     activeSection === 'kategoriler' ? 'Kategori Yönetimi' :
                       activeSection === 'projeler' ? 'Proje Yönetimi' :
                         activeSection === 'bilesen-adlari' ? 'İskele Bileşen Adları Yönetimi' :
@@ -1097,6 +1116,28 @@ const AdminPanel = () => {
                     <div>
                       <h3 className="font-semibold text-gray-800 text-lg">Kullanıcılar</h3>
                       <p className="text-sm text-gray-500">{users.length} kullanıcı</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-5 w-5 text-gray-400" />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Roller Card */}
+            <Card
+              className="cursor-pointer hover:shadow-lg transition-all duration-200 border-l-4 border-l-sky-500 hover:border-l-sky-600"
+              onClick={() => setActiveSection('roller')}
+              data-testid="admin-roller-kart"
+            >
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-sky-500 to-sky-600 flex items-center justify-center shadow-md">
+                      <UserCog className="h-6 w-6 text-white" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-gray-800 text-lg">Roller</h3>
+                      <p className="text-sm text-gray-500">{roller.length + 1} rol</p>
                     </div>
                   </div>
                   <ChevronRight className="h-5 w-5 text-gray-400" />
@@ -1278,6 +1319,11 @@ const AdminPanel = () => {
           </div>
         )}
 
+        {/* Roller Section */}
+        {activeSection === 'roller' && (
+          <RolYonetimi onDegisti={() => { fetchRoller(); fetchUsers(); }} />
+        )}
+
         {/* Users Section */}
         {activeSection === 'users' && (
           <div className="space-y-4">
@@ -1312,7 +1358,7 @@ const AdminPanel = () => {
                   Excel İndir
                 </Button>
                 <Button
-                  onClick={() => setShowUserDialog(true)}
+                  onClick={() => { setNewUser((u) => ({ ...u, role: varsayilanRolSecimi() })); setShowUserDialog(true); }}
                   className="bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700 text-white"
                   data-testid="create-user-button"
                 >
@@ -1367,7 +1413,7 @@ const AdminPanel = () => {
                             <p className="text-xs text-gray-500 mb-2">{u.email}</p>
                             <div className="flex flex-wrap items-center gap-1">
                               <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium border ${getRoleBadgeColor(u.role)}`}>
-                                {getRoleLabel(u.role)}
+                                {u.rol_adi || getRoleLabel(u.role)}
                               </span>
                               {hesapDurumu(u) !== 'aktif' && (() => {
                                 const d = HESAP_DURUMLARI.find((x) => x.key === hesapDurumu(u));
@@ -1977,8 +2023,15 @@ const AdminPanel = () => {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="viewer">Görüntüleyici</SelectItem>
-                  <SelectItem value="inspector">Müfettiş</SelectItem>
+                  {roller.length === 0 && (
+                    <>
+                      <SelectItem value="viewer">Görüntüleyici</SelectItem>
+                      <SelectItem value="inspector">Müfettiş</SelectItem>
+                    </>
+                  )}
+                  {roller.map((r) => (
+                    <SelectItem key={r.id} value={r.id}>{r.ad}</SelectItem>
+                  ))}
                   <SelectItem value="admin">Platform Yöneticisi</SelectItem>
                 </SelectContent>
               </Select>
@@ -2703,7 +2756,7 @@ const AdminPanel = () => {
                             ? 'bg-blue-100 text-blue-700' 
                             : 'bg-gray-100 text-gray-700'
                       }`}>
-                        {u.role === 'admin' ? 'Platform Yöneticisi' : u.role === 'inspector' ? 'Müfettiş' : 'Görüntüleyici'}
+                        {u.rol_adi || (u.role === 'admin' ? 'Platform Yöneticisi' : u.role === 'inspector' ? 'Müfettiş' : 'Görüntüleyici')}
                       </span>
                     </div>
                   ))

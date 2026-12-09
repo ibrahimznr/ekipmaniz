@@ -162,7 +162,7 @@ export default function UserPermissionsPage() {
                       </div>
                       <div className="text-sm text-slate-500">{selectedUser.email}</div>
                       <div className="mt-1 flex flex-wrap gap-2">
-                        <Badge variant="secondary" className="text-xs">Rol: {selectedUser.role}</Badge>
+                        <Badge variant="secondary" className="text-xs">Rol: {selectedUser.rol_adi || selectedUser.role}</Badge>
                         {selectedUser.firma_adi && <Badge variant="secondary" className="text-xs">Firma: {selectedUser.firma_adi}</Badge>}
                       </div>
                     </div>
