@@ -68,6 +68,7 @@ from routers import (
     mek_mahal_router,
     mek_sevkiyat_router,
     mek_cihaz_router,
+    mek_dxf_router,
     firmalar_router,
 )
 
@@ -139,6 +140,7 @@ app.include_router(mek_onay_router)
 app.include_router(mek_mahal_router)
 app.include_router(mek_sevkiyat_router)
 app.include_router(mek_cihaz_router)
+app.include_router(mek_dxf_router)
 
 # CORS Middleware
 app.add_middleware(

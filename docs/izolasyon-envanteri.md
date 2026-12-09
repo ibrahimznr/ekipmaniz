@@ -1,6 +1,6 @@
 # Firma izolasyonu — uç nokta envanteri
 
-Son güncelleme: 2026-12-08 (KVKK yasal metinler, başvurular ve saklama süreleri eklendi). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
+Son güncelleme: 2026-12-09 (Faz 5 DXF metraj uçları eklendi; çapraz-firma testleri `tests/test_mek_dxf.py`). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
 sınıflandırıldı. Kural seti: CLAUDE.md → "Kalıcı kurallar" madde 1.
 
 Sütunlar:
@@ -139,6 +139,24 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | mek_cihaz | `/api/mek/cihazlar/{cid}` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
 | mek_cihaz | `/api/mek/cihazlar/{cid}` | PUT | ✔ | ✔ | ✔ | ✅ | ✔ |  |
 | mek_cihaz | `/api/mek/cihazlar/{cid}` | DELETE | ✔ | ✔ | ✔ | ✅ | ✔ |  |
+| mek_dxf | `/api/mek/dxf/katman-rolleri` | GET | ✔ | – | – | ⚪ |  | sabit rol listesi |
+| mek_dxf | `/api/mek/dxf/isler` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | `scoped_proje` + proje firmasıyla `require_write_firma`; pafta revizyonu scope'lu |
+| mek_dxf | `/api/mek/dxf/isler` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
+| mek_dxf | `/api/mek/dxf/isler/{is_id}` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
+| mek_dxf | `/api/mek/dxf/isler/{is_id}` | PUT | ✔ | ✔ | ✔ | ✅ |  |  |
+| mek_dxf | `/api/mek/dxf/isler/{is_id}` | DELETE | ✔ | ✔ | ✔ | ✅ | ✔ |  |
+| mek_dxf | `/api/mek/dxf/esleme` | GET | ✔ | ✔ | – | ✅ | ✔ | proje bazlı katman eşlemesi |
+| mek_dxf | `/api/mek/dxf/esleme` | PUT | ✔ | ✔ | ✔ | ✅ | ✔ | `scoped_proje` + `require_write_firma` |
+| mek_dxf | `/api/mek/dxf/isler/{is_id}/genel` | GET | ✔ | ✔ | – | ✅ |  |  |
+| mek_dxf | `/api/mek/dxf/isler/{is_id}/bolgeler/oto` | POST | ✔ | ✔ | ✔ | ✅ |  |  |
+| mek_dxf | `/api/mek/dxf/isler/{is_id}/bolgeler` | PUT | ✔ | ✔ | ✔ | ✅ |  | blok scope'lu sorgulanır |
+| mek_dxf | `/api/mek/dxf/isler/{is_id}/hesapla` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | sonuç işin firmasıyla saklanır |
+| mek_dxf | `/api/mek/dxf/sonuclar` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
+| mek_dxf | `/api/mek/dxf/sonuclar/{sonuc_id}` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
+| mek_dxf | `/api/mek/dxf/sonuclar/{sonuc_id}/pdf` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
+| mek_dxf | `/api/mek/dxf/sonuclar/{sonuc_id}/excel` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
+| mek_dxf | `/api/mek/dxf/sonuclar/{sonuc_id}/dxf` | GET | ✔ | ✔ | – | ✅ |  |  |
+| mek_dxf | `/api/mek/dxf/sonuclar/{sonuc_id}/metraj-aktar` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | sonuç ve cetvel ayrı ayrı scope'lu; `metraj_create` de gerekir |
 | mek_imalat | `/api/mek-imalat/is-kalemleri` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
 | mek_imalat | `/api/mek-imalat/is-kalemleri` | POST | ✔ | ✔ | ✔ | ✅ | ✔ |  |
 | mek_imalat | `/api/mek-imalat/is-kalemleri/{kid}` | PUT | ✔ | ✔ | ✔ | ✅ |  |  |

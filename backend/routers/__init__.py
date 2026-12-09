@@ -35,6 +35,7 @@ from .mek_onay import router as mek_onay_router
 from .mek_mahal import router as mek_mahal_router
 from .mek_sevkiyat import router as mek_sevkiyat_router
 from .mek_cihaz import router as mek_cihaz_router
+from .mek_dxf import router as mek_dxf_router
 from .firmalar import router as firmalar_router
 
 __all__ = [
@@ -75,5 +76,6 @@ __all__ = [
     'mek_mahal_router',
     'mek_sevkiyat_router',
     'mek_cihaz_router',
+    'mek_dxf_router',
     'firmalar_router'
 ]

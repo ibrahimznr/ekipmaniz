@@ -151,13 +151,13 @@ tek-oturum kuralı (`SESSION_EXPIRED_OTHER_DEVICE`) ve hız sınırı (429). Yen
 
 ## İzolasyon envanteri
 
-Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (372 uç nokta).
-Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-08; ✅322 · ⚪50 · ❌0):
+Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (390 uç nokta).
+Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-09; ✅339 · ⚪51 · ❌0):
 
 | Router | Durum | Not |
 |---|---|---|
 | dashboard, iskele, fire_extinguisher, raf_inspection, mekanik_tesisat | ✅ | scope + `require_write_firma` |
-| mek_* (cihaz, sevkiyat, pafta, imalat, ncr_test, onay, mahal) | ✅ | oluşturmada `scoped_proje` + proje firmasıyla `require_write_firma`; foto uçları `assert_storage_access` (`dosya_kayitlari`) |
+| mek_* (cihaz, sevkiyat, pafta, imalat, ncr_test, onay, mahal, dxf) | ✅ | oluşturmada `scoped_proje` + proje firmasıyla `require_write_firma`; foto uçları `assert_storage_access` (`dosya_kayitlari`) |
 | files (`/api/uploads`, `/api/dosyalar`) | ✅ | `/api/uploads/{dosya}` imzalı bağlantı (`services/file_access.py`) ya da Bearer + rapor firması; aksi 401 |
 | raporlar, qr | ✅ | tüm uçlar scope'lu; public yanıt yalnızca doğrulama alanları + imzalı görseller; qr info giriş ister |
 | projeler, cephe_iskeleleri, operatorler | ✅ | `apply_proje_scope` / `scoped_proje` (cephe ve operatörde firma alanı yok) |
