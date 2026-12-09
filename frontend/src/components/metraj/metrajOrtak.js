@@ -144,3 +144,32 @@ export function ozetHesapla(kalemler, blokAdedi) {
 /** Kalem için kuyrukta bekleyen (eklenme ya da düzeltme) işlem var mı? */
 export const kalemeBagli = (kalemId) => (o) => METRAJ_ISLEMLERI.includes(o.entity)
   && (o.data?.kalem_id === kalemId || (o.data?.kalemler || []).some((k) => k.id === kalemId));
+
+/** API hata gövdesinden okunur metin (detail metin, liste ya da {message}). */
+export const hataMetni = (e, yedek) => {
+  const d = e?.response?.data?.detail;
+  if (typeof d === 'string') return d;
+  if (Array.isArray(d)) return d.map((x) => x?.msg).filter(Boolean).join(', ') || yedek;
+  return d?.message || yedek;
+};
+
+/** Kalemin blok adediyle toplamı: geçerli × (1 + fire) × blok adedi. */
+export const kalemToplami = (k, blokAdedi) => (k.fire_dahil === null || k.fire_dahil === undefined
+  ? null : Math.round(k.fire_dahil * (blokAdedi || 1) * 1000) / 1000);
+
+// Yuvarlama artığı (13,2/6 = 2,2000000001 gibi) bir boy fazla saydırmasın
+const yukariYuvarla = (x) => Math.ceil(x - 1e-9);
+
+/**
+ * Boy hesabı (özet satırı için). toplamdan: yukarı yuvarla(genel toplam / boy).
+ * blokBazinda: her blok tipinde yukarı yuvarla(blok başı / boy) × blok adedi — kısa parçalar bloklar arasında taşınmaz.
+ */
+export function boyHesapla(satir, boy) {
+  const b = Number(boy);
+  if (!b || b <= 0) return { toplamdan: null, blokBazinda: null };
+  const bloklar = Object.values(satir.bloklar || {});
+  return {
+    toplamdan: yukariYuvarla((satir.genel_toplam || 0) / b),
+    blokBazinda: bloklar.reduce((t, x) => t + yukariYuvarla((x.blok_basi || 0) / b) * (x.blok_adedi || 1), 0),
+  };
+}

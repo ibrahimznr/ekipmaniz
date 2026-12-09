@@ -13,7 +13,8 @@ import { cachedGet } from '@/services/offlineReadApi';
 import api from '@/utils/api';
 import { aktifKullanici, izinVar } from '@/utils/izinler';
 import { toast } from 'sonner';
-import { AlertTriangle, Calculator, ChevronRight, Loader2, Pencil, Plus } from 'lucide-react';
+import { AlertTriangle, Calculator, ChevronRight, Loader2, Pencil, Plus, Sigma } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import Pencere from '@/components/metraj/Pencere';
 import ListeFormu from '@/components/metraj/ListeFormu';
 import { DURUM, SISTEMLER, tarih } from '@/components/metraj/metrajOrtak';
@@ -86,8 +87,15 @@ export default function MetrajListeleriPage() {
           <Calculator className="h-6 w-6 text-emerald-600" aria-hidden="true" />
           <h1 className="text-xl font-bold text-gray-900 md:text-2xl">Metraj Listeleri</h1>
           <OnbellekRozeti />
+          <Button variant="outline" className="ml-auto min-h-dokunma md:min-h-0" data-testid="metraj-ozet-dugmesi"
+            onClick={() => nav(`/metraj/ozet?${new URLSearchParams({
+              ...(filtre.proje && filtre.proje !== '__projesiz__' ? { proje: filtre.proje } : {}),
+              ...(filtre.sistem ? { sistem: filtre.sistem } : {}),
+            })}`)}>
+            <Sigma className="mr-1 h-4 w-4" />Proje özeti
+          </Button>
           {eklemeYetkisi && (
-            <OnlineOnlyButton onClick={() => setYeniAcik(true)} className="ml-auto min-h-dokunma md:min-h-0"
+            <OnlineOnlyButton onClick={() => setYeniAcik(true)} className="min-h-dokunma md:min-h-0"
               reason="Liste oluşturmak için internet gerekli (kalem ekleme ve düzeltme çevrimdışı da çalışır)"
               data-testid="metraj-yeni-liste">
               <Plus className="mr-1 h-4 w-4" />Yeni liste

@@ -21,21 +21,22 @@ import { cachedGet } from '@/services/offlineReadApi';
 import { offlineAwareRequest } from '@/services/offlineAwareApi';
 import { subscribe as senkronaAbone } from '@/services/syncEngine';
 import api from '@/utils/api';
-import { downloadExcel } from '@/utils/fileDownload';
+import { downloadExcel, downloadPdf } from '@/utils/fileDownload';
 import { aktifKullanici, izinVar } from '@/utils/izinler';
 import { useMasaustu } from '@/hooks/useMedya';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, CheckCircle2, ChevronDown, ChevronLeft, CloudOff, FileSpreadsheet, History, Loader2, MoreVertical,
-  Pencil, Plus, Send, Trash2, Undo2,
+  AlertTriangle, CheckCircle2, ChevronDown, ChevronLeft, CloudOff, FileSpreadsheet, FileText, History, Loader2, MoreVertical,
+  Pencil, Plus, Send, Sigma, Trash2, Undo2, Upload,
 } from 'lucide-react';
+import ExcelIceAktar from '@/components/metraj/ExcelIceAktar';
 import Pencere from '@/components/metraj/Pencere';
 import ListeFormu from '@/components/metraj/ListeFormu';
 import HizliGiris from '@/components/metraj/HizliGiris';
 import DuzeltmeFormu from '@/components/metraj/DuzeltmeFormu';
 import GecmisListesi from '@/components/metraj/GecmisListesi';
 import {
-  DURUM, GUVEN_RENK, bekleyenler, duzeltilmisMi, kalemeBagli, kuyrukUygula, sayi, tarih, yeniId,
+  DURUM, GUVEN_RENK, bekleyenler, duzeltilmisMi, kalemToplami, kalemeBagli, kuyrukUygula, sayi, tarih, yeniId,
 } from '@/components/metraj/metrajOrtak';
 
 const hataMetni = (e, yedek) => {
@@ -94,6 +95,8 @@ export default function MetrajListeDetayPage() {
   const [duzeltKalem, setDuzeltKalem] = useState(null);
   const [gecmisKalem, setGecmisKalem] = useState(null);
   const [ozetAcik, setOzetAcik] = useState(false);
+  const [iceAktarAcik, setIceAktarAcik] = useState(false);
+  const [blokGecmisi, setBlokGecmisi] = useState([]);
   const zamanlayici = useRef(null);
 
   const yukle = useCallback(async () => {
@@ -236,6 +239,20 @@ export default function MetrajListeDetayPage() {
     } catch { toast.error('Excel indirilemedi'); }
   };
 
+  const pdf = async () => {
+    try {
+      const r = await api.get(`/metraj/listeler/${listeId}/pdf`, { responseType: 'blob' });
+      await downloadPdf(r.data, `Metraj_${liste?.sistem || ''}_${liste?.blok_tipi || 'liste'}.pdf`.replace(/\s+/g, '_'));
+    } catch { toast.error('PDF indirilemedi'); }
+  };
+
+  const duzenleAc = () => {
+    setDuzenleAcik(true);
+    api.get(`/metraj/listeler/${listeId}/gecmis`)
+      .then((r) => setBlokGecmisi((r.data || []).filter((g) => g.alan === 'blok_adedi')))
+      .catch(() => setBlokGecmisi([]));
+  };
+
   const miktarDokun = (k) => {
     if (duzeltmeYetkisi) { setSunucuHatasi(''); setDuzeltKalem(k); } else setGecmisKalem(k);
   };
@@ -284,9 +301,17 @@ export default function MetrajListeDetayPage() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => nav(`/metraj/ozet?proje=${liste.proje_id || ''}&sistem=${encodeURIComponent(liste.sistem)}`)}
+                  disabled={!liste.proje_id}>
+                  <Sigma className="mr-2 h-4 w-4" />Proje özeti (tüm bloklar)
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={excel}><FileSpreadsheet className="mr-2 h-4 w-4" />Excel indir</DropdownMenuItem>
+                <DropdownMenuItem onClick={pdf}><FileText className="mr-2 h-4 w-4" />PDF indir</DropdownMenuItem>
+                {duzeltmeYetkisi && (
+                  <DropdownMenuItem onClick={() => setIceAktarAcik(true)}><Upload className="mr-2 h-4 w-4" />Excel'den düzeltme yükle</DropdownMenuItem>
+                )}
                 {eklemeYetkisi && (!onayli || duzeltmeYetkisi) && (
-                  <DropdownMenuItem onClick={() => setDuzenleAcik(true)}><Pencil className="mr-2 h-4 w-4" />Listeyi düzenle</DropdownMenuItem>
+                  <DropdownMenuItem onClick={duzenleAc}><Pencil className="mr-2 h-4 w-4" />Listeyi düzenle</DropdownMenuItem>
                 )}
                 {eklemeYetkisi && liste.durum === 'taslak' && (
                   <>
@@ -372,6 +397,7 @@ export default function MetrajListeDetayPage() {
                   <th className="px-3 py-2 text-right">Geçerli</th>
                   <th className="px-3 py-2 text-right">Fire %</th>
                   <th className="px-3 py-2 text-right">Fire dahil</th>
+                  <th className="px-3 py-2 text-right" title="Fire dahil × blok adedi">Toplam ×{liste.blok_adedi || 1}</th>
                   <th className="px-3 py-2"><span className="sr-only">İşlemler</span></th>
                 </tr>
               </thead>
@@ -405,7 +431,8 @@ export default function MetrajListeDetayPage() {
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums"><Miktar k={k} /></td>
                       <td className="px-3 py-2 text-right tabular-nums">{sayi(k.fire_orani)}</td>
-                      <td className="px-3 py-2 text-right font-medium tabular-nums">{sayi(k.fire_dahil)}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{sayi(k.fire_dahil)}</td>
+                      <td className="px-3 py-2 text-right font-semibold tabular-nums">{sayi(kalemToplami(k, liste.blok_adedi))}</td>
                       <td className="whitespace-nowrap px-1 py-1 text-right">
                         <Button variant="ghost" size="icon" aria-label="Geçmiş" title="Geçmiş" onClick={() => setGecmisKalem(k)} data-testid="gecmis-dugmesi">
                           <History className="h-4 w-4" />
@@ -456,6 +483,12 @@ export default function MetrajListeDetayPage() {
                     <span>Fire %{sayi(k.fire_orani)}</span>
                     <span>Fire dahil <b className="text-gray-900">{sayi(k.fire_dahil)} {k.birim}</b></span>
                   </div>
+                  {(liste.blok_adedi || 1) > 1 && k.fire_dahil !== null && k.fire_dahil !== undefined && (
+                    <div className="mt-0.5 flex justify-between text-ikincil text-gray-600">
+                      <span>× {liste.blok_adedi} blok</span>
+                      <span>Toplam <b className="text-gray-900">{sayi(kalemToplami(k, liste.blok_adedi))} {k.birim}</b></span>
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -533,9 +566,10 @@ export default function MetrajListeDetayPage() {
       <Pencere acik={duzenleAcik} kapat={() => setDuzenleAcik(false)} baslik="Listeyi düzenle" testId="liste-duzenle-pencere">
         {duzenleAcik && (
           <ListeFormu projeler={projeler} blokTipleri={oneri?.blok_tipleri || []} ilk={liste} kaydediliyor={isleniyor}
-            onKaydet={listeKaydet} onIptal={() => setDuzenleAcik(false)} />
+            onKaydet={listeKaydet} onIptal={() => setDuzenleAcik(false)} blokGecmisi={blokGecmisi} />
         )}
       </Pencere>
+      <ExcelIceAktar acik={iceAktarAcik} kapat={() => setIceAktarAcik(false)} onBitti={yukle} />
     </Layout>
   );
 }
