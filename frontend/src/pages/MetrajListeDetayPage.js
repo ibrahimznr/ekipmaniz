@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cachedGet } from '@/services/offlineReadApi';
 import { offlineAwareRequest } from '@/services/offlineAwareApi';
+import { subscribe as senkronaAbone } from '@/services/syncEngine';
 import api from '@/utils/api';
 import { downloadExcel } from '@/utils/fileDownload';
 import { aktifKullanici, izinVar } from '@/utils/izinler';
@@ -120,7 +121,14 @@ export default function MetrajListeDetayPage() {
     window.addEventListener('ekipmaniz:pending-count', tetik);
     window.addEventListener('ekipmaniz:cakisma-cozuldu', tetik);
     window.addEventListener('online', tetik);
+    // Senkronizasyon turu bitince (syncing true → false) ya da bekleyen sayısı değişince
+    let onceki = null;
+    const aboneligiBitir = senkronaAbone((d) => {
+      if (onceki && ((onceki.syncing && !d.syncing) || onceki.pendingCount !== d.pendingCount)) tetik();
+      onceki = d;
+    });
     return () => {
+      aboneligiBitir();
       clearTimeout(zamanlayici.current);
       window.removeEventListener('ekipmaniz:pending-count', tetik);
       window.removeEventListener('ekipmaniz:cakisma-cozuldu', tetik);

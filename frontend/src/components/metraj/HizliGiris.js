@@ -34,7 +34,9 @@ export default function HizliGiris({ oneri, varsayilanFire, onKaydet, onIptal, k
     if (!ortak.malzeme.trim()) { setHata('Malzeme zorunlu'); return; }
     const fire = sayiOku(ortak.fire_orani);
     if (fire === null || Number.isNaN(fire) || fire < 0 || fire > 100) { setHata('Fire oranı 0–100 arası olmalı'); return; }
-    const dolu = satirlar.filter((s) => s.cap.trim() || String(s.miktar).trim());
+    let dolu = satirlar.filter((s) => s.cap.trim() || String(s.miktar).trim());
+    // Ölçülemez kalem (ör. kollektör) çapsız ve miktarsız tek kalem olarak girilebilir
+    if (!dolu.length && ortak.guven === 'ölçülemez') dolu = [satirlar[0]];
     if (!dolu.length) { setHata('En az bir satıra miktar girin'); return; }
     const kalemler = [];
     for (const s of dolu) {
@@ -95,7 +97,7 @@ export default function HizliGiris({ oneri, varsayilanFire, onKaydet, onIptal, k
         {satirlar.map((s, i) => {
           const norm = normalizeCap(s.cap);
           return (
-            <div key={s.anahtar} className="flex items-end gap-2" data-testid="hg-satir">
+            <div key={s.anahtar} className="flex items-start gap-2" data-testid="hg-satir">
               <div className="flex-1">
                 <Label htmlFor={`hg-cap-${i}`} className="sr-only">Çap</Label>
                 <Input id={`hg-cap-${i}`} value={s.cap} onChange={satirDegis(i, 'cap')} placeholder={'Çap (1¼", DN50, Ø110)'}

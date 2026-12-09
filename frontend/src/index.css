@@ -212,6 +212,12 @@ html.tam-ekran-gorunum .alt-menu-guvenli {
     z-index: 30;
 }
 
+/* Alttan açılan sayfanın (AltSayfa) içinde alt menü üstte değil: çubuk sayfanın dibine yapışır */
+[data-alt-sayfa] .form-eylem-cubugu {
+    bottom: var(--klavye-yuk);
+    margin-bottom: -1rem;
+}
+
 @media (min-width: 768px) {
     .form-eylem-cubugu {
         position: static;
