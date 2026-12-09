@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Layers, FileText, Factory, MapPin, AlertCircle, Gauge, FileBarChart, ClipboardCheck, FolderOpen, Truck, Wrench } from 'lucide-react';
+import { Layers, FileText, Factory, MapPin, AlertCircle, Gauge, FileBarChart, ClipboardCheck, FolderOpen, Truck, Wrench, Calculator } from 'lucide-react';
 
 const ITEMS = [
   { key: 'bloklar',     path: '/mek/bloklar',      label: 'Mek. Bloklar',   icon: Layers,       color: 'text-sky-700',    bg: 'from-sky-50 to-sky-100/50',       hover: 'hover:border-sky-400',    border: 'border-sky-200' },
@@ -17,6 +17,7 @@ const ITEMS = [
   { key: 'mahal',       path: '/mek/mahal-listesi',label: 'Mahal Listesi',  icon: FolderOpen,   color: 'text-lime-700',   bg: 'from-lime-50 to-lime-100/50',     hover: 'hover:border-lime-400',   border: 'border-lime-200' },
   { key: 'sevkiyat',    path: '/mek/sevkiyat',     label: 'Sevkiyat',       icon: Truck,        color: 'text-indigo-700', bg: 'from-indigo-50 to-indigo-100/50', hover: 'hover:border-indigo-400', border: 'border-indigo-200' },
   { key: 'cihazlar',    path: '/mek/cihazlar',     label: 'Cihaz Listesi',  icon: Wrench,       color: 'text-orange-700', bg: 'from-orange-50 to-orange-100/50', hover: 'hover:border-orange-400', border: 'border-orange-200' },
+  { key: 'dxf',         path: '/mek/dxf-metraj',   label: 'DXF Metraj ve Konum', icon: Calculator, color: 'text-fuchsia-700', bg: 'from-fuchsia-50 to-fuchsia-100/50', hover: 'hover:border-fuchsia-400', border: 'border-fuchsia-200' },
   { key: 'raporlar',    path: '/mek/raporlar',     label: 'Mek. Raporlar',  icon: FileBarChart, color: 'text-slate-700',  bg: 'from-slate-50 to-slate-100/50',   hover: 'hover:border-slate-400',  border: 'border-slate-200' },
 ];
 
@@ -27,7 +28,7 @@ export default function SahaProjeBar() {
       <h2 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-3 px-1">
         Saha &amp; Proje Birarada
       </h2>
-      <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory sm:grid sm:grid-cols-4 lg:grid-cols-11 sm:overflow-visible" data-testid="saha-proje-bar-items">
+      <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory sm:grid sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-12 sm:overflow-visible" data-testid="saha-proje-bar-items">
         {ITEMS.map((it) => {
           const Ico = it.icon;
           return (

@@ -3,7 +3,7 @@
  * için tek liste. Sıra = Ana Sayfa'daki öncelik sırası (ilk 8 ızgarada görünür).
  * `izin`: görünürlük için gereken *_view izni (backend'deki require_permission ile aynı).
  */
-import { Layers, FileText, Factory, MapPin, AlertCircle, Gauge, ClipboardCheck, FolderOpen, Truck, Wrench, FileBarChart } from 'lucide-react';
+import { Layers, FileText, Factory, MapPin, AlertCircle, Gauge, ClipboardCheck, FolderOpen, Truck, Wrench, FileBarChart, Calculator } from 'lucide-react';
 
 export const MEK_MODULLERI = [
   { key: 'paftalar', path: '/mek/paftalar', label: 'Paftalar', uzun: 'Mek. Paftalar', icon: FileText, renk: 'text-teal-700 bg-teal-50', izin: 'mek_pafta_view' },
@@ -16,5 +16,6 @@ export const MEK_MODULLERI = [
   { key: 'bloklar', path: '/mek/bloklar', label: 'Bloklar', uzun: 'Bloklar & Katlar', icon: Layers, renk: 'text-sky-700 bg-sky-50', izin: 'mek_blok_view' },
   { key: 'mahal', path: '/mek/mahal-listesi', label: 'Mahal Listesi', uzun: 'Mahal Listesi', icon: FolderOpen, renk: 'text-lime-700 bg-lime-50', izin: 'mek_mahal_view' },
   { key: 'cihazlar', path: '/mek/cihazlar', label: 'Cihazlar', uzun: 'Cihaz Listesi', icon: Wrench, renk: 'text-orange-700 bg-orange-50', izin: 'mek_sevkiyat_view' },
+  { key: 'dxf', path: '/mek/dxf-metraj', label: 'DXF Metraj', uzun: 'DXF Metraj ve Konum', icon: Calculator, renk: 'text-fuchsia-700 bg-fuchsia-50', izin: 'mek_dxf_view' },
   { key: 'raporlar', path: '/mek/raporlar', label: 'Mek. Raporlar', uzun: 'Mek. Raporlar', icon: FileBarChart, renk: 'text-slate-700 bg-slate-100', izin: 'mek_imalat_view' },
 ];
