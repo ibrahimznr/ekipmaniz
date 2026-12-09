@@ -111,7 +111,8 @@ def env(tmp_path_factory):
     yol = tmp_path_factory.mktemp("dxf") / "ornek.dxf"
     ornek_dxf_olustur(str(yol))
     ctx["dxf"] = f"999\nTEST_DXF_{RUN}\n".encode() + yol.read_bytes()
-    ctx["cetvel"] = _ok(a.post(f"{API}/metraj/", json={"proje_id": pA, "baslik": f"dxf-{RUN}"}), "cetvel")["id"]
+    ctx["liste"] = _ok(a.post(f"{API}/metraj/listeler", json={"proje_id": pA, "baslik": f"dxf-{RUN}",
+                                                               "sistem": "Pis Su", "blok_tipi": "A"}), "liste")["id"]
     ctx["u"] = oturum
     yield ctx
 
@@ -130,7 +131,8 @@ def env(tmp_path_factory):
     _db.mek_dxf_isler.delete_many({"id": {"$in": isler}})
     _db.mek_dxf_esleme.delete_many({"proje_id": pA})
     _db.mek_dxf_onbellek.delete_many({"sha256": {"$in": list(shalar)}})
-    _db.metraj_cetvelleri.delete_many({"id": ctx["cetvel"]})
+    _db.metraj_kalemleri.delete_many({"liste_id": ctx["liste"]})
+    _db.metraj_listeleri.delete_many({"id": ctx["liste"]})
     _db.mek_bloklar.delete_many({"proje_id": pA})
     _db.projeler.delete_one({"id": pA})
     _db.users.delete_many({"id": {"$in": users_ids}})
@@ -241,20 +243,28 @@ def test_ikinci_blok_eslemeyi_ve_onbellegi_kullanir(env):
     assert _db.mek_dxf_onbellek.count_documents({"sha256": d["sha256"]}) == 1
 
 
-def test_metraj_cetveline_aktar(env):
+def test_metraj_listesine_aktar(env):
+    """Sonuç, metraj listesine 'otomatik' kaynaklı kalemler olarak eklenir; tekrar aktarım çoğaltmaz."""
     a = env["u"]["A"]
     sonuc = _ok(a.get(f"{DXF_API}/sonuclar/{env['sonuc']}"), "sonuç")["sonuc"]
     satirlar = [{"anahtar": f"{m['sinif']}|{m['cap'] if m['cap'] is not None else ''}",
-                 "poz_no": "TEST.100", "birim_fiyat": 10, "dahil": m["tur"] == "yatay"}
+                 "dahil": m["tur"] == "yatay"}
                 for m in sonuc["metraj"]]
-    yatay = sum(1 for m in sonuc["metraj"] if m["tur"] == "yatay")
-    r = _ok(a.post(f"{DXF_API}/sonuclar/{env['sonuc']}/metraj-aktar",
-                   json={"cetvel_id": env["cetvel"], "satirlar": satirlar}), "aktar")
-    assert r["eklenen"] == yatay
-    c = _db.metraj_cetvelleri.find_one({"id": env["cetvel"]})
-    assert len(c["satirlar"]) == yatay
-    assert all(s["birim"] == "m" and s["poz_no"] == "TEST.100" for s in c["satirlar"])
-    assert c["genel_toplam"] > 0
+    yatay = [m for m in sonuc["metraj"] if m["tur"] == "yatay"]
+    govde = {"liste_id": env["liste"], "satirlar": satirlar}
+    r = _ok(a.post(f"{DXF_API}/sonuclar/{env['sonuc']}/metraj-aktar", json=govde), "aktar")
+    assert r["eklenen"] == len(yatay)
+    kalemler = list(_db.metraj_kalemleri.find({"liste_id": env["liste"]}, {"_id": 0}))
+    assert len(kalemler) == len(yatay)
+    assert all(k["birim"] == "m" and k["kaynak"] == "otomatik" and k["duzeltilmis_miktar"] is None for k in kalemler)
+    assert sum(k["proje_miktari"] for k in kalemler) == pytest.approx(sum(m["uzunluk_m"] for m in yatay), abs=0.01)
+    ref = kalemler[0]["kaynak_referansi"]
+    assert ref["sonuc_id"] == env["sonuc"] and ref["katmanlar"] and ref["dosya_adi"]
+    assert ref["olculen_parca_sayisi"] >= 1
+    assert any(k["cap"] == "Ø100" for k in kalemler)
+    r2 = _ok(a.post(f"{DXF_API}/sonuclar/{env['sonuc']}/metraj-aktar", json=govde), "aktar 2")
+    assert r2["eklenen"] == 0 and r2["mevcut"] == len(yatay)
+    assert _db.metraj_kalemleri.count_documents({"liste_id": env["liste"]}) == len(yatay)
 
 
 def test_firma_izolasyonu(env):
@@ -274,7 +284,7 @@ def test_firma_izolasyonu(env):
         assert s.post(f"{DXF_API}/isler/{env['is1']}/hesapla",
                       json={"bolge_id": "b1", "tesisat": "pis_su_boru"}).status_code == 404
         assert s.post(f"{DXF_API}/sonuclar/{env['sonuc']}/metraj-aktar",
-                      json={"cetvel_id": env["cetvel"], "satirlar": []}).status_code == 404
+                      json={"liste_id": env["liste"], "satirlar": []}).status_code == 404
         assert s.delete(f"{DXF_API}/isler/{env['is1']}").status_code == 404
     es = _db.mek_dxf_esleme.find_one({"proje_id": env["proje"]})
     assert es["esleme"]["RAST-PIS-BORU"] == "pis_su_boru"

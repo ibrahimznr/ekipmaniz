@@ -51,6 +51,7 @@ from routers import (
     notifications_router,
     arsiv_router,
     metraj_router,
+    metraj_liste_router,
     gdraft_router,
     duyurular_router,
     qr_router,
@@ -113,6 +114,8 @@ api_router.include_router(draws_router)
 api_router.include_router(vocabulary_router)
 api_router.include_router(notifications_router)
 api_router.include_router(arsiv_router)
+# Yeni metraj listeleri eski cetvel router'ından ÖNCE: /metraj/listeler gibi sabit yollar /metraj/{cetvel_id}'e düşmesin
+api_router.include_router(metraj_liste_router)
 api_router.include_router(metraj_router)
 api_router.include_router(gdraft_router)
 api_router.include_router(duyurular_router)
@@ -186,6 +189,15 @@ async def startup_db():
         app.state.saklama_gorevi = asyncio.create_task(_saklama.gunluk_dongu(db))
     except Exception as e:
         logger.error(f"Saklama başlangıç hatası: {e}")
+
+    # Metraj: eski cetvellerden yeni listelere geçiş (tekrar çalıştırılabilir; eski belgeler silinmez)
+    try:
+        from services.metraj_liste import gecis_calistir
+        rapor = await gecis_calistir(db)
+        if rapor["liste_eklenen"] or rapor["kalem_eklenen"]:
+            logger.info(f"Metraj geçişi: {rapor}")
+    except Exception as e:
+        logger.error(f"Metraj geçişi hatası: {e}")
 
     # Init object storage session (persistent uploads across redeploys)
     try:

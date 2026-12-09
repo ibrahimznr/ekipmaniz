@@ -1,6 +1,6 @@
 # Firma izolasyonu — uç nokta envanteri
 
-Son güncelleme: 2026-12-09 (Faz 5 DXF metraj uçları eklendi; çapraz-firma testleri `tests/test_mek_dxf.py`). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
+Son güncelleme: 2026-12-09 (metraj listeleri/kalemleri/düzeltme geçmişi eklendi, eski cetvel yazma uçları kapatıldı; çapraz-firma testleri `tests/test_metraj_liste.py`, `tests/test_isolation_matrix.py`). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
 sınıflandırıldı. Kural seti: CLAUDE.md → "Kalıcı kurallar" madde 1.
 
 Sütunlar:
@@ -156,7 +156,7 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | mek_dxf | `/api/mek/dxf/sonuclar/{sonuc_id}/pdf` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
 | mek_dxf | `/api/mek/dxf/sonuclar/{sonuc_id}/excel` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
 | mek_dxf | `/api/mek/dxf/sonuclar/{sonuc_id}/dxf` | GET | ✔ | ✔ | – | ✅ |  |  |
-| mek_dxf | `/api/mek/dxf/sonuclar/{sonuc_id}/metraj-aktar` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | sonuç ve cetvel ayrı ayrı scope'lu; `metraj_create` de gerekir |
+| mek_dxf | `/api/mek/dxf/sonuclar/{sonuc_id}/metraj-aktar` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | sonuç ve metraj listesi ayrı ayrı scope'lu, aynı firma olmalı; `metraj_create` de gerekir |
 | mek_imalat | `/api/mek-imalat/is-kalemleri` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
 | mek_imalat | `/api/mek-imalat/is-kalemleri` | POST | ✔ | ✔ | ✔ | ✅ | ✔ |  |
 | mek_imalat | `/api/mek-imalat/is-kalemleri/{kid}` | PUT | ✔ | ✔ | ✔ | ✅ |  |  |
@@ -270,18 +270,32 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | mekanik_tesisat | `/api/mekanik-tesisat/{inspection_id}` | PUT | ✔ | ✔ | ✔ | ✅ | ✔ |  |
 | mekanik_tesisat | `/api/mekanik-tesisat/{inspection_id}` | DELETE | ✔ | ✔ | ✔ | ✅ | ✔ |  |
 | mekanik_tesisat | `/api/mekanik-tesisat/{inspection_id}/pdf` | GET | ✔ | ✔ | – | ✅ |  |  |
-| metraj | `/api/metraj/` | POST | ✔ | ✔ | ✔ | ✅ | ✔ |  |
+| metraj | `/api/metraj/` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | 410 Gone (cetveller metraj listelerine taşındı; yazma kapalı, `tests/test_metraj.py`) |
 | metraj | `/api/metraj/` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
 | metraj | `/api/metraj/{cetvel_id}` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
-| metraj | `/api/metraj/{cetvel_id}` | PUT | ✔ | ✔ | ✔ | ✅ | ✔ |  |
-| metraj | `/api/metraj/{cetvel_id}` | DELETE | ✔ | ✔ | ✔ | ✅ | ✔ |  |
-| metraj | `/api/metraj/{cetvel_id}/satir` | POST | ✔ | ✔ | ✔ | ✅ | ✔ |  |
-| metraj | `/api/metraj/{cetvel_id}/satir/{satir_id}` | PUT | ✔ | ✔ | ✔ | ✅ |  |  |
-| metraj | `/api/metraj/{cetvel_id}/satir/{satir_id}` | DELETE | ✔ | ✔ | ✔ | ✅ |  |  |
-| metraj | `/api/metraj/{cetvel_id}/satir/{satir_id}/duplicate` | POST | ✔ | ✔ | ✔ | ✅ |  |  |
-| metraj | `/api/metraj/{cetvel_id}/bulk-update` | PUT | ✔ | ✔ | ✔ | ✅ |  |  |
+| metraj | `/api/metraj/{cetvel_id}` | PUT | ✔ | ✔ | ✔ | ✅ | ✔ | 410 Gone (cetveller metraj listelerine taşındı; yazma kapalı, `tests/test_metraj.py`) |
+| metraj | `/api/metraj/{cetvel_id}` | DELETE | ✔ | ✔ | ✔ | ✅ | ✔ | 410 Gone (cetveller metraj listelerine taşındı; yazma kapalı, `tests/test_metraj.py`) |
+| metraj | `/api/metraj/{cetvel_id}/satir` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | 410 Gone (cetveller metraj listelerine taşındı; yazma kapalı, `tests/test_metraj.py`) |
+| metraj | `/api/metraj/{cetvel_id}/satir/{satir_id}` | PUT | ✔ | ✔ | ✔ | ✅ |  | 410 Gone (cetveller metraj listelerine taşındı; yazma kapalı, `tests/test_metraj.py`) |
+| metraj | `/api/metraj/{cetvel_id}/satir/{satir_id}` | DELETE | ✔ | ✔ | ✔ | ✅ |  | 410 Gone (cetveller metraj listelerine taşındı; yazma kapalı, `tests/test_metraj.py`) |
+| metraj | `/api/metraj/{cetvel_id}/satir/{satir_id}/duplicate` | POST | ✔ | ✔ | ✔ | ✅ |  | 410 Gone (cetveller metraj listelerine taşındı; yazma kapalı, `tests/test_metraj.py`) |
+| metraj | `/api/metraj/{cetvel_id}/bulk-update` | PUT | ✔ | ✔ | ✔ | ✅ |  | 410 Gone (cetveller metraj listelerine taşındı; yazma kapalı, `tests/test_metraj.py`) |
 | metraj | `/api/metraj/{cetvel_id}/export-excel` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
 | metraj | `/api/metraj/birimler/liste` | GET | — | – | – | ⚪ |  |  |
+| metraj_liste | `/api/metraj/oneriler` | GET | ✔ | ✔ | – | ✅ | ✔ | öneri listeleri + firmanın kullandığı bölüm/malzeme (scope'lu distinct) |
+| metraj_liste | `/api/metraj/listeler` | GET | ✔ | ✔ | – | ✅ | ✔ | `metraj_view`; filtreler (proje/blok tipi/sistem/durum) scope içinde |
+| metraj_liste | `/api/metraj/listeler` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | `metraj_create`; `scoped_proje` + proje firmasıyla `require_write_firma` |
+| metraj_liste | `/api/metraj/listeler/{liste_id}` | GET | ✔ | ✔ | – | ✅ | ✔ | başka firma → 404 |
+| metraj_liste | `/api/metraj/listeler/{liste_id}` | PUT | ✔ | ✔ | ✔ | ✅ | ✔ | başka firmanın projesine taşınamaz; onaylıysa `metraj_onay_create` |
+| metraj_liste | `/api/metraj/listeler/{liste_id}` | DELETE | ✔ | ✔ | ✔ | ✅ | ✔ | yalnız taslak ve düzeltme geçmişi yoksa |
+| metraj_liste | `/api/metraj/listeler/{liste_id}/durum` | PUT | ✔ | ✔ | ✔ | ✅ | ✔ | onaylı'ya geçiş / onaydan çıkış `metraj_onay_create` |
+| metraj_liste | `/api/metraj/listeler/{liste_id}/gecmis` | GET | ✔ | ✔ | – | ✅ | ✔ | listenin düzeltme geçmişi |
+| metraj_liste | `/api/metraj/listeler/{liste_id}/kalemler` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | kalem firması = liste firması; başka firmanın liste_id'si → 404 |
+| metraj_liste | `/api/metraj/listeler/{liste_id}/excel` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
+| metraj_liste | `/api/metraj/kalemler/{kalem_id}` | DELETE | ✔ | ✔ | ✔ | ✅ | ✔ | yalnız taslak listede, düzeltmesiz kalem |
+| metraj_liste | `/api/metraj/kalemler/{kalem_id}/duzelt` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | `metraj_onay_create`; sebep zorunlu; `metraj_duzeltmeleri`'ne yalnız ekleme |
+| metraj_liste | `/api/metraj/kalemler/{kalem_id}/geri-al` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | `metraj_onay_create`; geçmişe yeni kayıt |
+| metraj_liste | `/api/metraj/kalemler/{kalem_id}/gecmis` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
 | notifications | `/api/notifications` | GET | ✔ | – | – | ✅ |  | kullanıcıya ait (user_id) |
 | notifications | `/api/notifications/unread-count` | GET | ✔ | – | – | ✅ |  | kullanıcıya ait (user_id) |
 | notifications | `/api/notifications/{notification_id}/read` | PUT | ✔ | – | – | ✅ |  | kullanıcıya ait (user_id) |
@@ -332,7 +346,7 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | raporlar | `/api/raporlar/public/{rapor_id}/share-info` | GET | — | – | – | ✅ |  | public (tasarım gereği) |
 | static | `/api/sehirler` | GET | — | – | – | ⚪ |  |  |
 | static | `/api/kategori-alt-kategoriler` | GET | — | – | – | ⚪ |  |  |
-| sync | `/api/sync/batch` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | entity bazlı firma/proje scope + require_write_firma; `mek_imalat_kayit` / `mek_ncr` / `mek_test_kayit` / `metraj_satirlar` REST ucunun kendi fonksiyonuyla (aynı scope); çakışmada 409/`conflict` + scope'lu `server_doc` (`tests/test_sync_cakisma.py`); `owner_user_id` oturumla eşleşmeli (`tests/test_sync_mek.py`) |
+| sync | `/api/sync/batch` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | entity bazlı firma/proje scope + require_write_firma; `mek_imalat_kayit` / `mek_ncr` / `mek_test_kayit` / `metraj_kalemler` / `metraj_duzeltme` / `metraj_geri_al` REST ucunun kendi fonksiyonuyla (eski `metraj` / `metraj_satirlar` işlemleri reddedilir; `tests/test_metraj_liste.py`) (aynı scope); çakışmada 409/`conflict` + scope'lu `server_doc` (`tests/test_sync_cakisma.py`); `owner_user_id` oturumla eşleşmeli (`tests/test_sync_mek.py`) |
 | sync | `/api/sync/ping` | GET | ✔ | – | – | ⚪ |  |  |
 | trash | `/api/admin/trash` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
 | trash | `/api/admin/trash/count` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |

@@ -151,8 +151,8 @@ tek-oturum kuralı (`SESSION_EXPIRED_OTHER_DEVICE`) ve hız sınırı (429). Yen
 
 ## İzolasyon envanteri
 
-Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (390 uç nokta).
-Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-09; ✅339 · ⚪51 · ❌0):
+Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (404 uç nokta).
+Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-09; ✅353 · ⚪51 · ❌0):
 
 | Router | Durum | Not |
 |---|---|---|
@@ -162,6 +162,7 @@ Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-09; 
 | raporlar, qr | ✅ | tüm uçlar scope'lu; public yanıt yalnızca doğrulama alanları + imzalı görseller; qr info giriş ister |
 | projeler, cephe_iskeleleri, operatorler | ✅ | `apply_proje_scope` / `scoped_proje` (cephe ve operatörde firma alanı yok) |
 | makineler, excel import, metraj, gdraft, sync | ✅ | firma `require_write_firma` ile zorlanır; metraj/gdraft `firma_adi` saklar (eski kayıtlar: `scripts/backfill_firma.py`) |
+| metraj_liste (`/api/metraj/listeler`, `/kalemler`) | ✅ | kalem/düzeltme liste firmasıyla yazılır; düzeltme/onay `metraj_onay_create`; eski cetvel yazma uçları 410 (geçiş: `scripts/metraj_gecis.py`, başlangıçta da çalışır) |
 | duyurular | ✅ | admin duyurusu global; firma kullanıcısının duyurusu yalnızca kendi firmasına |
 | kalibrasyon | ⚪ karar | global cihaz listesi (admin yönetir) |
 | trash, backup, arsiv, users, firmalar | ✅ | yalnızca platform admin (firma yöneticisi rolü yok) |

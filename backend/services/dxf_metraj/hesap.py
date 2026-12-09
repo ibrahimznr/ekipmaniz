@@ -478,10 +478,13 @@ def hesapla(veri: dict, esleme: dict, kutu: list, birim: str, tesisat: str,
         uyarilar.append("Seçilen tesisat katmanında bu bölgede boru bulunamadı.")
 
     toplam: dict = {}
+    parca_sayisi: dict = {}
     for i, s in enumerate(boru["parcalar"]):
         anahtar = (boru["sinif"][i], boru["caplar"][i])
         toplam[anahtar] = toplam.get(anahtar, 0.0) + uzunluk(s) * k_m
-    satirlar = [{"sinif": s, "sinif_adi": SINIFLAR[s], "cap": c, "uzunluk_m": round(v, 2), "tur": "yatay"}
+        parca_sayisi[anahtar] = parca_sayisi.get(anahtar, 0) + 1
+    satirlar = [{"sinif": s, "sinif_adi": SINIFLAR[s], "cap": c, "uzunluk_m": round(v, 2), "tur": "yatay",
+                 "parca_sayisi": parca_sayisi[(s, c)]}
                 for (s, c), v in toplam.items()]
     sira = list(SINIFLAR)
     satirlar.sort(key=lambda r: (sira.index(r["sinif"]), r["cap"] is None, r["cap"] or 0))

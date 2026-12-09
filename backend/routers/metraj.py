@@ -34,6 +34,15 @@ async def _cetvel_firma(user: dict, proje_id: Optional[str], rapor_id: Optional[
 
 router = APIRouter(prefix="/metraj", tags=["Metraj Cetveli"])
 
+TASINDI_MESAJI = ("Metraj cetvelleri yeni metraj listelerine taşındı; değişiklikleri Metraj ekranından yapın. "
+                  "Eski cetveller salt okunurdur.")
+
+
+def _tasindi():
+    """Eski cetvel yazma uçları kapalı (2026-12): veriler metraj_listeleri/metraj_kalemleri'ne taşındı
+    (services/metraj_liste.gecis_calistir). Okuma uçları arşiv için açık kalır."""
+    raise HTTPException(status_code=410, detail=TASINDI_MESAJI)
+
 
 # ==================== MODELS ====================
 
@@ -127,7 +136,7 @@ def calculate_cetvel_totals(satirlar: List[dict]) -> tuple:
 
 # ==================== CRUD ENDPOINTS ====================
 
-@router.post("/", response_model=dict)
+@router.post("/", response_model=dict, dependencies=[Depends(_tasindi)])
 async def create_metraj_cetveli(
     data: MetrajCetveliCreate,
     current_user: dict = Depends(get_current_user)
@@ -199,7 +208,7 @@ async def get_metraj_cetveli(
     return cetvel
 
 
-@router.put("/{cetvel_id}", response_model=dict)
+@router.put("/{cetvel_id}", response_model=dict, dependencies=[Depends(_tasindi)])
 async def update_metraj_cetveli(
     cetvel_id: str,
     data: MetrajCetveliCreate,
@@ -227,7 +236,7 @@ async def update_metraj_cetveli(
     return {"message": "Metraj cetveli güncellendi"}
 
 
-@router.delete("/{cetvel_id}")
+@router.delete("/{cetvel_id}", dependencies=[Depends(_tasindi)])
 async def delete_metraj_cetveli(
     cetvel_id: str,
     current_user: dict = Depends(get_current_user)
@@ -244,7 +253,7 @@ async def delete_metraj_cetveli(
 
 # ==================== SATIR (ROW) ENDPOINTS ====================
 
-@router.post("/{cetvel_id}/satir", response_model=dict)
+@router.post("/{cetvel_id}/satir", response_model=dict, dependencies=[Depends(_tasindi)])
 async def add_satir(
     cetvel_id: str,
     data: MetrajSatiriCreate,
@@ -297,7 +306,7 @@ async def add_satir(
     return {"id": satir_id, "satir": satir, "message": "Satır eklendi"}
 
 
-@router.put("/{cetvel_id}/satir/{satir_id}", response_model=dict)
+@router.put("/{cetvel_id}/satir/{satir_id}", response_model=dict, dependencies=[Depends(_tasindi)])
 async def update_satir(
     cetvel_id: str,
     satir_id: str,
@@ -346,7 +355,7 @@ async def update_satir(
     return {"satir": satir, "genel_toplam": genel_toplam, "message": "Satır güncellendi"}
 
 
-@router.delete("/{cetvel_id}/satir/{satir_id}")
+@router.delete("/{cetvel_id}/satir/{satir_id}", dependencies=[Depends(_tasindi)])
 async def delete_satir(
     cetvel_id: str,
     satir_id: str,
@@ -383,7 +392,7 @@ async def delete_satir(
     return {"message": "Satır silindi", "genel_toplam": genel_toplam}
 
 
-@router.post("/{cetvel_id}/satir/{satir_id}/duplicate", response_model=dict)
+@router.post("/{cetvel_id}/satir/{satir_id}/duplicate", response_model=dict, dependencies=[Depends(_tasindi)])
 async def duplicate_satir(
     cetvel_id: str,
     satir_id: str,
@@ -427,7 +436,7 @@ async def duplicate_satir(
     return {"id": new_satir["id"], "satir": new_satir, "message": "Satır kopyalandı"}
 
 
-@router.put("/{cetvel_id}/bulk-update", response_model=dict)
+@router.put("/{cetvel_id}/bulk-update", response_model=dict, dependencies=[Depends(_tasindi)])
 async def bulk_update_satirlar(
     cetvel_id: str,
     satirlar: Union[List[dict], Dict[str, Any]] = Body(...),

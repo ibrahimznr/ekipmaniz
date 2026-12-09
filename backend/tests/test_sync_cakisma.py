@@ -102,43 +102,13 @@ def test_zaman_bicimi_farki_cakisma_sayilmaz(tok, ncr):
     assert r.status_code == 200, r.text
 
 
-@pytest.fixture
-def cetvel(tok, pid):
-    r = requests.post(f"{API}/metraj/", json={"proje_id": pid, "baslik": "Çakışma test cetveli"},
-                      headers=_auth(tok), timeout=10)
-    assert r.status_code == 200, r.text
-    cid = r.json()["id"]
-    doc = requests.get(f"{API}/metraj/{cid}", headers=_auth(tok), timeout=10).json()
-    yield doc
-    requests.delete(f"{API}/metraj/{cid}", headers=_auth(tok), timeout=10)
-
-
-def test_metraj_bulk_update_liste_ve_nesne_govdesi(tok, cetvel):
-    satir = {"aciklama": "Boru", "birim": "m", "adet": 2, "uzunluk": 3}
-    r = requests.put(f"{API}/metraj/{cetvel['id']}/bulk-update", params={"base_updated_at": cetvel["updated_at"]},
-                     json=[satir], headers=_auth(tok), timeout=10)
-    assert r.status_code == 200, r.text
-    yeni = r.json()["updated_at"]
-    # Çevrimdışı kuyruk biçimi {id, satirlar}
-    r2 = requests.put(f"{API}/metraj/{cetvel['id']}/bulk-update", params={"base_updated_at": yeni},
-                      json={"id": cetvel["id"], "satirlar": [satir, satir]}, headers=_auth(tok), timeout=10)
-    assert r2.status_code == 200, r2.text
-    # Eski okumayla → 409
-    r3 = requests.put(f"{API}/metraj/{cetvel['id']}/bulk-update", params={"base_updated_at": cetvel["updated_at"]},
-                      json=[satir], headers=_auth(tok), timeout=10)
-    assert r3.status_code == 409, r3.text
-    assert len(r3.json()["detail"]["server_doc"]["satirlar"]) == 2
-
-
-def test_metraj_sync_cakisma(tok, cetvel):
-    base = cetvel["updated_at"]
-    ok = _batch(tok, _op("metraj_satirlar", "update", {"id": cetvel["id"], "satirlar": [{"aciklama": "A"}]},
-                         base_updated_at=base))[0]
-    assert ok["status"] == "ok", ok
-    res = _batch(tok, _op("metraj_satirlar", "update", {"id": cetvel["id"], "satirlar": [{"aciklama": "B"}]},
-                          base_updated_at=base))[0]
-    assert res["status"] == "conflict", res
-    assert res["server_doc"]["satirlar"][0]["aciklama"] == "A"
+def test_eski_metraj_cetveli_islemleri_reddedilir(tok):
+    """Cetveller metraj listelerine taşındı: kuyruktaki eski biçimli işlemler uygulanmaz, anlaşılır mesaj döner.
+    Yeni metraj kuyruğu ve çakışması: tests/test_metraj_liste.py."""
+    for op in (_op("metraj_satirlar", "update", {"id": "yok", "satirlar": []}),
+               _op("metraj", "update", {"id": "yok", "baslik": "x"})):
+        res = _batch(tok, op)[0]
+        assert res["status"] == "invalid" and "taşındı" in res["detail"], res
 
 
 def test_imalat_bos_hucre_okundu_ama_arada_dolduruldu(tok, pid):

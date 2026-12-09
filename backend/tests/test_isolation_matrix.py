@@ -133,7 +133,10 @@ def env():
     ctx["operator"] = _ok(a.post(f"{API}/operatorler", json={
         "proje_id": pA, "proje_adi": "x", "ad_soyad": "İzo Operatör", "telefon": "0", "belge_no": f"IZO-{RUN}",
         "son_gecerlilik": "2030-01-01"}), "operator")["id"]
-    ctx["metraj"] = _ok(a.post(f"{API}/metraj/", json={"proje_id": pA, "baslik": "izo"}), "metraj")["id"]
+    ctx["metraj"] = _ok(a.post(f"{API}/metraj/listeler", json={"proje_id": pA, "baslik": "izo", "sistem": "Isıtma"}),
+                        "metraj")["id"]
+    ctx["metraj_kalem"] = _ok(a.post(f"{API}/metraj/listeler/{ctx['metraj']}/kalemler", json={
+        "kalemler": [{"malzeme": "izo boru", "cap": "1 1/4\"", "proje_miktari": 3}]}), "metraj kalem")["eklenen"][0]["id"]
     ctx["gdraft"] = _ok(a.post(f"{API}/gdraft", json={"rapor_id": ctx["rapor"], "proje_adi": "izo"}), "gdraft")["id"]
     ctx["blok"] = _ok(a.post(f"{API}/mek/bloklar", json={"proje_id": pA, "blok_adi": "A Blok"}), "blok")["id"]
     ctx["pafta"] = _ok(a.post(f"{API}/mek/paftalar", json={
@@ -210,7 +213,7 @@ LISTS = [
     ("cephe", "/cephe-iskeleleri", "cephe"),
     ("operatorler", "/operatorler", "operator"),
     ("projeler", "/projeler", "projeA"),
-    ("metraj", "/metraj/", "metraj"),
+    ("metraj", "/metraj/listeler", "metraj"),
     ("gdraft", "/gdraft", "gdraft"),
     ("duyurular", "/duyurular", "duyuru"),
     ("mek_bloklar", "/mek/bloklar?proje_id={projeA}", "blok"),
@@ -239,8 +242,10 @@ READS = [
     ("cephe", "/cephe-iskeleleri/{cephe}"),
     ("operator", "/operatorler/{operator}"),
     ("proje", "/projeler/{projeA}"),
-    ("metraj", "/metraj/{metraj}"),
-    ("metraj_excel", "/metraj/{metraj}/export-excel"),
+    ("metraj", "/metraj/listeler/{metraj}"),
+    ("metraj_excel", "/metraj/listeler/{metraj}/excel"),
+    ("metraj_liste_gecmis", "/metraj/listeler/{metraj}/gecmis"),
+    ("metraj_kalem_gecmis", "/metraj/kalemler/{metraj_kalem}/gecmis"),
     ("gdraft", "/gdraft/{gdraft}"),
     ("gdraft_pdf", "/gdraft/{gdraft}/pdf"),
     ("blok", "/mek/bloklar/{blok}"),
@@ -274,9 +279,13 @@ WRITES = [
     ("DELETE", "/iskele-bilesenleri/{iskele}", None),
     ("PUT", "/cephe-iskeleleri/{cephe}", {"proje_muhendisi": "HACK"}),
     ("PUT", "/operatorler/{operator}", {"ad_soyad": "HACK"}),
-    ("PUT", "/metraj/{metraj}", {"baslik": "HACK", "proje_id": "{projeA}"}),
-    ("POST", "/metraj/{metraj}/satir", {"malzeme_adi": "HACK"}),
-    ("DELETE", "/metraj/{metraj}", None),
+    ("PUT", "/metraj/listeler/{metraj}", {"baslik": "HACK", "proje_id": "{projeA}", "sistem": "Diğer"}),
+    ("PUT", "/metraj/listeler/{metraj}/durum", {"durum": "onaylı"}),
+    ("POST", "/metraj/listeler/{metraj}/kalemler", {"kalemler": [{"malzeme": "HACK"}]}),
+    ("POST", "/metraj/kalemler/{metraj_kalem}/duzelt", {"duzeltilmis_miktar": 99, "not": "HACK", "sebep": "HACK sebebi"}),
+    ("POST", "/metraj/kalemler/{metraj_kalem}/geri-al", {"sebep": "HACK sebebi"}),
+    ("DELETE", "/metraj/kalemler/{metraj_kalem}", None),
+    ("DELETE", "/metraj/listeler/{metraj}", None),
     ("PUT", "/gdraft/{gdraft}", {"proje_adi": "HACK"}),
     ("DELETE", "/gdraft/{gdraft}", None),
     ("PUT", "/mek/bloklar/{blok}", {"blok_adi": "HACK"}),
@@ -313,7 +322,7 @@ WRITES = [
 # A kayıtlarının veritabanı anlık görüntüsü için (anahtar → koleksiyon, id alanı)
 SNAPSHOT = {
     "rapor": "raporlar", "makine": "makineler", "iskele": "iskele_bilesenleri", "cephe": "cephe_iskeleleri",
-    "operator": "operatorler", "metraj": "metraj_cetvelleri", "gdraft": "gdrafts", "blok": "mek_bloklar",
+    "operator": "operatorler", "metraj": "metraj_listeleri", "metraj_kalem": "metraj_kalemleri", "gdraft": "gdrafts", "blok": "mek_bloklar",
     "pafta": "mek_paftalar", "onay": "mek_onay_dosyalari", "ncr": "mek_uygunsuzluklar", "test": "mek_testler",
     "sablon": "mek_test_sablonlari", "mahal": "mek_mahal_maddeleri", "sevkiyat": "mek_sevkiyatlar",
     "numune": "mek_numuneler", "cihaz": "mek_cihazlar", "medya": "medya_dosyalari",
@@ -439,6 +448,12 @@ def test_sync_cannot_touch_other_firma(env):
         {"op_id": "3", "entity": "raporlar", "action": "update", "data": {"id": ctx["rapor"], "ekipman_adi": "HACK"}, "force": True},
         {"op_id": "4", "entity": "raporlar", "action": "delete", "data": {"id": ctx["rapor"]}},
         {"op_id": "5", "entity": "makineler", "action": "create", "data": {"id": ctx["makine"]}},
+        {"op_id": "6", "entity": "metraj_duzeltme", "action": "create", "force": True,
+         "data": {"id": str(uuid.uuid4()), "kalem_id": ctx["metraj_kalem"], "duzeltilmis_miktar": 99, "sebep": "HACK sebebi"}},
+        {"op_id": "7", "entity": "metraj_geri_al", "action": "create", "force": True,
+         "data": {"id": str(uuid.uuid4()), "kalem_id": ctx["metraj_kalem"], "sebep": "HACK sebebi"}},
+        {"op_id": "8", "entity": "metraj_kalemler", "action": "create",
+         "data": {"id": str(uuid.uuid4()), "liste_id": ctx["metraj"], "kalemler": [{"malzeme": "HACK"}]}},
     ]
     for who in ("B", "N"):
         r = users[who].post(f"{BASE_URL}/api/sync/batch", json={"operations": ops}, timeout=60)
@@ -480,7 +495,7 @@ def test_created_records_carry_owner_firma(env):
     assert _db.raporlar.find_one({"id": ctx["rapor"]})["firma"] == FIRMA_A
     assert _db.makineler.find_one({"id": ctx["makine"]})["firma"] == FIRMA_A
     assert _db.iskele_bilesenleri.find_one({"id": ctx["iskele"]})["firma_adi"] == FIRMA_A
-    for key in ("metraj", "gdraft", "blok", "pafta", "onay", "ncr", "test", "sablon", "mahal", "cihaz"):
+    for key in ("metraj", "metraj_kalem", "gdraft", "blok", "pafta", "onay", "ncr", "test", "sablon", "mahal", "cihaz"):
         doc = _db[SNAPSHOT[key]].find_one({"id": ctx[key]})
         assert doc.get("firma_adi") == FIRMA_A, f"{key}: {doc.get('firma_adi')}"
 
@@ -498,5 +513,7 @@ def test_no_hack_written_anywhere(env):
         doc = _db[coll].find_one({"id": ctx[key]}, {"_id": 0}) or {}
         assert "HACK" not in json.dumps(doc, ensure_ascii=False, default=str), f"{key} değişmiş"
         assert not doc.get("is_deleted"), f"{key} silinmiş"
+    assert _db.metraj_kalemleri.count_documents({"liste_id": ctx["metraj"]}) == 1, "A listesine kalem eklendi"
+    assert _db.metraj_duzeltmeleri.count_documents({"liste_id": ctx["metraj"]}) == 0, "A kalemine düzeltme yazıldı"
     assert _db.raporlar.count_documents({"proje_id": ctx["projeA"], "ekipman_adi": "HACK"}) == 0
     assert _db.mek_bloklar.count_documents({"proje_id": ctx["projeA"], "blok_adi": "HACK"}) == 0

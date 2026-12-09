@@ -193,8 +193,10 @@ async def _apply_rapor(op: SyncOperation, user: dict) -> Dict[str, Any]:
 # Mekanik Tesisat: kuyruktaki işlem, REST ucunun kendi fonksiyonuyla uygulanır (aynı doğrulama,
 # yetki ve firma kontrolü). Ayrı bir yazma yolu yoktur.
 MEK_ENTITIES = {"mek_imalat_kayit", "mek_ncr", "mek_test_kayit"}
-# Metraj cetveli satırları: tüm tablo tek işlemde (REST bulk-update ile aynı fonksiyon)
-REST_ENTITIES = MEK_ENTITIES | {"metraj_satirlar"}
+# Metraj listeleri (REST uçlarıyla aynı fonksiyonlar): kalem ekleme, düzeltme, düzeltmeyi geri alma.
+# Eski cetvel işlemleri (metraj_satirlar / metraj) cetveller taşındığı için reddedilir.
+METRAJ_ENTITIES = {"metraj_kalemler", "metraj_duzeltme", "metraj_geri_al"}
+REST_ENTITIES = MEK_ENTITIES | METRAJ_ENTITIES | {"metraj_satirlar"}
 
 
 def _http_to_status(e: HTTPException) -> str:
@@ -227,14 +229,11 @@ async def _apply_mek(op: SyncOperation, user: dict) -> Dict[str, Any]:
     # Çakışma kontrolü: kaydın okunduğu andaki updated_at; "Benimkini kullan" (force) ise atlanır
     base = None if op.force else op.base_updated_at
     try:
-        if op.entity == "metraj_satirlar" and action == "update":
-            from routers import metraj
-            cetvel_id = data.get("id")
-            if not cetvel_id or not isinstance(data.get("satirlar"), list):
-                return {"op_id": op.op_id, "status": "invalid", "detail": "id ve satirlar zorunlu"}
-            sonuc = await metraj.bulk_update_satirlar(cetvel_id, data["satirlar"], user, base_updated_at=base)
-            doc = await db.metraj_cetvelleri.find_one(apply_firma_scope({"id": cetvel_id}, user), {"_id": 0})
-            return {"op_id": op.op_id, "status": "ok", "detail": sonuc.get("message"), "server_doc": doc}
+        if op.entity == "metraj_satirlar":
+            from routers.metraj import TASINDI_MESAJI
+            return {"op_id": op.op_id, "status": "invalid", "detail": TASINDI_MESAJI}
+        if op.entity in METRAJ_ENTITIES:
+            return await _apply_metraj(op, user, data, base)
         if op.entity == "mek_imalat_kayit" and action in ("create", "update", "upsert"):
             data.pop("id", None)  # upsert anahtarı proje/blok/kat/daire/iş kalemi
             doc = await mek_imalat.upsert_kayit(MekImalatUpsert(**data), user, base_updated_at=base)
@@ -271,7 +270,32 @@ async def _apply_mek(op: SyncOperation, user: dict) -> Dict[str, Any]:
         return {"op_id": op.op_id, "status": "error", "detail": str(e)}
 
 
+async def _apply_metraj(op: SyncOperation, user: dict, data: Dict[str, Any], base: Optional[str]) -> Dict[str, Any]:
+    """Metraj listesi işlemleri. Hata/çakışma `_apply_mek` içindeki ortak yakalayıcıya bırakılır."""
+    from routers import metraj_liste as ml
+    action = (op.action or "").lower()
+    if op.entity == "metraj_kalemler" and action == "create":
+        liste_id = data.get("liste_id")
+        if not liste_id:
+            return {"op_id": op.op_id, "status": "invalid", "detail": "liste_id zorunlu"}
+        sonuc = await ml.kalemleri_ekle(liste_id, ml.KalemlerGirdi(**data), user)
+        return {"op_id": op.op_id, "status": "ok", "detail": f"{len(sonuc['eklenen'])} kalem eklendi"}
+    if op.entity in ("metraj_duzeltme", "metraj_geri_al") and action in ("create", "update"):
+        kalem_id = data.get("kalem_id")
+        if not kalem_id:
+            return {"op_id": op.op_id, "status": "invalid", "detail": "kalem_id zorunlu"}
+        if op.entity == "metraj_duzeltme":
+            sonuc = await ml.duzelt(kalem_id, ml.DuzeltGirdi(**data), user, base_updated_at=base)
+        else:
+            sonuc = await ml.geri_al(kalem_id, ml.GeriAlGirdi(**data), user, base_updated_at=base)
+        return {"op_id": op.op_id, "status": "ok", "detail": "uygulandı", "server_doc": sonuc["kalem"]}
+    return {"op_id": op.op_id, "status": "invalid", "detail": f"desteklenmeyen işlem: {op.entity}/{action}"}
+
+
 async def _apply_op(op: SyncOperation, user: dict) -> Dict[str, Any]:
+    if op.entity == "metraj":
+        from routers.metraj import TASINDI_MESAJI
+        return {"op_id": op.op_id, "status": "invalid", "detail": TASINDI_MESAJI}
     if op.entity in REST_ENTITIES:
         return await _apply_mek(op, user)
     if op.entity not in ENTITY_PERMS:

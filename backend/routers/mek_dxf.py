@@ -517,14 +517,13 @@ async def sonuc_dxf(sonuc_id: str, user: dict = Depends(get_current_user)):
 
 class AktarSatiri(BaseModel):
     anahtar: str                       # "<sinif>|<cap>" — sonuc.metraj satırı
-    poz_no: str = ""
-    malzeme_adi: str = Field(default="", max_length=300)
-    birim_fiyat: float = 0.0
+    malzeme_adi: str = Field(default="", max_length=200)
+    bolum: str = Field(default="", max_length=120)
     dahil: bool = True
 
 
 class AktarGirdi(BaseModel):
-    cetvel_id: str
+    liste_id: str
     satirlar: List[AktarSatiri]
 
 
@@ -534,42 +533,49 @@ def _anahtar(r: dict) -> str:
 
 @router.post("/sonuclar/{sonuc_id}/metraj-aktar")
 async def metraj_aktar(sonuc_id: str, body: AktarGirdi, user: dict = Depends(get_current_user)):
+    """Sonucu metraj listesine 'otomatik' kaynaklı kalemler olarak ekler (proje_miktari = ölçülen uzunluk).
+    Aynı sonuç aynı listeye tekrar aktarılırsa kalemler çoğalmaz (kalem id'si sonuç+satır+listeden türetilir)."""
+    from routers.metraj_liste import KalemGirdi, KalemlerGirdi, kalemleri_ekle
     require_permission(user, "mek_dxf_create")
     if not has_permission(user, "metraj_create"):
-        raise HTTPException(403, "Metraj Cetveline ekleme yetkiniz yok")
+        raise HTTPException(403, "Metraj listesine ekleme yetkiniz yok")
     kayit = await db.mek_dxf_sonuclar.find_one(apply_firma_scope({"id": sonuc_id}, user), {"_id": 0})
     if not kayit:
         raise HTTPException(404, "Sonuç bulunamadı")
-    cetvel = await db.metraj_cetvelleri.find_one(apply_firma_scope({"id": body.cetvel_id}, user))
-    if not cetvel:
-        raise HTTPException(404, "Metraj cetveli bulunamadı")
-    from routers.metraj import calculate_cetvel_totals, calculate_satir_totals
-    satirlar = list(cetvel.get("satirlar") or [])
+    liste = await db.metraj_listeleri.find_one(apply_firma_scope({"id": body.liste_id}, user), {"_id": 0})
+    if not liste:
+        raise HTTPException(404, "Metraj listesi bulunamadı")
+    if liste.get("firma_adi") != kayit.get("firma_adi"):
+        raise HTTPException(400, "Sonuç ve metraj listesi aynı firmaya ait olmalı")
     kaynak = {_anahtar(r): r for r in kayit["metraj"]}
-    eklenen = 0
+    katmanlar = sorted(k for k, v in (kayit.get("esleme") or {}).items() if v == kayit.get("tesisat"))
+    bilgi = kayit.get("bilgi") or {}
+    kalemler, referanslar = [], []
     for s in body.satirlar:
         if not s.dahil:
             continue
         r = kaynak.get(s.anahtar)
         if not r:
             raise HTTPException(400, f"Metraj satırı bulunamadı: {s.anahtar}")
-        cap = f"Ø{r['cap']}" if r["cap"] else "çap yazısız"
-        satir = calculate_satir_totals({
-            "id": str(uuid.uuid4()),
-            "poz_no": s.poz_no.strip(),
-            "malzeme_adi": s.malzeme_adi.strip() or f"{kayit['tesisat_adi']} {cap} — {r['sinif_adi']}",
-            "birim": "m",
-            "miktar": r["uzunluk_m"],
-            "birim_fiyat": s.birim_fiyat,
-            "birim_agirlik": None,
-            "aciklama": f"DXF metraj: {kayit['bilgi'].get('blok') or ''} {kayit['bolge'].get('ad') or ''} (otomatik)".strip(),
-            "sira_no": len(satirlar) + 1,
+        dusey = r.get("tur") == "dusey"
+        kalemler.append(KalemGirdi(
+            id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"mek-dxf/{sonuc_id}/{s.anahtar}/{body.liste_id}")),
+            bolum=s.bolum.strip() or ("Kolonlar" if dusey else (bilgi.get("kat") or "")),
+            malzeme=s.malzeme_adi.strip() or kayit["tesisat_adi"],
+            cap=f"Ø{r['cap']}" if r["cap"] else "", birim="m", proje_miktari=r["uzunluk_m"],
+            # çap yazısı bulunamayan ya da kat × yükseklikle tahmin edilen düşey borular daha az güvenilir
+            guven="düşük" if (dusey or not r["cap"]) else "orta",
+            **{"not": r.get("sinif_adi") or ""},
+        ))
+        referanslar.append({
+            "tur": "mek_dxf", "sonuc_id": sonuc_id, "anahtar": s.anahtar,
+            "dosya_adi": bilgi.get("kaynak"), "katmanlar": katmanlar,
+            "cizim_alani": {"ad": (kayit.get("bolge") or {}).get("ad"), "blok": bilgi.get("blok"), "kat": bilgi.get("kat"),
+                            "kutu": (kayit.get("bolge") or {}).get("kutu")},
+            "olculen_parca_sayisi": r.get("parca_sayisi"),
         })
-        satirlar.append(satir)
-        eklenen += 1
-    if not eklenen:
+    if not kalemler:
         raise HTTPException(400, "Aktarılacak satır seçilmedi")
-    genel_toplam, genel_agirlik = calculate_cetvel_totals(satirlar)
-    await db.metraj_cetvelleri.update_one({"id": body.cetvel_id}, {"$set": {
-        "satirlar": satirlar, "genel_toplam": genel_toplam, "genel_agirlik": genel_agirlik, "updated_at": _simdi()}})
-    return {"ok": True, "eklenen": eklenen, "cetvel_id": body.cetvel_id}
+    sonuc = await kalemleri_ekle(body.liste_id, KalemlerGirdi(kalemler=kalemler), user, kaynak="otomatik",
+                                 referanslar=referanslar)
+    return {"ok": True, "eklenen": len(sonuc["eklenen"]), "mevcut": sonuc["mevcut"], "liste_id": body.liste_id}
