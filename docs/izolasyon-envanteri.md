@@ -1,6 +1,6 @@
 # Firma izolasyonu — uç nokta envanteri
 
-Son güncelleme: 2026-12-09 (metraj proje özeti, Excel/PDF ve Excel'den geri yükleme eklendi; metraj listeleri/kalemleri/düzeltme geçmişi eklendi, eski cetvel yazma uçları kapatıldı; çapraz-firma testleri `tests/test_metraj_liste.py`, `tests/test_isolation_matrix.py`). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
+Son güncelleme: 2026-12-09 (metraj "Projeden hesapla" okuma uçları eklendi — çapraz-firma testleri `tests/test_metraj_proje.py`; metraj proje özeti, Excel/PDF ve Excel'den geri yükleme eklendi; metraj listeleri/kalemleri/düzeltme geçmişi eklendi, eski cetvel yazma uçları kapatıldı; çapraz-firma testleri `tests/test_metraj_liste.py`, `tests/test_isolation_matrix.py`). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
 sınıflandırıldı. Kural seti: CLAUDE.md → "Kalıcı kurallar" madde 1.
 
 Sütunlar:
@@ -298,6 +298,14 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | metraj_liste | `/api/metraj/ozet/pdf` | GET | ✔ | ✔ | – | ✅ | – | özetle aynı scope |
 | metraj_liste | `/api/metraj/excel-ice-aktar/onizle` | POST | ✔ | ✔ | – | ✅ | – | yalnız okur; dosyadaki kalem id'leri `apply_firma_scope` ile aranır, başka firmanınki "bulunamadı" uyarısı |
 | metraj_liste | `/api/metraj/excel-ice-aktar/uygula` | POST | ✔ | ✔ | ✔ | ✅ | – | `metraj_onay_create`; her satır düzeltme akışından (kalem scope + `require_write_firma`); başka firmanın kalemi atlanır |
+| metraj_proje | `/api/metraj/proje-okuma/destek` | GET | ✔ | – | – | ⚪ |  | yalnızca sunucu yeteneği (DWG çevirici var mı) |
+| metraj_proje | `/api/metraj/listeler/{liste_id}/proje-dosyalari` | POST | ✔ | ✔ | ✔ | ✅ | – | liste `apply_firma_scope`; okuma liste firmasıyla `require_write_firma`; GridFS metadata'sında firma |
+| metraj_proje | `/api/metraj/listeler/{liste_id}/proje-dosyalari` | GET | ✔ | ✔ | – | ✅ | – | liste + okumalar `apply_firma_scope` |
+| metraj_proje | `/api/metraj/listeler/{liste_id}/proje-dosyalari/aktif` | PUT | ✔ | ✔ | ✔ | ✅ | – | liste ve okuma scope'lu; okuma aynı listeye ait olmalı |
+| metraj_proje | `/api/metraj/proje-okumalari/{okuma_id}` | GET | ✔ | ✔ | – | ✅ | – | `apply_firma_scope`; başka firma → 404 |
+| metraj_proje | `/api/metraj/proje-okumalari/{okuma_id}/onizleme` | GET | ✔ | ✔ | – | ✅ | – | okuma scope'lu; GridFS dosyası okuma kaydından |
+| metraj_proje | `/api/metraj/proje-okumalari/{okuma_id}/birim` | PUT | ✔ | ✔ | ✔ | ✅ | – | `metraj_create`; okuma firmasıyla `require_write_firma`; liste güncellemesi firma filtreli |
+| metraj_proje | `/api/metraj/proje-okumalari/{okuma_id}/alanlar` | PUT | ✔ | ✔ | ✔ | ✅ | – | `metraj_create`; okuma firmasıyla `require_write_firma` |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}` | DELETE | ✔ | ✔ | ✔ | ✅ | ✔ | yalnız taslak listede, düzeltmesiz kalem |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}/duzelt` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | `metraj_onay_create`; sebep zorunlu; `metraj_duzeltmeleri`'ne yalnız ekleme |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}/geri-al` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | `metraj_onay_create`; geçmişe yeni kayıt |

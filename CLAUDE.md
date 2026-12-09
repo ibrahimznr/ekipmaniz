@@ -109,6 +109,8 @@ tek-oturum kuralı (`SESSION_EXPIRED_OTHER_DEVICE`) ve hız sınırı (429). Yen
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_USE_TLS`, `EMAILS_FROM_NAME` | hayır | E-posta gönderimi (`services/mail.py`); boşsa mail özellikleri hata verir |
 | `STORAGE_QUOTA_MB` | hayır | Dashboard depolama göstergesi kotası |
 | `EMERGENT_LLM_KEY` | hayır | Emergent Object Storage anahtarı; yoksa object storage kapalı (bkz. aşağı) |
+| `DWG2DXF_PATH` | hayır | LibreDWG `dwg2dxf` yolu (boşsa PATH); yoksa metraj DWG yüklemesi "DXF olarak kaydedin" der |
+| `METRAJ_PROJE_ISCI` | hayır | Aynı anda çalışan DXF okuma süreci sayısı (varsayılan 1) |
 
 `frontend/.env`
 | Değişken | Açıklama |
@@ -146,13 +148,16 @@ tek-oturum kuralı (`SESSION_EXPIRED_OTHER_DEVICE`) ve hız sınırı (429). Yen
   `routers/mek_sevkiyat.py` (font yolu `/app/frontend/public/fonts/...` — Windows'ta Türkçe font bulunamayabilir), testler (`/app/backend/.env`).
 - `frontend/public/index.html`'e izleme/analitik script'i (Emergent, rrweb, PostHog vb.) eklemeyin; eklenecekse KVKK onayı gerekir.
 - `requirements.txt` Emergent imajından gelen kullanılmayan paketler içeriyor (litellm, openai, google-genai, stripe, boto3, huggingface…).
+- **Metraj "Projeden hesapla":** DXF okuma API sürecinde değil, `python -m services.metraj_proje_isci` alt sürecinde yapılır
+  (ilerleme/nabız Mongo'ya). DWG yalnızca LibreDWG `dwg2dxf` kuruluysa (`DWG2DXF_PATH` ya da PATH) okunur; çeviri EOF ile
+  bitmiyorsa ya da model alanında çizgi yoksa hata verilir. Geometri Mongo belgesine gömülmez, GridFS'e yazılır.
 - `frontend/plugins/visual-edits` ve `health-check` Emergent CRACO eklentileridir (env ile kapalı); visual-edits açılırsa otomatik git commit atar.
 - Firma izolasyonu durumu için aşağıdaki "İzolasyon envanteri" bölümüne bakın.
 
 ## İzolasyon envanteri
 
-Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (410 uç nokta).
-Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-09; ✅359 · ⚪51 · ❌0):
+Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (418 uç nokta).
+Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-09; ✅366 · ⚪52 · ❌0):
 
 | Router | Durum | Not |
 |---|---|---|
@@ -163,6 +168,7 @@ Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-09; 
 | projeler, cephe_iskeleleri, operatorler | ✅ | `apply_proje_scope` / `scoped_proje` (cephe ve operatörde firma alanı yok) |
 | makineler, excel import, metraj, gdraft, sync | ✅ | firma `require_write_firma` ile zorlanır; metraj/gdraft `firma_adi` saklar (eski kayıtlar: `scripts/backfill_firma.py`) |
 | metraj_liste (`/api/metraj/listeler`, `/kalemler`) | ✅ | kalem/düzeltme liste firmasıyla yazılır; düzeltme/onay `metraj_onay_create`; eski cetvel yazma uçları 410 (geçiş: `scripts/metraj_gecis.py`, başlangıçta da çalışır); proje özeti/Excel/PDF `scoped_proje`, Excel'den yükleme düzeltme akışından |
+| metraj_proje (`/api/metraj/.../proje-dosyalari`, `/proje-okumalari`) | ✅ | "Projeden hesapla" okuma adımı: okuma liste firmasıyla yazılır; geometri GridFS `metraj_proje` kovasında; okuma ayrı süreçte (`services/metraj_proje_isci.py`) |
 | duyurular | ✅ | admin duyurusu global; firma kullanıcısının duyurusu yalnızca kendi firmasına |
 | kalibrasyon | ⚪ karar | global cihaz listesi (admin yönetir) |
 | trash, backup, arsiv, users, firmalar | ✅ | yalnızca platform admin (firma yöneticisi rolü yok) |

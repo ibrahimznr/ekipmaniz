@@ -52,6 +52,7 @@ from routers import (
     arsiv_router,
     metraj_router,
     metraj_liste_router,
+    metraj_proje_router,
     gdraft_router,
     duyurular_router,
     qr_router,
@@ -116,6 +117,7 @@ api_router.include_router(notifications_router)
 api_router.include_router(arsiv_router)
 # Yeni metraj listeleri eski cetvel router'ından ÖNCE: /metraj/listeler gibi sabit yollar /metraj/{cetvel_id}'e düşmesin
 api_router.include_router(metraj_liste_router)
+api_router.include_router(metraj_proje_router)
 api_router.include_router(metraj_router)
 api_router.include_router(gdraft_router)
 api_router.include_router(duyurular_router)
@@ -198,6 +200,17 @@ async def startup_db():
             logger.info(f"Metraj geçişi: {rapor}")
     except Exception as e:
         logger.error(f"Metraj geçişi hatası: {e}")
+
+    # Metraj "Projeden hesapla": yarım kalmış okuma işlerini yeniden kuyruğa al (işçi ayrı süreçte çalışır)
+    try:
+        from services.metraj_proje import bekleyenleri_baslat
+        await db.metraj_proje_okumalari.create_index("id", unique=True)
+        await db.metraj_proje_okumalari.create_index([("liste_id", 1), ("revizyon_no", -1)])
+        n = await bekleyenleri_baslat(db)
+        if n:
+            logger.info(f"Metraj proje okuma: {n} iş yeniden kuyruğa alındı")
+    except Exception as e:
+        logger.error(f"Metraj proje okuma başlangıç hatası: {e}")
 
     # Init object storage session (persistent uploads across redeploys)
     try:
