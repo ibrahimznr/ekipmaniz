@@ -141,8 +141,13 @@ function PlanOnizleme({ onizleme, birim, seciliId, setSeciliId }) {
   const secili = onizleme.noktalar.find((p) => p.id === seciliId);
 
   useEffect(() => {
-    if (secili && kanvas.current) kanvas.current.merkezle(secili.x, secili.y);
-  }, [seciliId]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!secili || !kanvas.current) return;
+    // Kısa aks ölçüsü ekranda ~70 px olsun; uzun olan ~260 px'i geçmesin
+    const olculer = [secili.aks.dx_cm, secili.aks.dy_cm].filter((d) => d).map((d) => Math.max(Math.abs(d), 20) / k);
+    const kisa = olculer.length ? Math.min(...olculer) : 50 / k;
+    const uzun = olculer.length ? Math.max(...olculer) : 50 / k;
+    kanvas.current.merkezle(secili.x, secili.y, Math.min(70 / kisa, 260 / uzun));
+  }, [seciliId]); // eslint-disable-line
 
   const ciz = useCallback((ctx, { T, olcek, W, H }) => {
     const a = onizleme.altlik;
@@ -201,11 +206,11 @@ function PlanOnizleme({ onizleme, birim, seciliId, setSeciliId }) {
       const ak = secili.aks;
       if (ak.dikey != null) {
         const ax = onizleme.akslar.dikey.find((d) => d.ad === ak.dikey);
-        if (ax) { const [x] = T(ax.x, 0); olcuCizgisi(ctx, x, sy, sx, sy, `${Math.abs(ak.dx_cm)} cm`, '#1d4ed8'); }
+        if (ax) { const [x] = T(ax.x, 0); olcuCizgisi(ctx, x, sy, sx, sy, `${Math.abs(ak.dx_cm)} cm`, '#1d4ed8', 'ust'); }
       }
       if (ak.yatay != null) {
         const ay = onizleme.akslar.yatay.find((d) => d.ad === ak.yatay);
-        if (ay) { const [, y] = T(0, ay.y); olcuCizgisi(ctx, sx, y, sx, sy, `${Math.abs(ak.dy_cm)} cm`, '#047857'); }
+        if (ay) { const [, y] = T(0, ay.y); olcuCizgisi(ctx, sx, y, sx, sy, `${Math.abs(ak.dy_cm)} cm`, '#047857', 'yan'); }
       }
       ctx.strokeStyle = '#dc2626';
       ctx.lineWidth = 2;
@@ -225,11 +230,11 @@ function PlanOnizleme({ onizleme, birim, seciliId, setSeciliId }) {
     // Aks balonları ekran kenarlarında
     onizleme.akslar.dikey.forEach((ax) => {
       const [x] = T(ax.x, 0);
-      if (x > -14 && x < W + 14) { balon(ctx, x, 16, ax.ad); balon(ctx, x, H - 16, ax.ad); }
+      if (x > 34 && x < W - 34) { balon(ctx, x, 16, ax.ad); balon(ctx, x, H - 16, ax.ad); }
     });
     onizleme.akslar.yatay.forEach((ay) => {
       const [, y] = T(0, ay.y);
-      if (y > -14 && y < H + 14) { balon(ctx, 16, y, ay.ad); balon(ctx, W - 64, y, ay.ad); }
+      if (y > 34 && y < H - 34) { balon(ctx, 16, y, ay.ad); balon(ctx, W - 16, y, ay.ad); }
     });
   }, [onizleme, renkler, seciliId, secili, olcu, k]);
 
@@ -681,7 +686,14 @@ export default function MekDxfMetrajPage() {
   };
 
   const bolgeGuncelle = (id, alan, deger) => {
-    setBolgeler((l) => l.map((b) => (b.id === id ? { ...b, [alan]: deger, ...(alan === 'blok_id' ? { kat_kod: null } : {}) } : b)));
+    setBolgeler((l) => l.map((b) => {
+      if (b.id !== id) return b;
+      if (alan !== 'blok_id') return { ...b, [alan]: deger };
+      // Blok değişince kat, tahmin edilen kat kodu o blokta varsa onunla doldurulur
+      const katlar = bloklar.find((x) => x.id === deger)?.katlar || [];
+      const tahmin = katlar.some((k) => k.kod === b.kat_kodu_tahmini) ? b.kat_kodu_tahmini : null;
+      return { ...b, blok_id: deger, kat_kod: tahmin };
+    }));
     setBolgeDegisti(true);
   };
 

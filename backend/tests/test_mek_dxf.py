@@ -117,6 +117,15 @@ def env(tmp_path_factory):
 
     isler = [d["id"] for d in _db.mek_dxf_isler.find({"proje_id": pA}, {"id": 1})]
     shalar = {d["sha256"] for d in _db.mek_dxf_isler.find({"proje_id": pA}, {"sha256": 1})}
+    # Yerel object storage yedeğine yazılan dosyalar (kaynak DXF, önbellek, sonuçlar)
+    from services.object_storage import _yerel_yol
+    yollar = [d["storage_path"] for d in _db.mek_dxf_isler.find({"proje_id": pA}, {"storage_path": 1})]
+    yollar += [d["storage_path"] for d in _db.mek_dxf_sonuclar.find({"proje_id": pA}, {"storage_path": 1})]
+    yollar += [f"mek_dxf/onbellek/{s}.json.gz" for s in shalar]
+    for y in yollar:
+        p = _yerel_yol(y)
+        if p is not None and p.exists():
+            p.unlink()
     _db.mek_dxf_sonuclar.delete_many({"proje_id": pA})
     _db.mek_dxf_isler.delete_many({"id": {"$in": isler}})
     _db.mek_dxf_esleme.delete_many({"proje_id": pA})

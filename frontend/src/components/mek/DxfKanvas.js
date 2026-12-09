@@ -69,9 +69,10 @@ const DxfKanvas = forwardRef(function DxfKanvas(
     yenidenCiz();
   }, [yenidenCiz]);
 
-  const merkezle = useCallback((x, y) => {
+  const merkezle = useCallback((x, y, enAzOlcek) => {
     const { W, H } = boyut.current;
     const g = gorunum.current;
+    if (enAzOlcek && g.s < enAzOlcek) g.s = enAzOlcek;
     g.ox = W / 2 - x * g.s;
     g.oy = H / 2 + y * g.s;
     yenidenCiz();
@@ -90,6 +91,7 @@ const DxfKanvas = forwardRef(function DxfKanvas(
       const dpr = window.devicePixelRatio || 1;
       boyut.current = { W: r.width, H: r.height, dpr };
       const c = canvasRef.current;
+      if (!c) return;
       c.width = Math.round(r.width * dpr);
       c.height = Math.round(r.height * dpr);
       c.style.width = `${r.width}px`;
@@ -98,10 +100,10 @@ const DxfKanvas = forwardRef(function DxfKanvas(
     });
     ro.observe(kap);
     return () => ro.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line
   }, []);
 
-  useEffect(() => { sigdir(); /* kutu değişince sığdır */ }, [kutu]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { sigdir(); /* kutu değişince sığdır */ }, [kutu]); // eslint-disable-line
   useEffect(() => { yenidenCiz(); }, [surum, yenidenCiz]);
 
   // Tekerlek (pasif olmayan dinleyici)
@@ -122,7 +124,9 @@ const DxfKanvas = forwardRef(function DxfKanvas(
   };
 
   const asagi = (e) => {
-    canvasRef.current.setPointerCapture(e.pointerId);
+    try { canvasRef.current.setPointerCapture(e.pointerId); } catch { /* sentetik/iptal edilmiş işaretçi */ }
+    // Fare/kalem tek işaretçidir; kaybolmuş (pointerup'ı gelmemiş) kayıtlar iki parmak sanılmasın
+    if (e.pointerType !== 'touch') isaretciler.current.clear();
     const p = yerel(e);
     isaretciler.current.set(e.pointerId, p);
     if (isaretciler.current.size === 2) {
@@ -135,9 +139,9 @@ const DxfKanvas = forwardRef(function DxfKanvas(
   };
 
   const hareket = (e) => {
-    if (!isaretciler.current.has(e.pointerId)) return;
+    if (e.pointerType === 'touch' ? !isaretciler.current.has(e.pointerId) : !surukle.current) return;
     const p = yerel(e);
-    isaretciler.current.set(e.pointerId, p);
+    if (e.pointerType === 'touch') isaretciler.current.set(e.pointerId, p);
     const s = surukle.current;
     if (!s) return;
     if (s.tur === 'pinch' && isaretciler.current.size === 2) {
@@ -166,7 +170,8 @@ const DxfKanvas = forwardRef(function DxfKanvas(
   };
 
   const yukari = (e) => {
-    isaretciler.current.delete(e.pointerId);
+    if (e.pointerType !== 'touch') isaretciler.current.clear();
+    else isaretciler.current.delete(e.pointerId);
     const s = surukle.current;
     if (!s) return;
     if (s.tur === 'pinch') {
@@ -210,7 +215,7 @@ const DxfKanvas = forwardRef(function DxfKanvas(
           />
         )}
       </div>
-      <div className="absolute right-2 bottom-2 flex flex-col gap-1">
+      <div className="mt-2 flex justify-end gap-2">
         <button type="button" onClick={() => yakinlas(1.4)} aria-label="Yakınlaştır"
           className="h-12 w-12 md:h-9 md:w-9 rounded-lg bg-white/95 border shadow flex items-center justify-center hover:bg-gray-50">
           <ZoomIn className="h-5 w-5" />
@@ -246,7 +251,7 @@ export function cizgiler(ctx, T, duz, renk, kalinlik = 1) {
 }
 
 /** (x1,y1)→(x2,y2) çift oklu ölçü çizgisi ve ortada metin (ekran koordinatı). */
-export function olcuCizgisi(ctx, x1, y1, x2, y2, metin, renk = '#1d4ed8') {
+export function olcuCizgisi(ctx, x1, y1, x2, y2, metin, renk = '#1d4ed8', konum = 'orta') {
   const a = Math.atan2(y2 - y1, x2 - x1);
   const ok = (x, y, yon) => {
     ctx.beginPath();
@@ -270,8 +275,9 @@ export function olcuCizgisi(ctx, x1, y1, x2, y2, metin, renk = '#1d4ed8') {
   if (metin) {
     ctx.font = '600 13px system-ui, sans-serif';
     const w = ctx.measureText(metin).width + 10;
-    const mx = (x1 + x2) / 2;
-    const my = (y1 + y2) / 2;
+    // konum: 'ust' → etiket çizginin üstünde, 'yan' → sağında (kısa ölçülerde etiketler çakışmasın)
+    const mx = (x1 + x2) / 2 + (konum === 'yan' ? w / 2 + 8 : 0);
+    const my = (y1 + y2) / 2 + (konum === 'ust' ? -16 : 0);
     ctx.fillStyle = 'rgba(255,255,255,0.95)';
     ctx.fillRect(mx - w / 2, my - 11, w, 22);
     ctx.strokeStyle = renk;
