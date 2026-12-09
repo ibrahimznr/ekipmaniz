@@ -59,6 +59,12 @@ PERMISSION_LABELS = {
     "mek_sevkiyat_create":"Mek. Sevkiyat/Numune Ekleme",
 }
 
+# Arayüz için modül grupları: [{baslik, view, create}] (rol düzenleme ekranı)
+PERMISSION_GROUPS = [
+    {"baslik": PERMISSION_LABELS[v].replace(" Görüntüleme", ""), "view": v, "create": v[: -len("_view")] + "_create"}
+    for v in PERMISSION_KEYS if v.endswith("_view")
+]
+
 # Yeni kullanıcı için güvenli varsayılanlar
 def default_permissions() -> dict:
     return {

@@ -322,6 +322,10 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | trash | `/api/admin/trash/permanent/{item_type}/{item_id}` | DELETE | ✔ | – | – | ✅ |  | yalnızca platform admin |
 | trash | `/api/admin/trash/empty` | DELETE | ✔ | – | – | ✅ |  | yalnızca platform admin |
 | trash | `/api/admin/trash/auto-purge` | POST | ✔ | – | – | ✅ |  | yalnızca platform admin |
+| roller | `/api/roller` | GET | ✔ | – | – | ⚪ |  | yalnızca platform admin; roller global (firma verisi değil) |
+| roller | `/api/roller` | POST | ✔ | – | – | ⚪ |  | yalnızca platform admin |
+| roller | `/api/roller/{rol_id}` | PUT | ✔ | – | – | ⚪ |  | yalnızca platform admin; izinler roldeki kullanıcılara yayılır |
+| roller | `/api/roller/{rol_id}` | DELETE | ✔ | – | – | ⚪ |  | yalnızca platform admin; kullanıcılar `hedef_rol_id`'ye taşınır |
 | users | `/api/users` | GET | ✔ | – | – | ✅ |  | yalnızca platform admin |
 | users | `/api/users` | POST | ✔ | – | – | ✅ |  | yalnızca platform admin |
 | users | `/api/users/{user_id}` | PUT | ✔ | – | – | ✅ |  | yalnızca platform admin |

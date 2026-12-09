@@ -9,6 +9,7 @@ from routers.auth import get_current_user, get_password_hash
 from database import db
 from services.firma_names import resolve_user_firma
 from services import user_lifecycle as ul
+from services import roller as rs
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -20,6 +21,21 @@ def _validate_role(role: str) -> str:
     if role not in VALID_ROLES:
         raise HTTPException(status_code=400, detail="Geçersiz rol")
     return role
+
+
+async def _rol_coz(role: Optional[str], rol_id: Optional[str]) -> dict:
+    """İstenen rolü kullanıcı alanlarına çevirir: admin → {role: admin, rol_id: None};
+    diğerleri → db.roller kaydından {rol_id, role (iç kod), permissions}.
+    Eski istemciler `role: inspector|viewer` gönderebilir; aynı id'li sistem rolüne eşlenir."""
+    if role == "admin":
+        return {"role": "admin", "rol_id": None}
+    if role:
+        _validate_role(role)
+    rid = rol_id or (role if role in ("inspector", "viewer") else None)
+    rol = await rs.rol_getir(db, rid) if rid else await rs.varsayilan_rol(db)
+    if not rol:
+        raise HTTPException(status_code=400, detail="Rol seçimi zorunludur")
+    return rs.kullanici_rol_alanlari(rol)
 
 
 async def _audit(tip: str, actor: dict, hedef: dict, **detay):
@@ -42,6 +58,7 @@ class AdminUserCreate(BaseModel):
     password: str
     password_confirm: str
     role: str = "viewer"
+    rol_id: Optional[str] = None
     firma_adi: Optional[str] = None
 
 class AdminUserUpdate(BaseModel):
@@ -50,6 +67,7 @@ class AdminUserUpdate(BaseModel):
     password: Optional[str] = None
     password_confirm: Optional[str] = None
     role: Optional[str] = None
+    rol_id: Optional[str] = None
     firma_adi: Optional[str] = None
 
 @router.get("", response_model=List[UserResponse])
@@ -65,6 +83,7 @@ async def get_users(
             raise HTTPException(status_code=400, detail="Geçersiz durum")
         flt = {"hesap_durumu": {"$in": [None, ul.AKTIF]}} if durum == ul.AKTIF else {"hesap_durumu": durum}
     users = await db.users.find(flt, {"_id": 0, "password": 0, "active_session_token": 0, "verification_code": 0}).to_list(1000)
+    adlar = await rs.rol_adlari(db)
     
     result = []
     for user in users:
@@ -81,6 +100,8 @@ async def get_users(
             username=user.get("username", user["email"].split("@")[0]),
             email=user["email"],
             role=user["role"],
+            rol_id=user.get("rol_id"),
+            rol_adi=rs.rol_adi(user, adlar),
             firma_adi=user.get("firma_adi"),
             email_verified=user.get("email_verified", False),
             ad=user.get("ad"),
@@ -109,7 +130,8 @@ async def admin_create_user(user_data: AdminUserCreate, current_user: dict = Dep
     if len(user_data.password) < 6:
         raise HTTPException(status_code=400, detail="Şifre en az 6 karakter olmalıdır")
 
-    role = _validate_role(user_data.role)
+    rol_alanlari = await _rol_coz(user_data.role, user_data.rol_id)
+    role = rol_alanlari["role"]
     # Firma zorunlu; yalnızca Platform Yöneticisi (admin) için boş olabilir
     firma_adi = await resolve_user_firma(db, user_data.firma_adi, role)
     
@@ -126,6 +148,8 @@ async def admin_create_user(user_data: AdminUserCreate, current_user: dict = Dep
         email=user_data.email,
         password=get_password_hash(user_data.password),
         role=role,
+        rol_id=rol_alanlari.get("rol_id"),
+        permissions=rol_alanlari.get("permissions"),
         firma_adi=firma_adi,
         email_verified=True  # Admin oluşturduğu için doğrulanmış sayılır
     )
@@ -133,13 +157,16 @@ async def admin_create_user(user_data: AdminUserCreate, current_user: dict = Dep
     doc = user.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
     await db.users.insert_one(doc)
-    await _audit("kullanici_olusturuldu", current_user, doc, rol=role, firma_adi=firma_adi)
+    await _audit("kullanici_olusturuldu", current_user, doc, rol=role, rol_id=user.rol_id, firma_adi=firma_adi)
     
     return UserResponse(
         id=user.id,
         username=user.username,
         email=user.email,
         role=user.role,
+        rol_id=user.rol_id,
+        rol_adi=rs.rol_adi(doc, await rs.rol_adlari(db)),
+        permissions=user.permissions,
         firma_adi=firma_adi,
         email_verified=user.email_verified,
         created_at=user.created_at
@@ -169,9 +196,18 @@ async def admin_update_user(user_id: str, user_data: AdminUserUpdate, current_us
             raise HTTPException(status_code=400, detail="Bu email zaten kayıtlı")
         update_data["email"] = user_data.email
     
-    new_role = _validate_role(user_data.role) if user_data.role else existing_user.get("role")
-    if user_data.role:
-        update_data["role"] = new_role
+    # Rol: yalnızca gerçekten değiştiyse uygulanır (aynı rol yeniden seçilirse kullanıcıya özel izinler korunur)
+    istenen_admin = user_data.role == "admin"
+    mevcut_rid = existing_user.get("rol_id") or (existing_user.get("role") if existing_user.get("role") != "admin" else None)
+    rol_degisti = (
+        (istenen_admin and existing_user.get("role") != "admin")
+        or (not istenen_admin and user_data.rol_id and user_data.rol_id != mevcut_rid)
+        or (not istenen_admin and not user_data.rol_id and user_data.role and (
+            existing_user.get("role") == "admin" or user_data.role != mevcut_rid))
+    )
+    if rol_degisti:
+        update_data.update(await _rol_coz(user_data.role, user_data.rol_id))
+    new_role = update_data.get("role", existing_user.get("role"))
 
     # Firma: gönderilmediyse mevcut değer korunur; sonuçta admin dışı rolde firma zorunlu
     old_firma = existing_user.get("firma_adi") or None
@@ -197,9 +233,10 @@ async def admin_update_user(user_id: str, user_data: AdminUserUpdate, current_us
         if "firma_adi" in update_data:
             await _audit("kullanici_firma_degisti", current_user, existing_user,
                          eski_firma=old_firma, yeni_firma=new_firma)
-        if "role" in update_data and update_data["role"] != existing_user.get("role"):
+        if rol_degisti:
             await _audit("kullanici_rol_degisti", current_user, existing_user,
-                         eski_rol=existing_user.get("role"), yeni_rol=update_data["role"])
+                         eski_rol=existing_user.get("role"), yeni_rol=update_data["role"],
+                         eski_rol_id=existing_user.get("rol_id"), yeni_rol_id=update_data.get("rol_id"))
     
     updated_user = await db.users.find_one({"id": user_id}, {"_id": 0, "password": 0})
     
@@ -216,6 +253,9 @@ async def admin_update_user(user_id: str, user_data: AdminUserUpdate, current_us
         username=updated_user.get("username", updated_user["email"].split("@")[0]),
         email=updated_user["email"],
         role=updated_user["role"],
+        rol_id=updated_user.get("rol_id"),
+        rol_adi=rs.rol_adi(updated_user, await rs.rol_adlari(db)),
+        permissions=updated_user.get("permissions"),
         firma_adi=updated_user.get("firma_adi"),
         email_verified=updated_user.get("email_verified", False),
         created_at=created

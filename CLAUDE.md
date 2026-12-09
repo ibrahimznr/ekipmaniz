@@ -169,5 +169,6 @@ Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-08; 
 | yasal (KVKK) | ✅ | public uçlar yalnızca yayındaki/arşiv sürümler; kullanıcı uçları kendi `user_id`'si; yönetim yalnızca platform admin; `user_consents` yalnızca eklenir |
 | kvkk-basvuru, saklama | ✅ | public başvuru e-posta doğrulamalı; kullanıcı kendi başvuruları; yönetim/döküm/silme onayı ve saklama süreleri yalnızca platform admin |
 | auth, ayarlar, kategoriler, static, ziyaretci_mesajlari | ⚪ | firma verisi yok / global ya da admin |
+| roller | ⚪ | global rol tanımları, yalnızca platform admin (`services/roller.py`: iç kod rolden türetilir) |
 
 Çapraz-firma testleri: `tests/test_isolation_matrix.py` (A/B firması, firmasız kullanıcı, admin, anonim).

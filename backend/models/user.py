@@ -9,7 +9,8 @@ class User(BaseModel):
     username: str
     email: EmailStr
     password: str
-    role: str = "viewer"  # admin, inspector, viewer
+    role: str = "viewer"  # iç kod: admin, inspector, viewer (rolden türetilir: services/roller.py)
+    rol_id: Optional[str] = None  # db.roller kaydı (admin için None)
     firma_adi: Optional[str] = None  # Firma-based access control
     email_verified: bool = False
     verification_code: Optional[str] = None
@@ -53,6 +54,8 @@ class UserResponse(BaseModel):
     username: str
     email: str
     role: str
+    rol_id: Optional[str] = None
+    rol_adi: Optional[str] = None
     firma_adi: Optional[str] = None
     email_verified: bool
     # New profile fields

@@ -25,6 +25,7 @@ from database import db
 from routers.yasal import router as yasal_router
 from routers.kvkk_basvuru import router as kvkk_basvuru_router
 from routers.saklama import router as saklama_router
+from routers.roller import router as roller_router
 from constants import KATEGORI_ALT_KATEGORI
 from models import Kategori, Proje
 
@@ -121,6 +122,7 @@ api_router.include_router(firmalar_router)
 api_router.include_router(yasal_router)
 api_router.include_router(kvkk_basvuru_router)
 api_router.include_router(saklama_router)
+api_router.include_router(roller_router)
 
 # Include the main API router
 app.include_router(api_router)
@@ -167,6 +169,13 @@ async def startup_db():
         await varsayilanlari_olustur(db)
     except Exception as e:
         logger.error(f"Yasal metin başlangıç hatası: {e}")
+
+    # Kullanıcı rolleri: sistem rolleri (Müfettiş, Görüntüleyici) + eski kullanıcıların rol_id eşlemesi
+    try:
+        from services import roller as _roller
+        await _roller.varsayilanlari_olustur(db)
+    except Exception as e:
+        logger.error(f"Rol başlangıç hatası: {e}")
 
     # Saklama süreleri: veri türleri (süreler boş — avukat/KVKK danışmanı belirler) + günlük imha görevi
     try:

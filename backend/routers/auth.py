@@ -152,11 +152,17 @@ async def register(user_create: UserCreate, request: Request):
         elif m.get("zorunlu") or m["onay_tipi"] == "okundu":
             raise HTTPException(status_code=400, detail=f"{m['ad']} onaylanmadan kayıt olunamaz")
     
+    # Kendi kaydolan kullanıcı varsayılan rolü alır (services/roller.py); rol yoksa eski davranış: viewer
+    from services import roller as _rs
+    _vrol = await _rs.varsayilan_rol(db)
+    _rol_alanlari = _rs.kullanici_rol_alanlari(_vrol) if _vrol else {"role": "viewer"}
     user = User(
         username=user_create.username,
         email=user_create.email,
         password=get_password_hash(user_create.password),
-        role="viewer",
+        role=_rol_alanlari["role"],
+        rol_id=_rol_alanlari.get("rol_id"),
+        permissions=_rol_alanlari.get("permissions"),
         firma_adi=user_create.firma_adi,
         email_verified=True,  # Admin onayı gate olduğundan email doğrulama adımı atlandı
         verification_code=None,
@@ -290,6 +296,8 @@ async def login(user_login: UserLogin):
             username=user["username"],
             email=user["email"],
             role=user["role"],
+            rol_id=user.get("rol_id"),
+            rol_adi=await _rol_adi(user),
             firma_adi=user.get("firma_adi"),
             email_verified=user.get("email_verified", False),
             ad=user.get("ad"),
@@ -304,6 +312,11 @@ async def login(user_login: UserLogin):
         )
     )
 
+async def _rol_adi(user: dict) -> str:
+    from services import roller as _rs
+    return _rs.rol_adi(user, await _rs.rol_adlari(db))
+
+
 @router.get("/me", response_model=UserResponse)
 async def get_me(current_user: dict = Depends(get_current_user)):
     from services.permissions import default_permissions
@@ -313,6 +326,8 @@ async def get_me(current_user: dict = Depends(get_current_user)):
         username=current_user["username"],
         email=current_user["email"],
         role=current_user["role"],
+        rol_id=current_user.get("rol_id"),
+        rol_adi=await _rol_adi(current_user),
         firma_adi=current_user.get("firma_adi"),
         email_verified=current_user.get("email_verified", False),
         ad=current_user.get("ad"),
@@ -445,9 +460,12 @@ async def list_users(current_user: dict = Depends(get_current_user)):
         {"_id": 0, "password": 0, "active_session_token": 0, "verification_code": 0},
     ).sort("created_at", -1).to_list(1000)
     from services.permissions import default_permissions
+    from services import roller as _rs
+    adlar = await _rs.rol_adlari(db)
     for u in users:
         merged = {**default_permissions(), **(u.get("permissions") or {})}
         u["permissions"] = merged
+        u["rol_adi"] = _rs.rol_adi(u, adlar)
     return {"count": len(users), "users": users}
 
 
