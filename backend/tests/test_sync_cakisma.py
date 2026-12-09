@@ -187,3 +187,53 @@ def test_ayni_op_force_ile_tekrar_gelince_uygulanir(tok, ncr):
     # Başarılı sonuç artık idempotent: tekrar gönderim yeniden yazmaz
     again = _batch(tok, {**op, "force": True})[0]
     assert again.get("replayed") is True
+
+
+# ---- O5 düzeltmeleri ----
+
+def test_ncr_is_guvenligi_onemi_guncellenebilir(tok, ncr):
+    """Arayüzün kullandığı 'IsGuvenligi' önemi güncellemede reddedilmemeli (önceden 400)."""
+    r = requests.put(f"{API}/mek-ncr/{ncr['id']}", json={"onem": "IsGuvenligi"}, headers=_auth(tok), timeout=10)
+    assert r.status_code == 200, r.text
+    r2 = requests.put(f"{API}/mek-ncr/{ncr['id']}", json={"onem": "IsGuvenligi", "aciklama": "tekrar"},
+                      headers=_auth(tok), timeout=10)
+    assert r2.status_code == 200, r2.text
+    r3 = requests.put(f"{API}/mek-ncr/{ncr['id']}", json={"onem": "Uydurma"}, headers=_auth(tok), timeout=10)
+    assert r3.status_code == 400
+
+
+def test_olmayan_projeye_ncr_acilamaz(tok):
+    r = requests.post(f"{API}/mek-ncr", headers=_auth(tok), timeout=10, json={
+        "proje_id": f"yok-{uuid.uuid4()}", "baslik": "x", "aciklama": "x", "konum": {"blok_id": "cakisma-test"}})
+    assert r.status_code == 404, r.text
+
+
+def test_kodsuz_409_cakisma_degil_gecersiz(tok, ncr, pid):
+    """İstemci kimliği başka projedeki kayıtla çakışırsa 'conflict' değil 'invalid' (force da çözemez)."""
+    projeler = requests.get(f"{API}/projeler", headers=_auth(tok), timeout=10).json()
+    diger = next((p["id"] for p in projeler if p["id"] != pid), None)
+    if not diger:
+        pytest.skip("İkinci proje yok")
+    res = _batch(tok, _op("mek_ncr", "create", {"id": ncr["id"], "proje_id": diger, "baslik": "x", "aciklama": "x",
+                                                 "onem": "Orta", "konum": {"blok_id": "cakisma-test"}}))[0]
+    assert res["status"] == "invalid", res
+
+
+def test_test_kaydi_guncelleme_cakismasi(tok, pid):
+    sablonlar = requests.get(f"{API}/mek-test/sablonlar", headers=_auth(tok), timeout=10).json()
+    assert sablonlar
+    tid = str(uuid.uuid4())
+    res = _batch(tok, _op("mek_test_kayit", "create", {"id": tid, "proje_id": pid, "sablon_id": sablonlar[0]["id"],
+                                                      "konum": {"blok_id": "cakisma-test"}}))[0]
+    assert res["status"] == "ok", res
+    try:
+        base = res["server_doc"]["updated_at"]
+        assert _batch(tok, _op("mek_test_kayit", "update", {"id": tid, "aciklama": "pc"}, base_updated_at=base))[0]["status"] == "ok"
+        r = _batch(tok, _op("mek_test_kayit", "update", {"id": tid, "aciklama": "telefon"}, base_updated_at=base))[0]
+        assert r["status"] == "conflict", r
+        rest = requests.put(f"{API}/mek-test/kayitlar/{tid}", params={"base_updated_at": base},
+                            json={"aciklama": "rest"}, headers=_auth(tok), timeout=10)
+        assert rest.status_code == 409, rest.text
+        assert rest.json()["detail"]["code"] == "CONFLICT"
+    finally:
+        requests.delete(f"{API}/mek-test/kayitlar/{tid}", headers=_auth(tok), timeout=10)

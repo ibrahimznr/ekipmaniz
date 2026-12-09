@@ -17,6 +17,9 @@ export default function FormEylemCubugu({ children, className, masaustuClassName
         className
       )}
       data-testid="form-eylem-cubugu"
+      // Düğmeye basınca açık alan odağını kaybetmesin: odak kaybı klavye payını (--klavye-yuk) değiştirip
+      // yapışkan çubuğu parmağın altından kaydırıyor, ilk dokunuş "tıklama" olmuyordu. Tıklama yine çalışır.
+      onMouseDown={(e) => { if (e.target.closest('button')) e.preventDefault(); }}
     >
       {children}
     </div>

@@ -279,6 +279,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
 
     try {
       let raporId = rapor?.id;
+      let raporKuyrukta = false; // rapor sunucuya henüz gitmedi → dosyalar da kuyruğa
       const { offlineAwareRequest } = await import('@/services/offlineAwareApi');
 
       if (rapor) {
@@ -291,6 +292,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
           action: 'update',
           base_updated_at: rapor.updated_at || null,
         });
+        raporKuyrukta = !!result.queued;
         if (result.conflict) toast.warning('Rapor başka yerde değiştirilmiş — hangi sürümün geçerli olacağını seçin');
         else if (result.queued) toast.info('Kaydedildi – internet gelince gönderilecek.');
         else toast.success('Rapor güncellendi');
@@ -306,6 +308,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
         });
         if (result.queued) {
           raporId = clientId;
+          raporKuyrukta = true;
           toast.info('Kaydedildi – internet gelince gönderilecek.');
         } else {
           raporId = result.data?.id || clientId;
@@ -313,49 +316,46 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
         }
       }
       
-      // Upload images if any (yalnızca online iken; offline'da atlanır — kullanıcı sonra yükleyecek)
-      if (selectedImageFiles.length > 0 && raporId && navigator.onLine) {
-        const token = localStorage.getItem('token');
-        for (const image of selectedImageFiles) {
-          const imageFormData = new FormData();
-          imageFormData.append('file', image);
-          
-          try {
-            await axios.post(`${API}/upload/${raporId}`, imageFormData, {
-              headers: {
-                Authorization: `Bearer ${token}`,
-                'Content-Type': 'multipart/form-data',
-              },
-            });
-          } catch (imageError) {
-            toast.error(`${image.name} yüklenemedi`);
+      // Fotoğraf ve belgeler: rapor sunucudaysa hemen yüklenir; rapor kuyruktaysa, cihaz çevrimdışıysa
+      // ya da yükleme ağ hatası verirse cihazda saklanır ve rapor gönderildikten sonra yüklenir.
+      const tumDosyalar = [...selectedImageFiles, ...selectedFiles];
+      if (tumDosyalar.length > 0 && raporId) {
+        const bekleyecek = [];
+        let yuklenen = 0;
+        if (raporKuyrukta || !navigator.onLine) {
+          bekleyecek.push(...tumDosyalar);
+        } else {
+          const token = localStorage.getItem('token');
+          for (const dosya of tumDosyalar) {
+            const fd = new FormData();
+            fd.append('file', dosya);
+            try {
+              await axios.post(`${API}/upload/${raporId}`, fd, {
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' },
+              });
+              yuklenen += 1;
+            } catch (yuklemeHatasi) {
+              if (!yuklemeHatasi?.response) bekleyecek.push(dosya); // ağ hatası → kuyruğa
+              else toast.error(`${dosya.name} yüklenemedi: ${yuklemeHatasi.response?.data?.detail || yuklemeHatasi.response.status}`);
+            }
           }
         }
-      }
-
-      // Upload files if any
-      if (selectedFiles.length > 0 && raporId) {
-        const token = localStorage.getItem('token');
-        for (const file of selectedFiles) {
-          const fileFormData = new FormData();
-          fileFormData.append('file', file);
-          
-          try {
-            await axios.post(`${API}/upload/${raporId}`, fileFormData, {
-              headers: {
-                Authorization: `Bearer ${token}`,
-                'Content-Type': 'multipart/form-data',
-              },
+        if (bekleyecek.length > 0) {
+          const { enqueueOp, addPendingFile, refreshPendingCount } = await import('@/services/offlineDB');
+          const op = await enqueueOp({
+            entity: 'rapor_medya', action: 'upload',
+            data: { rapor_id: raporId, rapor_no: formData.rapor_no || null, dosya_sayisi: bekleyecek.length },
+          });
+          for (const dosya of bekleyecek) {
+            await addPendingFile({
+              op_id: op.op_id, blob: dosya, name: dosya.name, type: dosya.type,
+              upload_url: `/upload/${raporId}`, field: 'yuklenenler',
             });
-          } catch (fileError) {
-            toast.error(`${file.name} yüklenemedi`);
           }
+          await refreshPendingCount();
+          toast.info(`${bekleyecek.length} dosya cihazda saklandı — internet gelince rapora yüklenecek`);
         }
-      }
-      
-      const totalUploaded = selectedImageFiles.length + selectedFiles.length;
-      if (totalUploaded > 0) {
-        toast.success(`${totalUploaded} dosya yüklendi`);
+        if (yuklenen > 0) toast.success(`${yuklenen} dosya yüklendi`);
       }
       
       onSuccess();

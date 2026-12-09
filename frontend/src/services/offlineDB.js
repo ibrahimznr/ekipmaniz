@@ -138,9 +138,11 @@ export async function coalescePendingOps({ entity, record_id }) {
   const last = same[same.length - 1];
   // Tek bir op'u koru: create varsa create, yoksa son update. Çakışma kontrolü için ilk okunan
   // updated_at korunur (aradaki düzenlemeler aynı cihazda yapıldı).
+  // Veri: tüm işlemler sırayla birleştirilir (kısmi güncellemelerde önceki alanlar kaybolmasın).
+  const birlesik = same.reduce((acc, o) => ({ ...acc, ...(o.data || {}) }), {});
   const keeper = hasCreate
-    ? { ...hasCreate, data: { ...hasCreate.data, ...last.data } }
-    : { ...last, base_updated_at: same[0].base_updated_at ?? last.base_updated_at };
+    ? { ...hasCreate, data: { ...hasCreate.data, ...birlesik } }
+    : { ...last, data: birlesik, base_updated_at: same[0].base_updated_at ?? last.base_updated_at };
   for (const o of same) {
     if (o.op_id === keeper.op_id) continue;
     // Silinen op'a bağlı bekleyen dosyalar korunan op'a taşınır
@@ -337,6 +339,23 @@ export async function resetAuthBackoffForCurrentUser(opIds) {
   }
 }
 
+/**
+ * "Tekrar dene": başarısız (failed) ve geçersiz (invalid) işlemleri yeniden kuyruğa al.
+ * Geçici sunucu hatası ya da dosya yükleme hatası sonrası tek seçeneğin "at" (veri kaybı) olmaması için.
+ * Çakışma ve yetki hataları kullanıcı kararı gerektirdiğinden dokunulmaz.
+ */
+export async function basarisizlariTekrarDene() {
+  const db = await getDB();
+  let n = 0;
+  for (const op of await getPendingOps()) {
+    if (op.status === 'failed' || op.status === 'invalid') {
+      await db.put(STORE, { ...op, status: 'pending', next_retry_at: null });
+      n += 1;
+    }
+  }
+  return n;
+}
+
 export async function clearAllOps() {
   const db = await getDB();
   await db.clear(STORE);
@@ -418,6 +437,21 @@ export async function getLocalRecordsFor(entity) {
   const db = await getDB();
   const all = await db.getAllFromIndex(LOCAL_RECORDS, 'by_entity', entity);
   return all.filter((r) => sahibeAit(r, sahip));
+}
+
+/**
+ * Tekil kayıt açılırken, bu kullanıcının henüz gönderilmemiş yerel değişikliğini (pending/conflict)
+ * sunucu/önbellek verisinin üstüne koyar. Böylece aynı kaydın ikinci çevrimdışı düzenlemesi
+ * birincisini silmez. Yoksa veriyi olduğu gibi döner.
+ */
+export async function yerelDegisikligiUygula(entity, id, veri) {
+  try {
+    const yerel = (await getLocalRecordsFor(entity)).find((lr) => lr.id === id && lr.status !== 'synced');
+    if (!yerel || yerel.data?._deleted) return veri;
+    return { ...(veri || {}), ...yerel.data, id, _localStatus: yerel.status || 'pending' };
+  } catch {
+    return veri;
+  }
 }
 
 export async function deleteLocalRecordsForUser(userId) {

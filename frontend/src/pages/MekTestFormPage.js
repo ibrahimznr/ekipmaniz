@@ -6,6 +6,7 @@ import { cachedGet } from '@/services/offlineReadApi';
 import OnbellekRozeti from '@/components/OnbellekRozeti';
 import OnlineOnlyButton from '@/components/OnlineOnlyButton';
 import { offlineAwareRequest } from '@/services/offlineAwareApi';
+import KimlikliGorsel from '@/components/KimlikliGorsel';
 import { fotoYukleVeyaBekle, fotolariAyir } from '@/services/bekleyenFoto';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -64,9 +65,11 @@ export default function MekTestFormPage() {
     let r;
     try { r = await cachedGet(`/api/mek-test/kayitlar/${id}`, { tekil: true }); }
     catch (e) { toast.error(e.code === 'CEVRIMDISI_YOK' ? e.message : 'Test yüklenemedi'); return; }
-    setDoc({ ...r.data,
-      test_basinci: r.data.test_basinci ?? '', bekleme_sure_dk: r.data.bekleme_sure_dk ?? '',
-      baslangic_basinci: r.data.baslangic_basinci ?? '', bitis_basinci: r.data.bitis_basinci ?? '',
+    const { yerelDegisikligiUygula } = await import('@/services/offlineDB');
+    const veri = await yerelDegisikligiUygula('mek_test_kayit', id, r.data);
+    setDoc({ ...veri,
+      test_basinci: veri.test_basinci ?? '', bekleme_sure_dk: veri.bekleme_sure_dk ?? '',
+      baslangic_basinci: veri.baslangic_basinci ?? '', bitis_basinci: veri.bitis_basinci ?? '',
     });
   })(); } }, [id]);
 
@@ -137,11 +140,17 @@ export default function MekTestFormPage() {
         url: id ? `/mek-test/kayitlar/${id}` : '/mek-test/kayitlar',
         entity: 'mek_test_kayit',
         action: id ? 'update' : 'create',
+        // Okunduğu andaki updated_at: arada başka yerde değiştiyse çakışma ekranı açılır (O4)
+        base_updated_at: id ? (doc.updated_at ?? null) : undefined,
         files,
         data: { ...payload, id: id || yeniKimlik.current, fotograflar: yuklenmis },
       });
-      if (sonuc.queued) { toast.success('Çevrimdışı kaydedildi — internet gelince gönderilecek'); nav('/mek/testler'); }
-      else if (id) toast.success('Güncellendi');
+      if (sonuc.conflict) { toast.warning('Bu test başka yerde değiştirilmiş — hangi sürümün geçerli olacağını seçin'); }
+      else if (sonuc.queued) { toast.success('Çevrimdışı kaydedildi — internet gelince gönderilecek'); nav('/mek/testler'); }
+      else if (id) {
+        if (sonuc.data?.updated_at) setDoc((d) => ({ ...d, updated_at: sonuc.data.updated_at }));
+        toast.success('Güncellendi');
+      }
       else { toast.success('Oluşturuldu'); nav(`/mek/test/${sonuc.data.id}`); }
     } catch (e) { toast.error(e.response?.data?.detail || 'Hata'); } finally { setSaving(false); }
   };
@@ -286,7 +295,9 @@ export default function MekTestFormPage() {
             <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
               {(doc.fotograflar || []).map((f, i) => (
                 <div key={i} className="relative group">
-                  <img src={f._bekleyen ? f.onizleme : `${process.env.REACT_APP_BACKEND_URL}${f.url}`} className="w-full h-20 object-cover rounded border" alt="" />
+                  {f._bekleyen
+                    ? <img src={f.onizleme} className="w-full h-20 object-cover rounded border" alt="" />
+                    : <KimlikliGorsel yol={f.url} className="w-full h-20 object-cover rounded border" alt="" />}
                   <button onClick={() => removeFoto(i)} className="absolute top-0.5 right-0.5 p-0.5 bg-red-600 text-white rounded"><X className="h-3 w-3" /></button>
                 </div>
               ))}

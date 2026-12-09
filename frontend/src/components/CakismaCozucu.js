@@ -21,6 +21,7 @@ export const KAYIT_TURU = {
   mek_imalat_kayit: 'İmalat ilerlemesi',
   mek_test_kayit: 'Test kaydı',
   raporlar: 'Rapor',
+  rapor_medya: 'Rapor fotoğraf/belgeleri',
   metraj_satirlar: 'Metraj cetveli',
   metraj: 'Metraj cetveli',
 };

@@ -115,8 +115,8 @@ export default function MekImalatMatrisPage() {
           const ayni = (x) => x.blok_id === d.blok_id && x.is_kalemi_id === d.is_kalemi_id &&
             (x.kat_kod || null) === (d.kat_kod || null) && (x.daire_no || null) === (d.daire_no || null);
           const sunucudaki = liste.find(ayni);
-          if (lr.status === 'synced' && !sunucudaki) continue; // gönderilmiş ve sunucuda silinmiş → geri getirme
-          const yeni = { ...(sunucudaki || {}), ...d, ...(lr.status === 'synced' ? {} : { _localStatus: lr.status || 'pending' }) };
+          if (lr.status === 'synced') continue; // eski sürümlerden kalan gönderilmiş kopya: sunucu verisi geçerli
+          const yeni = { ...(sunucudaki || {}), ...d, _localStatus: lr.status || 'pending' };
           liste = [...liste.filter((x) => !ayni(x)), yeni];
         }
       } catch { /* noop */ }

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import FormEylemCubugu from '@/components/mobil/FormEylemCubugu';
+import KimlikliGorsel from '@/components/KimlikliGorsel';
 import axios from 'axios';
 import { cachedGet } from '@/services/offlineReadApi';
 import OnbellekRozeti from '@/components/OnbellekRozeti';
@@ -66,7 +67,9 @@ export default function MekNcrFormPage() {
     let r;
     try { r = await cachedGet(`/api/mek-ncr/${id}`, { tekil: true }); }
     catch (e) { toast.error(e.code === 'CEVRIMDISI_YOK' ? e.message : 'Uygunsuzluk yüklenemedi'); return; }
-    setDoc({ ...r.data, dayanak: r.data.dayanak || { tip: 'mahal_listesi', madde_no: '', alinti: '' } });
+    const { yerelDegisikligiUygula } = await import('@/services/offlineDB');
+    const veri = await yerelDegisikligiUygula('mek_ncr', id, r.data);
+    setDoc({ ...veri, dayanak: veri.dayanak || { tip: 'mahal_listesi', madde_no: '', alinti: '' } });
   })(); }, [id]);
 
   useEffect(() => { if (!doc.proje_id) return; (async () => {
@@ -172,7 +175,9 @@ export default function MekNcrFormPage() {
       <div className="grid grid-cols-3 gap-2">
         {(doc[kind] || []).map((f, i) => (
           <div key={i} className="relative group">
-            <img src={f._bekleyen ? f.onizleme : `${process.env.REACT_APP_BACKEND_URL}${f.url}`} className="w-full h-24 object-cover rounded border" alt="" />
+            {f._bekleyen
+              ? <img src={f.onizleme} className="w-full h-24 object-cover rounded border" alt="" />
+              : <KimlikliGorsel yol={f.url} className="w-full h-24 object-cover rounded border" alt="" />}
             {f._bekleyen && <span className="absolute bottom-1 left-1 text-xs bg-amber-100 text-amber-900 rounded px-1">Bekliyor</span>}
             <button onClick={() => removeFoto(kind, i)} aria-label={`Fotoğraf ${i + 1} kaldır`} className="absolute top-0.5 right-0.5 p-0.5 bg-red-600 text-white rounded opacity-0 group-hover:opacity-100 transition max-md:opacity-100 max-md:p-2 max-md:rounded-full">
               <X className="h-3 w-3 max-md:h-4 max-md:w-4" />
@@ -211,7 +216,9 @@ export default function MekNcrFormPage() {
           {(doc.tespit_fotograflari || []).length > 0 && (
             <div className="flex gap-2 overflow-x-auto pb-1">
               {(doc.tespit_fotograflari || []).map((f, i) => (
-                <img key={i} src={f._bekleyen ? f.onizleme : `${process.env.REACT_APP_BACKEND_URL}${f.url}`} alt={`Tespit fotoğrafı ${i + 1}`} className="h-16 w-16 shrink-0 rounded border object-cover" />
+                f._bekleyen
+                  ? <img key={i} src={f.onizleme} alt={`Tespit fotoğrafı ${i + 1}`} className="h-16 w-16 shrink-0 rounded border object-cover" />
+                  : <KimlikliGorsel key={i} yol={f.url} alt={`Tespit fotoğrafı ${i + 1}`} className="h-16 w-16 shrink-0 rounded border object-cover" />
               ))}
             </div>
           )}

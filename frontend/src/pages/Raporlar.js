@@ -163,7 +163,7 @@ const Raporlar = () => {
       let merged = Array.isArray(result.data) ? [...result.data] : [];
       try {
         const { getLocalRecordsFor } = await import('@/services/offlineDB');
-        const locals = await getLocalRecordsFor('rapor');
+        const locals = (await getLocalRecordsFor('raporlar')).filter((lr) => lr.status !== 'synced');
         for (const lr of (locals || [])) {
           if (lr.data?._deleted) {
             merged = merged.filter((r) => r.id !== lr.id);

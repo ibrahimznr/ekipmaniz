@@ -76,11 +76,10 @@ export default function MekNcrListPage() {
           if (d.proje_id && d.proje_id !== proje_id) continue;
           const eski = liste.find((x) => x.id === lr.id);
           if (!eski && !d.proje_id) continue;
-          // Gönderilmiş (synced) kayıt yalnızca sunucu listesinde hâlâ varsa üstüne yazılır; silinmişse geri getirilmez
-          const gonderildi = lr.status === 'synced';
-          if (gonderildi && !eski) continue;
+          // Eski sürümlerden kalan gönderilmiş (synced) kopya yok sayılır: sunucu verisi geçerli
+          if (lr.status === 'synced') continue;
           const yeni = { ...(eski || { durum: 'Acik' }), ...d, id: lr.id,
-            ...(gonderildi ? {} : { _localStatus: lr.status || 'pending' }),
+            _localStatus: lr.status || 'pending',
             uygunsuzluk_no: eski?.uygunsuzluk_no || d.uygunsuzluk_no || 'Gönderilmedi' };
           liste = [yeni, ...liste.filter((x) => x.id !== lr.id)];
         }

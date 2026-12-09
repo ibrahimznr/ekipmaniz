@@ -31,7 +31,7 @@ ENTITY_PERMS: Dict[str, Dict[str, str]] = {
     "makineler":         {"coll": "makineler",         "view": "rapor_view",   "create": "rapor_create"},
     "iskele_bilesenleri":{"coll": "iskele_bilesenleri","view": "iskele_view",  "create": "iskele_create"},
     "cephe_iskeleleri":  {"coll": "cephe_iskeleleri",  "view": "cephe_view",   "create": "cephe_create"},
-    "metraj":            {"coll": "metraj_cetveli",    "view": "metraj_view",  "create": "metraj_create"},
+    "metraj":            {"coll": "metraj_cetvelleri", "view": "metraj_view",  "create": "metraj_create"},
     "gdraft":            {"coll": "gdraft",            "view": "gdraft_view",  "create": "gdraft_create"},
 }
 
@@ -200,7 +200,9 @@ REST_ENTITIES = MEK_ENTITIES | {"metraj_satirlar"}
 def _http_to_status(e: HTTPException) -> str:
     if e.status_code in (401, 403):
         return "forbidden"
-    if e.status_code == 409:
+    # Yalnızca çakışma kontrolünün 409'u (code=CONFLICT) "çakışma"dır; diğer 409'lar (ör. istemci
+    # kimliği başka kayıtta) "Benimkini kullan" ile de çözülemez → geçersiz.
+    if e.status_code == 409 and isinstance(e.detail, dict) and e.detail.get("code") == "CONFLICT":
         return "conflict"
     return "invalid"
 
@@ -256,7 +258,8 @@ async def _apply_mek(op: SyncOperation, user: dict) -> Dict[str, Any]:
             if not tid:
                 return {"op_id": op.op_id, "status": "invalid", "detail": "data.id zorunlu"}
             alanlar = set(TestKayitUpdate.model_fields)
-            doc = await mek_ncr_test.update_test_kayit(tid, TestKayitUpdate(**{k: v for k, v in data.items() if k in alanlar}), user)
+            doc = await mek_ncr_test.update_test_kayit(
+                tid, TestKayitUpdate(**{k: v for k, v in data.items() if k in alanlar}), user, base_updated_at=base)
             return {"op_id": op.op_id, "status": "ok", "detail": "updated", "server_doc": doc}
         return {"op_id": op.op_id, "status": "invalid", "detail": f"desteklenmeyen işlem: {op.entity}/{action}"}
     except HTTPException as e:

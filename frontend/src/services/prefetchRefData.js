@@ -13,8 +13,12 @@ const GROUPS = [
   { key: 'makineler',               url: '/api/makineler',                  label: 'Makineler' },
   { key: 'iskele_bilesenleri',      url: '/api/iskele-bilesenleri',         label: 'İskele Bileşenleri' },
   { key: 'cephe_iskeleleri',        url: '/api/cephe-iskeleleri',           label: 'Cephe İskeleleri' },
-  { key: 'raporlar_son',            url: '/api/raporlar',                   label: 'Son Raporlar', params: { skip: 0, limit: 200 } },
-  { key: 'metraj',                  url: '/api/metraj',                     label: 'Metraj' },
+  // Adres ve parametreler sayfaların cachedGet çağrılarıyla birebir aynı olmalı (önbellek anahtarı url+params):
+  // Raporlar sayfası {limit:'500'}, G-Draft / Mek. test formu parametresiz, Metraj sayfası '/api/metraj/' okur.
+  { key: 'raporlar_son',            url: '/api/raporlar',                   label: 'Son Raporlar', params: { limit: '500' } },
+  { key: 'raporlar_secim',          url: '/api/raporlar',                   label: 'Rapor seçim listesi' },
+  { key: 'metraj',                  url: '/api/metraj/',                    label: 'Metraj' },
+  { key: 'mek_test_sablonlar',      url: '/api/mek-test/sablonlar',         label: 'Test şablonları' },
   { key: 'gdraft',                  url: '/api/gdraft',                     label: 'G-Draft' },
   { key: 'duyurular',               url: '/api/duyurular',                  label: 'Duyurular' },
   { key: 'permissions',             url: '/api/auth/me/permissions',        label: 'Yetkilerim' },
@@ -29,6 +33,7 @@ const MEK_PROJE_GRUPLARI = [
   { key: 'mek_is_kalemleri', url: '/api/mek-imalat/is-kalemleri',  label: 'İmalat iş kalemleri' },
   { key: 'mek_imalat',       url: '/api/mek-imalat/kayitlar',      label: 'İmalat kayıtları' },
   { key: 'mek_ncr',          url: '/api/mek-ncr',                  label: 'Uygunsuzluklar' },
+  { key: 'mek_testler',      url: '/api/mek-test/kayitlar',        label: 'Test kayıtları' },
 ];
 const MEK_EN_FAZLA_PROJE = 10;
 
@@ -54,13 +59,19 @@ async function mekOnbellekle(results) {
   }
 }
 
-const LAST_PREFETCH_KEY = 'ekipmaniz_last_prefetch';
 const TTL_MINUTES = 30;
+// Son ön yükleme zamanı kullanıcı+firma bazında tutulur: A çıkıp B girince B'nin ön yüklemesi atlanmasın
+const LAST_PREFETCH_KEY_ESKI = 'ekipmaniz_last_prefetch';
+function sonOnYuklemeAnahtari() {
+  let u = null;
+  try { u = JSON.parse(localStorage.getItem('user') || 'null'); } catch { /* noop */ }
+  return `${LAST_PREFETCH_KEY_ESKI}:${u?.id || '-'}|${u?.firma_adi || '-'}`;
+}
 
 export async function prefetchAll({ force = false, onProgress = null } = {}) {
   // TTL check
   if (!force) {
-    const last = localStorage.getItem(LAST_PREFETCH_KEY);
+    const last = localStorage.getItem(sonOnYuklemeAnahtari());
     if (last) {
       const age = (Date.now() - parseInt(last, 10)) / 60000;
       if (age < TTL_MINUTES) return { skipped: true, reason: 'fresh' };
@@ -81,13 +92,14 @@ export async function prefetchAll({ force = false, onProgress = null } = {}) {
     }
   }
   await mekOnbellekle(results);
-  localStorage.setItem(LAST_PREFETCH_KEY, String(Date.now()));
+  localStorage.removeItem(LAST_PREFETCH_KEY_ESKI);
+  localStorage.setItem(sonOnYuklemeAnahtari(), String(Date.now()));
   localStorage.setItem('ekipmaniz_prefetch_results', JSON.stringify(results).slice(0, 20_000));
   return { skipped: false, results };
 }
 
 export async function getPrefetchSummary() {
-  const last = localStorage.getItem(LAST_PREFETCH_KEY);
+  const last = localStorage.getItem(sonOnYuklemeAnahtari());
   const results = (() => { try { return JSON.parse(localStorage.getItem('ekipmaniz_prefetch_results') || '[]'); } catch { return []; } })();
   const groupStatuses = [];
   for (const g of GROUPS) {

@@ -35,6 +35,8 @@ export default function BekleyenIslemler() {
   useEffect(() => { refresh(); }, [refresh]);
 
   const handleRetryAll = async () => {
+    const { basarisizlariTekrarDene } = await import('@/services/offlineDB');
+    await basarisizlariTekrarDene();
     toast.info('Senkronizasyon başlatıldı…');
     await triggerSync();
     setTimeout(refresh, 1200);

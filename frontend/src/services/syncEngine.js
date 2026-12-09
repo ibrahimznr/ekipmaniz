@@ -94,6 +94,40 @@ async function bekleyenDosyalariYukle(op, token) {
   return 'ok';
 }
 
+/**
+ * Yalnızca dosya yükleyen istemci işlemleri (sunucuya /sync/batch ile gitmez). Ör. rapor medyası:
+ * /upload/{rapor_id} raporun sunucuda olmasını ister, bu yüzden aynı raporun kuyruktaki
+ * oluşturma/güncelleme işlemi gönderildikten SONRA yüklenir.
+ */
+const YALNIZ_DOSYA = new Set(['rapor_medya']);
+const UST_KAYIT = { rapor_medya: { entity: 'raporlar', alan: 'rapor_id' } };
+
+async function yalnizDosyaIslemleri(token, oturumAyni) {
+  const now = Date.now();
+  const tumu = await getPendingOps();
+  const islemler = tumu.filter((op) => YALNIZ_DOSYA.has(op.entity) && op.status === 'pending' &&
+    (!op.next_retry_at || new Date(op.next_retry_at).getTime() <= now));
+  for (const op of islemler) {
+    if (!oturumAyni()) break;
+    const ust = UST_KAYIT[op.entity];
+    const ustId = op.data?.[ust.alan];
+    // Üst kayıt henüz gönderilmedi (ya da çakışmada bekliyor) → sonraki tura kalır
+    if (tumu.some((o) => o.entity === ust.entity && o.data?.id === ustId)) continue;
+    const sonuc = await bekleyenDosyalariYukle(op, token);
+    if (sonuc === 'ok') {
+      await removeOp(op.op_id);
+    } else if (sonuc === 'network') {
+      try { const { scheduleBackoff } = await import('./offlineDB'); await scheduleBackoff(op.op_id, 'dosya yüklenemedi (ağ)'); } catch {}
+    } else if (sonuc === '401') {
+      state.lastError = '401 — tekrar giriş gerekli';
+      oturumSuresiDoldu();
+      return;
+    } else {
+      await markFailed(op.op_id, sonuc.invalid, 'invalid');
+    }
+  }
+}
+
 async function runSync() {
   if (state.syncing) return;
   if (!state.online) return;
@@ -136,12 +170,14 @@ async function runSync() {
   // Çakışması çözülmemiş bir kayda ait sonraki işlemler de bekler; diğer kayıtlar gönderilmeye devam eder
   const cakismali = cakismaliKayitAnahtarlari(pending);
   const retryable = pending.filter((op) =>
-    (op.status === 'pending') &&
+    (op.status === 'pending') && !YALNIZ_DOSYA.has(op.entity) &&
     !(op.data?.id && cakismali.has(`${op.entity}|${op.data.id}`)) &&
     (!op.next_retry_at || new Date(op.next_retry_at).getTime() <= now)
   );
   if (retryable.length === 0) {
+    try { await yalnizDosyaIslemleri(token, oturumAyni); } catch { /* sonraki turda */ }
     state.syncing = false;
+    state.pendingCount = await countPendingOps();
     notify();
     return;
   }
@@ -211,21 +247,10 @@ async function runSync() {
         if (r.status === 'ok' || r.status === 'skipped') {
           await removeOp(r.op_id);
           try {
-            const { deleteLocalRecordsForOp, upsertLocalRecord } = await import('./offlineDB');
+            // Gönderilen kaydın yerel kopyası silinir: sunucu artık doğru kaynaktır. Kopyayı 'synced'
+            // olarak tutmak, sonradan başka yerde yapılan değişikliklerin üstüne eski veriyi yazıyordu.
+            const { deleteLocalRecordsForOp } = await import('./offlineDB');
             await deleteLocalRecordsForOp(r.op_id);
-            // server_doc'u readCache'e yansıt değil — basit tutalım; localRecords zaten temiz.
-            if (r.server_doc) {
-              // Gerçek sunucu değerlerini yerel kayıtlara yansıt
-              try {
-                await upsertLocalRecord({
-                  entity: batch.find((b) => b.op_id === r.op_id)?.entity,
-                  id: r.server_doc.id,
-                  data: { ...r.server_doc, _synced: true },
-                  op_id: r.op_id, status: 'synced',
-                });
-                // Yine de hemen sil; sadece UI bir refresh tetiklesin diye event at
-              } catch {}
-            }
           } catch { /* noop */ }
         } else {
           // conflict / forbidden / invalid / error → statüyü koru, retry yapma
@@ -235,6 +260,8 @@ async function runSync() {
         }
       }
     }
+    // Kayıtları gönderilen dosya işlemleri (ör. rapor fotoğrafları) şimdi yüklenir
+    if (oturumAyni()) await yalnizDosyaIslemleri(token, oturumAyni);
     state.lastSyncAt = new Date().toISOString();
     // Çakışma ekranı (CakismaCozucu) kendini açar
     if (cakismaVar && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('ekipmaniz:cakisma'));

@@ -145,6 +145,8 @@ async def _next_ncr_no(proje_id: str) -> str:
 @router.post("/mek-ncr")
 async def create_ncr(payload: NcrCreate, user: dict = Depends(get_current_user)):
     require_permission(user, "mek_ncr_create")
+    if not await db.projeler.find_one({"id": payload.proje_id}, {"_id": 1}):
+        raise HTTPException(404, "Proje bulunamadı")
     firma = await _project_firma(payload.proje_id)
     assert_same_firma(user, firma)
     yeni_id = str(uuid.uuid4())
@@ -247,7 +249,8 @@ async def update_ncr(
     require_permission(user, "mek_ncr_create")
     # Alan bazlı doğrulama
     allowed_durum = {"Acik", "Duzeltiliyor", "KontrolBekliyor", "Kapandi"}
-    allowed_onem = {"Dusuk", "Orta", "Yuksek", "Kritik"}
+    # Arayüzün kullandığı "IsGuvenligi"; "Kritik" eski kayıtlar için kabul edilmeye devam eder
+    allowed_onem = {"Dusuk", "Orta", "Yuksek", "IsGuvenligi", "Kritik"}
     if payload.durum is not None and payload.durum not in allowed_durum:
         raise HTTPException(400, f"Geçersiz durum. Kabul edilenler: {sorted(allowed_durum)}")
     if payload.onem is not None and payload.onem not in allowed_onem:
@@ -763,7 +766,10 @@ async def get_test_kayit(tid: str, user: dict = Depends(get_current_user)):
 
 
 @router.put("/mek-test/kayitlar/{tid}")
-async def update_test_kayit(tid: str, payload: TestKayitUpdate, user: dict = Depends(get_current_user)):
+async def update_test_kayit(
+    tid: str, payload: TestKayitUpdate, user: dict = Depends(get_current_user),
+    base_updated_at: Annotated[Optional[str], Query(description="Kaydın okunduğu andaki updated_at (çakışma kontrolü)")] = None,
+):
     require_permission(user, "mek_test_create")
     flt = {"id": tid, "is_deleted": {"$ne": True}}
     scope = _firma_scope(user)
@@ -772,6 +778,7 @@ async def update_test_kayit(tid: str, payload: TestKayitUpdate, user: dict = Dep
     existing = await db.mek_testler.find_one(flt)
     if not existing:
         raise HTTPException(404, "Test bulunamadı")
+    cakisma_kontrol(existing, base_updated_at)
     upd = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None}
     if "cevaplar" in upd:
         upd["cevaplar"] = [c if isinstance(c, dict) else c.model_dump() for c in upd["cevaplar"]]

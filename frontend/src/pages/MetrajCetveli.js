@@ -126,12 +126,14 @@ const MetrajCetveli = () => {
   const fetchCetvel = useCallback(async (cetvelId) => {
     setLoading(true);
     try {
-      const response = await api.get(`/metraj/${cetvelId}`);
-      setSelectedCetvel(response.data);
-      setSatirlar(response.data.satirlar || []);
+      // Çevrimdışı da açılabilsin (önbellek); kuyrukta bekleyen kaydedilmiş satırlar varsa onlar gösterilir
+      const response = await cachedGet(`/api/metraj/${cetvelId}`, { tekil: true });
+      const { yerelDegisikligiUygula } = await import('@/services/offlineDB');
+      const veri = await yerelDegisikligiUygula('metraj_satirlar', cetvelId, response.data);
+      setSelectedCetvel(veri);
+      setSatirlar(veri.satirlar || []);
     } catch (error) {
-      toast.error('Metraj cetveli yüklenemedi');
-      console.error(error);
+      toast.error(error?.code === 'CEVRIMDISI_YOK' ? error.message : 'Metraj cetveli yüklenemedi');
     } finally {
       setLoading(false);
     }

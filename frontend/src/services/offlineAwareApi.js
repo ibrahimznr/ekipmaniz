@@ -1,7 +1,7 @@
 // offlineAwareApi — tüm form POST/PUT/DELETE'leri bu modülden geçer.
 // Özellikler: online'da direkt istek, offline'da kuyruk, coalesce, base_updated_at, server_doc apply.
 import axios from 'axios';
-import { enqueueOp, refreshPendingCount, coalescePendingOps, addPendingFile } from './offlineDB';
+import { enqueueOp, refreshPendingCount, coalescePendingOps, addPendingFile, getPendingOps } from './offlineDB';
 import { triggerSync } from './syncEngine';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -83,6 +83,24 @@ export async function offlineAwareRequest({ method, url, data, entity, action, b
     try { await coalescePendingOps({ entity, record_id: data?.id }); } catch {}
     await refreshPendingCount();
     return { queued: true, op_id: op.op_id, status: 'queued' };
+  }
+
+  // Aynı kayıt için kuyrukta gönderilmemiş işlem varsa yeni yazma da kuyruğa girer: sırayı atlayıp
+  // doğrudan gönderilirse kuyruktaki eski işlem kendi değişikliğimizle çakışır (oluşturma
+  // kuyruktaysa düzenleme 404 alır). Birleştirilip sırayla gönderilir.
+  if (entity && action && data?.id) {
+    let bekleyen = false;
+    try {
+      bekleyen = (await getPendingOps()).some((o) => o.entity === entity && o.data?.id === data.id);
+    } catch { /* noop */ }
+    if (bekleyen) {
+      const op = await kuyruga();
+      await writeLocal(op.op_id);
+      try { await coalescePendingOps({ entity, record_id: data.id }); } catch {}
+      await refreshPendingCount();
+      setTimeout(triggerSync, 300);
+      return { queued: true, op_id: op.op_id, status: 'queued' };
+    }
   }
 
   try {

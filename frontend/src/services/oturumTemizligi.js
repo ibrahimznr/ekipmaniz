@@ -1,9 +1,10 @@
 /**
  * Oturum sonu temizliği — cihazda bir kullanıcının verisi bir sonrakine görünmesin.
  *
- * - cikisTemizligi:      "Çıkış Yap" → readCache, kullanıcının localRecords'u, /api dosya SW önbelleği,
- *                        dxf (pafta) önbelleği silinir. Kuyruk yalnızca kullanıcı "yine de çık ve sil"
- *                        dediyse silinir.
+ * - cikisTemizligi:      "Çıkış Yap" → readCache, /api dosya SW önbelleği, dxf (pafta) önbelleği silinir.
+ *                        Kuyruk ve kullanıcının localRecords'u yalnızca kullanıcı "yine de çık ve sil"
+ *                        dediyse silinir (kuyruk korunuyorsa bekleyen kayıtlar listelerde görünmeye devam
+ *                        etsin; localRecords kullanıcı+firmaya bağlı, başka kullanıcıya gösterilmez).
  * - girisSonrasiTemizlik: farklı bir kullanıcı giriş yaptıysa önceki kullanıcıların okuma önbelleği,
  *                        dosya ve pafta önbellekleri silinir (kuyruk ve yerel kayıtları korunur, onlara
  *                        görünmez ve gönderilmez — sahibi yeniden girince gönderilir).
@@ -34,9 +35,9 @@ async function swDosyaOnbelleginiSil() {
 export async function cikisTemizligi({ kuyruguSil = false } = {}) {
   const sahip = aktifSahip();
   const isler = [clearReadCache(), swDosyaOnbelleginiSil(), clearDxfCache()];
-  if (sahip) {
+  if (sahip && kuyruguSil) {
     isler.push(deleteLocalRecordsForUser(sahip.user_id));
-    if (kuyruguSil) isler.push(deleteQueueForUser(sahip.user_id));
+    isler.push(deleteQueueForUser(sahip.user_id));
   }
   await Promise.allSettled(isler);
   try { localStorage.removeItem(SON_KULLANICI); } catch { /* noop */ }
