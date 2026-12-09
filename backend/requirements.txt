@@ -21,7 +21,6 @@ distro==1.9.0
 dnspython==2.8.0
 ecdsa==0.19.2
 email-validator==2.3.0
-emergentintegrations==0.1.0
 et_xmlfile==2.0.0
 ezdxf==1.4.3
 fastapi==0.110.1
@@ -68,6 +67,7 @@ motor==3.3.1
 multidict==6.7.1
 mypy==2.0.0
 mypy_extensions==1.1.0
+nh3==0.3.8
 numpy==2.4.4
 oauthlib==3.3.1
 openai==1.99.9
