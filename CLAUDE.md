@@ -39,8 +39,8 @@ React 19 PWA (CRA + CRACO, Tailwind, shadcn/ui)  ──HTTP/JSON + Bearer JWT─
 | `frontend/src/i18n/locales/` | `tr.json`, `en.json` |
 | `frontend/plugins/` | Emergent'e özel CRACO eklentileri (visual-edits, health-check) — env ile kapalı |
 | `uploads/` | Yerel dosya deposu (backend `ROOT/uploads`; git'te değil, kişisel veri içerebilir) |
-| `memory/PRD.md` | Emergent dönemi ürün gereksinim/iş günlüğü |
-| `test_reports/`, `test_result.md`, `backend_test.py`, `tests/` (kök) | Emergent test ajanı çıktıları/eski scriptler |
+| `memory/PRD.md` | Emergent dönemi ürün gereksinim/iş günlüğü (yerelde; git'te değil) |
+| `test_reports/`, `test_result.md`, `backend_test.py`, `tests/` (kök) | Emergent test ajanı çıktıları/eski scriptler (yerelde; git'te değil) |
 | `.emergent/` | Emergent pod yapılandırması (cron vb.) — yerelde kullanılmaz; git'te değil (`.gitignore`) |
 
 ## Yerelde çalıştırma (Windows, PowerShell)

@@ -117,3 +117,9 @@ node_modules/
 /uploads/
 # Emergent platformu pod yapılandırması (yerelde kullanılmaz)
 /.emergent/
+# Emergent dönemi kalıntıları (test ajanı çıktıları, eski scriptler, PRD) — yerelde durur, git dışı
+/memory/
+/test_reports/
+/tests/
+/backend_test.py
+/test_result.md
