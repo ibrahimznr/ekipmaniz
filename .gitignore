@@ -115,3 +115,5 @@ node_modules/
 
 # Kullanıcı yüklemeleri (kişisel veri olabilir; git'e girmez)
 /uploads/
+# Emergent platformu pod yapılandırması (yerelde kullanılmaz)
+/.emergent/
