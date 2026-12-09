@@ -53,3 +53,50 @@ def normalize_cap(metin) -> str:
         kesir_y = _KARAKTER_KESIR.get(kesir, ("" if not tam else " ") + kesir)
         return f'{int(tam) if tam else ""}{kesir_y}"'
     return s
+
+
+# ------------------------------------------------------------------ sıralama
+
+# DN (nominal çap, mm) → inç karşılığı. Tabloda olmayan DN değerleri yaklaşık olarak DN/25,4 ile çevrilir.
+DN_INC = {
+    6: 0.125, 8: 0.25, 10: 0.375, 15: 0.5, 20: 0.75, 25: 1.0, 32: 1.25, 40: 1.5, 50: 2.0, 65: 2.5, 80: 3.0,
+    100: 4.0, 125: 5.0, 150: 6.0, 200: 8.0, 250: 10.0, 300: 12.0,
+}
+
+
+def cap_inc(cap) -> "float | None":
+    """Çapı inç değerine çevirir; büyükten küçüğe sıralama ve DN ↔ inç eşlemesi için tek ölçüt.
+
+      6" → 6 · 2½" → 2.5 · 1¼" → 1.25 · ½" → 0.5 · DN50 → 2 · DN65 → 2.5 · Ø110 → 110/25,4 (mm dış çap)
+    Tanınmayan ya da boş çap → None (sıralamada sona kalır).
+    """
+    s = normalize_cap(cap)
+    if not s:
+        return None
+    m = re.fullmatch(r"DN(\d+)", s)
+    if m:
+        dn = int(m.group(1))
+        return DN_INC.get(dn, round(dn / 25.4, 3))
+    m = re.fullmatch(r"Ø(\d+(?:\.\d+)?)", s)
+    if m:
+        return round(float(m.group(1)) / 25.4, 3)
+    if not s.endswith('"'):
+        return None
+    t = s[:-1]
+    for k, v in _KESIR_KARAKTER.items():
+        t = t.replace(k, f" {v}")
+    m = _INC_DESEN.fullmatch(" ".join(t.split()))
+    if not m:
+        return None
+    if m.group(4):
+        return float(m.group(4))
+    payda = int(m.group(3))
+    if payda == 0:
+        return None
+    return (int(m.group(1)) if m.group(1) else 0) + int(m.group(2)) / payda
+
+
+def cap_sira_anahtari(cap):
+    """sorted(..., key=cap_sira_anahtari): büyük çap önce, çapsız/tanınmayan en sonda (kendi içinde alfabetik)."""
+    inc = cap_inc(cap)
+    return (1, 0.0, normalize_cap(cap)) if inc is None else (0, -inc, "")

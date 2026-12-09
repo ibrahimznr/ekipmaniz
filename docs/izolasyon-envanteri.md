@@ -1,6 +1,6 @@
 # Firma izolasyonu — uç nokta envanteri
 
-Son güncelleme: 2026-12-09 (metraj listeleri/kalemleri/düzeltme geçmişi eklendi, eski cetvel yazma uçları kapatıldı; çapraz-firma testleri `tests/test_metraj_liste.py`, `tests/test_isolation_matrix.py`). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
+Son güncelleme: 2026-12-09 (metraj proje özeti, Excel/PDF ve Excel'den geri yükleme eklendi; metraj listeleri/kalemleri/düzeltme geçmişi eklendi, eski cetvel yazma uçları kapatıldı; çapraz-firma testleri `tests/test_metraj_liste.py`, `tests/test_isolation_matrix.py`). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
 sınıflandırıldı. Kural seti: CLAUDE.md → "Kalıcı kurallar" madde 1.
 
 Sütunlar:
@@ -292,6 +292,12 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | metraj_liste | `/api/metraj/listeler/{liste_id}/gecmis` | GET | ✔ | ✔ | – | ✅ | ✔ | listenin düzeltme geçmişi |
 | metraj_liste | `/api/metraj/listeler/{liste_id}/kalemler` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | kalem firması = liste firması; başka firmanın liste_id'si → 404 |
 | metraj_liste | `/api/metraj/listeler/{liste_id}/excel` | GET | ✔ | ✔ | – | ✅ | ✔ |  |
+| metraj_liste | `/api/metraj/listeler/{liste_id}/pdf` | GET | ✔ | ✔ | – | ✅ | – | başka firmanın liste_id'si → 404 (`tests/test_metraj_ozet.py`) |
+| metraj_liste | `/api/metraj/ozet` | GET | ✔ | ✔ | – | ✅ | – | `scoped_proje` + listeler `apply_firma_scope`; başka firmanın projesi → 404 (`tests/test_metraj_ozet.py`) |
+| metraj_liste | `/api/metraj/ozet/excel` | GET | ✔ | ✔ | – | ✅ | – | özetle aynı scope |
+| metraj_liste | `/api/metraj/ozet/pdf` | GET | ✔ | ✔ | – | ✅ | – | özetle aynı scope |
+| metraj_liste | `/api/metraj/excel-ice-aktar/onizle` | POST | ✔ | ✔ | – | ✅ | – | yalnız okur; dosyadaki kalem id'leri `apply_firma_scope` ile aranır, başka firmanınki "bulunamadı" uyarısı |
+| metraj_liste | `/api/metraj/excel-ice-aktar/uygula` | POST | ✔ | ✔ | ✔ | ✅ | – | `metraj_onay_create`; her satır düzeltme akışından (kalem scope + `require_write_firma`); başka firmanın kalemi atlanır |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}` | DELETE | ✔ | ✔ | ✔ | ✅ | ✔ | yalnız taslak listede, düzeltmesiz kalem |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}/duzelt` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | `metraj_onay_create`; sebep zorunlu; `metraj_duzeltmeleri`'ne yalnız ekleme |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}/geri-al` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | `metraj_onay_create`; geçmişe yeni kayıt |

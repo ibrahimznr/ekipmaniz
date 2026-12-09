@@ -12,6 +12,8 @@ Kurallar
   - Her düzeltme alan başına `metraj_duzeltmeleri`'ne bir kayıt yazar; sebep zorunlu (≥5 karakter).
   - Geri alma duzeltilmis_miktar'ı bir önceki değere döndürür ve geçmişe yeni kayıt olarak yazılır.
   - Onaylı listede herhangi bir değişiklik: durum → kontrolde, revizyon +1.
+  - Blok adedi değişikliği de sebep ister ve geçmişe liste düzeyinde (kalem_id=None, alan=blok_adedi) yazılır.
+  - Toplam = geçerli × (1 + fire) × blok adedi; proje özeti, Excel/PDF ve Excel'den geri yükleme: services/metraj_cikti.py
   - Çakışma: istemci kalemi okuduğu andaki `guncelleme_tarihi`'ni `base_updated_at` olarak gönderir;
     arada değiştiyse 409 + sunucudaki kalem (üzerine yazılmaz, kullanıcı seçer).
 """
@@ -20,14 +22,15 @@ import uuid
 from typing import Any, Dict, List, Optional
 from urllib.parse import quote
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from database import db
 from routers.auth import get_current_user
 from services.cakisma import cakisma_kontrol
-from services.metraj_cap import normalize_cap
+from services.metraj_cap import cap_sira_anahtari, normalize_cap
+from services.metraj_cikti import excel_olustur, excel_oku, farklari_bul, ozet_hesapla, pdf_olustur
 from services.metraj_liste import (
     BIRIMLER, BOLUM_ONERILERI, DURUMLAR, DUZELTILEBILIR, GUVENLER, KAYNAKLAR, MALZEME_ONERILERI, SEBEP_EN_AZ,
     SISTEMLER, VARSAYILAN_FIRE, cakisma_belgesi, geri_alinacak, kalem_hesapla, kullanici_adi, revizyon_uygula,
@@ -50,6 +53,7 @@ class ListeGirdi(BaseModel):
     baslik: str = Field(default="", max_length=200)
     aciklama: str = Field(default="", max_length=2000)
     varsayilan_fire_orani: float = Field(default=VARSAYILAN_FIRE, ge=0, le=100)
+    sebep: str = Field(default="", max_length=500)  # yalnızca güncellemede blok adedi değişirse zorunlu
 
 
 class DurumGirdi(BaseModel):
@@ -104,10 +108,10 @@ class GeriAlGirdi(BaseModel):
 
 # ------------------------------------------------------------------ yardımcılar
 
-def _sebep_kontrol(sebep: str) -> str:
+def _sebep_kontrol(sebep: str, ne: str = "Düzeltme sebebi zorunlu") -> str:
     s = (sebep or "").strip()
     if len(s) < SEBEP_EN_AZ:
-        raise HTTPException(422, f"Düzeltme sebebi zorunlu (en az {SEBEP_EN_AZ} karakter)")
+        raise HTTPException(422, f"{ne} (en az {SEBEP_EN_AZ} karakter)")
     return s
 
 
@@ -165,7 +169,7 @@ def _ozet(kalemler: List[dict], blok_adedi: int) -> List[dict]:
         g["gecerli"] += k["gecerli_miktar"]
         g["fire_dahil"] += k.get("fire_dahil") or 0.0
     out = []
-    for g in sorted(gruplar.values(), key=lambda x: (x["malzeme"], x["cap"])):
+    for g in sorted(gruplar.values(), key=lambda x: (x["malzeme"].casefold(), cap_sira_anahtari(x["cap"]))):
         g["gecerli"] = round(g["gecerli"], 3)
         g["fire_dahil"] = round(g["fire_dahil"], 3)
         g["toplam_blok"] = round(g["fire_dahil"] * (blok_adedi or 1), 3)
@@ -319,6 +323,15 @@ async def liste_guncelle(liste_id: str, body: ListeGirdi, user: dict = Depends(g
         if proje.get("firma_adi") != liste["firma_adi"]:
             raise HTTPException(400, "Liste başka bir firmanın projesine taşınamaz")
     require_write_firma(user, liste["firma_adi"])
+    eski_adet = int(liste.get("blok_adedi") or 1)
+    if body.blok_adedi != eski_adet:
+        sebep = _sebep_kontrol(body.sebep, "Blok adedi değişikliği için sebep zorunlu")
+        await db.metraj_duzeltmeleri.insert_one({
+            "id": str(uuid.uuid4()), "kalem_id": None, "liste_id": liste_id, "firma_adi": liste["firma_adi"],
+            "alan": "blok_adedi", "eski_deger": eski_adet, "yeni_deger": body.blok_adedi, "sebep": sebep,
+            "kullanici": user.get("id"), "kullanici_adi": kullanici_adi(user), "tarih": simdi(),
+            "islem_id": None, "geri_alinan_id": None,
+        })
     await db.metraj_listeleri.update_one({"id": liste_id}, {"$set": {
         "proje_id": body.proje_id, "blok_tipi": body.blok_tipi.strip(), "blok_adedi": body.blok_adedi,
         "sistem": body.sistem, "baslik": body.baslik.strip() or liste.get("baslik"), "aciklama": body.aciklama,
@@ -505,60 +518,147 @@ async def kalem_gecmisi(kalem_id: str, user: dict = Depends(get_current_user)):
             "geri_alinacak_deger": hedef.get("eski_deger") if hedef else None}
 
 
-# ------------------------------------------------------------------ Excel
+# ------------------------------------------------------------------ proje özeti, Excel, PDF
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _dosya(icerik: bytes, ad: str, tur: str) -> StreamingResponse:
+    return StreamingResponse(io.BytesIO(icerik), media_type=tur,
+                             headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(ad.replace(' ', '_'))}"})
+
+
+async def _cikti_verisi(listeler: List[dict]) -> tuple:
+    idler = [l["id"] for l in listeler]
+    kalemler = await db.metraj_kalemleri.find({"liste_id": {"$in": idler}}, {"_id": 0}).to_list(50000) if idler else []
+    gecmis = await db.metraj_duzeltmeleri.find({"liste_id": {"$in": idler}}, {"_id": 0}).to_list(50000) if idler else []
+    return kalemler, gecmis
+
+
+async def _proje_listeleri(proje_id: str, sistem: str, user: dict) -> tuple:
+    require_permission(user, "metraj_view")
+    if sistem not in SISTEMLER:
+        raise HTTPException(422, f"Sistem şunlardan biri olmalı: {', '.join(SISTEMLER)}")
+    proje = await scoped_proje(user, proje_id, {"_id": 0, "id": 1, "proje_adi": 1})
+    listeler = await db.metraj_listeleri.find(apply_firma_scope({"proje_id": proje_id, "sistem": sistem}, user),
+                                              {"_id": 0}).to_list(500)
+    return proje, listeler
+
+
+@router.get("/ozet")
+async def proje_ozeti(proje_id: str = Query(..., min_length=1), sistem: str = Query(...),
+                      user: dict = Depends(get_current_user)):
+    """Seçilen proje + sistemdeki bütün blok tiplerinin malzeme + çap bazında birleşik özeti."""
+    proje, listeler = await _proje_listeleri(proje_id, sistem, user)
+    kalemler, _ = await _cikti_verisi(listeler)
+    return {"proje_id": proje_id, "proje_adi": proje.get("proje_adi") or "", "sistem": sistem,
+            **ozet_hesapla(listeler, kalemler)}
+
+
+@router.get("/ozet/excel")
+async def proje_ozeti_excel(proje_id: str = Query(..., min_length=1), sistem: str = Query(...),
+                            user: dict = Depends(get_current_user)):
+    proje, listeler = await _proje_listeleri(proje_id, sistem, user)
+    kalemler, gecmis = await _cikti_verisi(listeler)
+    icerik = excel_olustur(proje.get("proje_adi") or "", sistem, listeler, kalemler, gecmis, kullanici_adi(user))
+    return _dosya(icerik, f"Metraj_{proje.get('proje_adi') or 'proje'}_{sistem}.xlsx", XLSX)
+
+
+@router.get("/ozet/pdf")
+async def proje_ozeti_pdf(proje_id: str = Query(..., min_length=1), sistem: str = Query(...),
+                          user: dict = Depends(get_current_user)):
+    proje, listeler = await _proje_listeleri(proje_id, sistem, user)
+    kalemler, gecmis = await _cikti_verisi(listeler)
+    icerik = pdf_olustur(proje.get("proje_adi") or "", sistem, listeler, kalemler, gecmis, kullanici_adi(user))
+    return _dosya(icerik, f"Metraj_{proje.get('proje_adi') or 'proje'}_{sistem}.pdf", "application/pdf")
+
 
 @router.get("/listeler/{liste_id}/excel")
 async def liste_excel(liste_id: str, user: dict = Depends(get_current_user)):
-    from openpyxl import Workbook
-    from openpyxl.styles import Alignment, Font, PatternFill
-    from openpyxl.utils import get_column_letter
+    """Tek liste için aynı biçim: bir blok sayfası + Özet (geri yüklenebilir)."""
+    require_permission(user, "metraj_view")
+    liste = await _liste(liste_id, user)
+    kalemler, gecmis = await _cikti_verisi([liste])
+    adlar = await _proje_adlari([liste.get("proje_id")])
+    icerik = excel_olustur(adlar.get(liste.get("proje_id"), ""), liste.get("sistem"), [liste], kalemler, gecmis,
+                           kullanici_adi(user))
+    return _dosya(icerik, f"Metraj_{liste.get('sistem')}_{liste.get('blok_tipi') or 'liste'}.xlsx", XLSX)
 
-    veri = await liste_getir(liste_id, user)
-    liste, kalemler = veri["liste"], veri["kalemler"]
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "Kalemler"
-    ws.append([liste.get("baslik") or "Metraj"])
-    ws["A1"].font = Font(bold=True, size=13)
-    ws.append([f"Proje: {liste.get('proje_adi') or '-'}   Blok tipi: {liste.get('blok_tipi') or '-'} "
-               f"(× {liste.get('blok_adedi') or 1})   Sistem: {liste.get('sistem')}   Durum: {liste.get('durum')}   "
-               f"Rev.{liste.get('revizyon', 0)}"])
-    ws.append(["Bu hesaplar plandan/manuel girişten çıkarılmıştır; imalat için onaylı pafta esastır."])
-    ws.append([])
-    basliklar = ["Bölüm", "Malzeme", "Çap", "Birim", "Proje", "Düzeltilmiş", "Geçerli", "Fire %", "Fire dahil",
-                 "Kaynak", "Güven", "Not"]
-    ws.append(basliklar)
-    for c in ws[5]:
-        c.font = Font(bold=True, color="FFFFFF")
-        c.fill = PatternFill("solid", fgColor="334155")
-        c.alignment = Alignment(horizontal="center")
-    sari = PatternFill("solid", fgColor="FEF3C7")
-    turuncu = PatternFill("solid", fgColor="FED7AA")
-    for k in kalemler:
-        ws.append([k.get("bolum"), k.get("malzeme"), k.get("cap"), k.get("birim"), k.get("proje_miktari"),
-                   k.get("duzeltilmis_miktar"), k.get("gecerli_miktar"), k.get("fire_orani"), k.get("fire_dahil"),
-                   k.get("kaynak"), k.get("guven"),
-                   ("İmalat ölçüsünü girin. " if k.get("guven") == "ölçülemez" else "") + (k.get("not") or "")])
-        satir = ws.max_row
-        if k.get("guven") == "ölçülemez":
-            for c in ws[satir]:
-                c.fill = turuncu
-        elif k.get("duzeltilmis_miktar") is not None:
-            for c in ws[satir]:
-                c.fill = sari
-    for i, gen in enumerate([18, 28, 10, 8, 11, 12, 11, 8, 12, 20, 11, 40], start=1):
-        ws.column_dimensions[get_column_letter(i)].width = gen
-    oz = wb.create_sheet("Özet")
-    oz.append(["Malzeme", "Çap", "Birim", "Geçerli", "Fire dahil", f"× {liste.get('blok_adedi') or 1} blok"])
-    for c in oz[1]:
-        c.font = Font(bold=True)
-    for g in veri["ozet"]:
-        oz.append([g["malzeme"], g["cap"], g["birim"], g["gecerli"], g["fire_dahil"], g["toplam_blok"]])
-    for i, gen in enumerate([28, 10, 8, 12, 12, 14], start=1):
-        oz.column_dimensions[get_column_letter(i)].width = gen
-    buf = io.BytesIO()
-    wb.save(buf)
-    buf.seek(0)
-    ad = f"Metraj_{liste.get('sistem')}_{liste.get('blok_tipi') or 'liste'}.xlsx".replace(" ", "_")
-    return StreamingResponse(buf, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                             headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(ad)}"})
+
+@router.get("/listeler/{liste_id}/pdf")
+async def liste_pdf(liste_id: str, user: dict = Depends(get_current_user)):
+    require_permission(user, "metraj_view")
+    liste = await _liste(liste_id, user)
+    kalemler, gecmis = await _cikti_verisi([liste])
+    adlar = await _proje_adlari([liste.get("proje_id")])
+    icerik = pdf_olustur(adlar.get(liste.get("proje_id"), ""), liste.get("sistem"), [liste], kalemler, gecmis,
+                         kullanici_adi(user))
+    return _dosya(icerik, f"Metraj_{liste.get('sistem')}_{liste.get('blok_tipi') or 'liste'}.pdf", "application/pdf")
+
+
+# ------------------------------------------------------------------ Excel'den geri yükleme
+
+EXCEL_EN_BUYUK = 10 * 1024 * 1024
+
+
+class IceAktarSatiri(BaseModel):
+    kalem_id: str = Field(min_length=1, max_length=64)
+    yeni: Optional[float] = Field(default=None, ge=0)
+    sebep: str = Field(default="", max_length=500)
+    guncelleme_tarihi: Optional[str] = None
+
+
+class IceAktarGirdi(BaseModel):
+    satirlar: List[IceAktarSatiri] = Field(min_length=1, max_length=2000)
+    toplu_sebep: str = Field(default="", max_length=500)
+
+
+@router.post("/excel-ice-aktar/onizle")
+async def excel_onizle(dosya: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    """İndirilen Excel'deki Düzeltilmiş farklarını kaydetmeden gösterir (eski → yeni); proje miktarı değişiklikleri uyarıdır."""
+    _onay_gerekli(user, "Excel'den düzeltme yüklemeyi")
+    icerik = await dosya.read(EXCEL_EN_BUYUK + 1)
+    if len(icerik) > EXCEL_EN_BUYUK:
+        raise HTTPException(413, "Dosya 10 MB'tan büyük olamaz")
+    try:
+        satirlar = excel_oku(icerik)
+    except Exception:  # noqa: BLE001 — bozuk / xlsx olmayan dosya
+        raise HTTPException(422, "Dosya okunamadı. Ekipmanİz'den indirilen .xlsx dosyasını yükleyin.")
+    if not satirlar:
+        raise HTTPException(422, "Dosyada kalem satırı bulunamadı. Ekipmanİz'den indirilen metraj Excel'ini yükleyin.")
+    idler = list({s["kalem_id"] for s in satirlar})
+    kalemler = {k["id"]: k async for k in db.metraj_kalemleri.find(apply_firma_scope({"id": {"$in": idler}}, user), {"_id": 0})}
+    liste_idler = list({k["liste_id"] for k in kalemler.values()})
+    listeler = {l["id"]: l async for l in db.metraj_listeleri.find(apply_firma_scope({"id": {"$in": liste_idler}}, user), {"_id": 0})}
+    kalemler = {i: k for i, k in kalemler.items() if k["liste_id"] in listeler}
+    return {"satir_sayisi": len(satirlar), **farklari_bul(satirlar, kalemler, listeler)}
+
+
+@router.post("/excel-ice-aktar/uygula")
+async def excel_uygula(body: IceAktarGirdi, user: dict = Depends(get_current_user)):
+    """Önizlemede onaylanan satırları düzeltme akışıyla kaydeder. Her satırda sebep zorunlu (satır sebebi ya da toplu sebep);
+    biri bile eksikse hiçbir şey kaydedilmez. Önizlemeden sonra değişmiş kalem çakışma olarak döner, üzerine yazılmaz."""
+    _onay_gerekli(user, "Excel'den düzeltme yüklemeyi")
+    toplu = (body.toplu_sebep or "").strip()
+    eksik = [s.kalem_id for s in body.satirlar if len((s.sebep or "").strip() or toplu) < SEBEP_EN_AZ]
+    if eksik:
+        raise HTTPException(422, {"message": f"{len(eksik)} satırda sebep eksik (en az {SEBEP_EN_AZ} karakter). "
+                                             "Hiçbir değişiklik kaydedilmedi.", "eksik": eksik})
+    uygulanan, cakisma, atlanan = [], [], []
+    for s in body.satirlar:
+        sebep = (s.sebep or "").strip() or toplu
+        try:
+            sonuc = await duzelt(s.kalem_id, DuzeltGirdi(duzeltilmis_miktar=s.yeni, sebep=sebep), user,
+                                 s.guncelleme_tarihi)
+            uygulanan.append({"kalem_id": s.kalem_id, "kalem": sonuc["kalem"]})
+        except HTTPException as e:
+            if e.status_code == 409:
+                cakisma.append({"kalem_id": s.kalem_id, "mesaj": "Önizlemeden sonra başka biri değiştirdi; kaydedilmedi"})
+            elif e.status_code == 404:
+                atlanan.append({"kalem_id": s.kalem_id, "mesaj": "Kalem bulunamadı"})
+            elif e.status_code == 422:
+                atlanan.append({"kalem_id": s.kalem_id, "mesaj": str(e.detail)})
+            else:
+                raise
+    return {"uygulanan": len(uygulanan), "kalemler": [u["kalem"] for u in uygulanan], "cakisma": cakisma,
+            "atlanan": atlanan}
