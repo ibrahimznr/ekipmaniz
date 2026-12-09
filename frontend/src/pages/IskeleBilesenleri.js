@@ -433,9 +433,9 @@ const IskeleBilesenleri = () => {
               {/* Filters */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium">Proje Filtresi</Label>
+                  <Label className="text-sm font-medium" htmlFor="isk-proje-filtresi">Proje Filtresi</Label>
                   <Select value={filters.proje_id} onValueChange={(value) => handleFilterChange('proje_id', value)}>
-                    <SelectTrigger>
+                    <SelectTrigger id="isk-proje-filtresi">
                       <SelectValue placeholder="Tüm Projeler" />
                     </SelectTrigger>
                     <SelectContent>
@@ -448,9 +448,9 @@ const IskeleBilesenleri = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium">Firma Filtresi</Label>
+                  <Label className="text-sm font-medium" htmlFor="isk-firma-filtresi">Firma Filtresi</Label>
                   <Select value={filters.firma_adi} onValueChange={(value) => handleFilterChange('firma_adi', value)}>
-                    <SelectTrigger>
+                    <SelectTrigger id="isk-firma-filtresi">
                       <SelectValue placeholder="Tüm Firmalar" />
                     </SelectTrigger>
                     <SelectContent>
@@ -463,9 +463,9 @@ const IskeleBilesenleri = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium">Uygunluk Filtresi</Label>
+                  <Label className="text-sm font-medium" htmlFor="isk-uygunluk-filtresi">Uygunluk Filtresi</Label>
                   <Select value={filters.uygunluk} onValueChange={(value) => handleFilterChange('uygunluk', value)}>
-                    <SelectTrigger>
+                    <SelectTrigger id="isk-uygunluk-filtresi">
                       <SelectValue placeholder="Tümü" />
                     </SelectTrigger>
                     <SelectContent>

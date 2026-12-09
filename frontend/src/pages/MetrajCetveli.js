@@ -53,6 +53,8 @@ import {
 import { toast } from 'sonner';
 import api from '@/utils/api';
 import { offlineAwareRequest } from '@/services/offlineAwareApi';
+import AltSayfa from '@/components/mobil/AltSayfa';
+import FormEylemCubugu from '@/components/mobil/FormEylemCubugu';
 import { downloadExcel } from '@/utils/fileDownload';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL;
@@ -102,6 +104,8 @@ const MetrajCetveli = () => {
   const [showEditCetvelModal, setShowEditCetvelModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deletingCetvelId, setDeletingCetvelId] = useState(null);
+  // Mobil: alttan açılan kalem düzenleme formundaki satırın sırası (null = kapalı)
+  const [duzenlenenKalem, setDuzenlenenKalem] = useState(null);
 
   // New cetvel form
   const [newCetvelForm, setNewCetvelForm] = useState({
@@ -211,6 +215,7 @@ const MetrajCetveli = () => {
       sira_no: satirlar.length + 1,
     };
     setSatirlar([...satirlar, newRow]);
+    return satirlar.length;
   };
 
   // Update row
@@ -334,7 +339,7 @@ const MetrajCetveli = () => {
       <div className="space-y-6" data-testid="metraj-cetveli-page">
         {/* Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             {selectedCetvel && (
               <Button
                 variant="ghost"
@@ -343,15 +348,15 @@ const MetrajCetveli = () => {
                   setSelectedCetvel(null);
                   setSatirlar([]);
                 }}
-                className="mr-2"
+                className="mr-2 max-md:mr-0 max-md:min-h-dokunma max-md:shrink-0 max-md:px-2 max-md:text-govde"
                 data-testid="back-to-list-btn"
               >
                 <ChevronLeft className="h-4 w-4 mr-1" />
                 Geri
               </Button>
             )}
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold text-gray-900 max-md:break-words max-md:text-xl">
                 {selectedCetvel ? selectedCetvel.baslik : 'Metraj Cetvelleri'}
               </h1>
               <p className="text-sm text-gray-500">
@@ -362,7 +367,7 @@ const MetrajCetveli = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-md:w-full max-md:[&>button]:min-h-dokunma max-md:[&>button]:flex-1">
             {selectedCetvel ? (
               <>
                 <Button
@@ -390,7 +395,7 @@ const MetrajCetveli = () => {
                 <Button
                   onClick={handleSaveAll}
                   disabled={saving}
-                  className="bg-green-600 hover:bg-green-700"
+                  className="bg-green-600 hover:bg-green-700 max-md:hidden"
                   data-testid="save-all-btn"
                 >
                   {saving ? (
@@ -440,28 +445,28 @@ const MetrajCetveli = () => {
                 {cetveller.map((cetvel) => (
                   <div
                     key={cetvel.id}
-                    className="p-4 hover:bg-gray-50 transition-colors cursor-pointer flex items-center justify-between"
+                    className="p-4 hover:bg-gray-50 transition-colors cursor-pointer flex items-center justify-between max-md:gap-2 max-md:p-3"
                     onClick={() => fetchCetvel(cetvel.id)}
                     data-testid={`cetvel-item-${cetvel.id}`}
                   >
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center">
+                    <div className="flex items-center gap-4 max-md:min-w-0 max-md:gap-3">
+                      <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center max-md:shrink-0">
                         <Calculator className="h-6 w-6 text-white" />
                       </div>
-                      <div>
-                        <h3 className="font-semibold text-gray-900">{cetvel.baslik}</h3>
+                      <div className="max-md:min-w-0">
+                        <h3 className="font-semibold text-gray-900 max-md:break-words">{cetvel.baslik}</h3>
                         <p className="text-sm text-gray-500">
                           {cetvel.satirlar?.length || 0} satır • {formatCurrency(cetvel.genel_toplam || 0)}
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-gray-400">
+                    <div className="flex items-center gap-2 max-md:shrink-0 max-md:gap-0">
+                      <span className="text-xs text-gray-400 max-md:text-ikincil max-md:text-gray-500">
                         {new Date(cetvel.updated_at || cetvel.created_at).toLocaleDateString('tr-TR')}
                       </span>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                          <Button variant="ghost" size="sm">
+                          <Button variant="ghost" size="sm" aria-label={`${cetvel.baslik} işlemleri`} className="max-md:min-h-dokunma max-md:min-w-dokunma">
                             <MoreVertical className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
@@ -498,7 +503,7 @@ const MetrajCetveli = () => {
           // Cetvel Detail / Editor View
           <div className="space-y-4">
             {/* Summary Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-md:grid-cols-2 max-md:gap-2 max-md:[&>div]:p-3">
               <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
@@ -538,8 +543,52 @@ const MetrajCetveli = () => {
               )}
             </div>
 
+            {/* Mobil: kalem kartları; dokununca alttan düzenleme formu açılır */}
+            <ul className="space-y-2 md:hidden" data-testid="metraj-kalem-kartlari">
+              {satirlar.length === 0 ? (
+                <li className="rounded-xl border border-dashed border-gray-300 bg-white p-6 text-center text-govde text-gray-500">
+                  Henüz kalem yok. Aşağıdaki "Kalem ekle" düğmesiyle başlayın.
+                </li>
+              ) : (
+                satirlar.map((row, index) => (
+                  <li key={row.id || index}>
+                    <button
+                      type="button"
+                      onClick={() => setDuzenlenenKalem(index)}
+                      className="flex w-full min-h-dokunma items-start gap-3 rounded-xl border border-gray-200 bg-white p-3 text-left shadow-sm active:bg-gray-50"
+                      data-testid={`metraj-kalem-${index}`}
+                    >
+                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gray-100 text-ikincil font-semibold text-gray-600">
+                        {index + 1}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words text-govde font-semibold text-gray-900">
+                          {row.malzeme_adi || <span className="font-normal italic text-gray-500">Adsız kalem</span>}
+                        </span>
+                        <span className="mt-0.5 block text-ikincil text-gray-600">
+                          {row.poz_no ? `${row.poz_no} · ` : ''}
+                          {(parseFloat(row.miktar) || 0).toLocaleString('tr-TR')} {row.birim || 'Adet'}
+                          {' × '}
+                          {formatCurrency(parseFloat(row.birim_fiyat) || 0)}
+                        </span>
+                        {row.aciklama ? (
+                          <span className="mt-0.5 block truncate text-ikincil text-gray-500">{row.aciklama}</span>
+                        ) : null}
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="block text-govde font-bold text-green-700">{formatCurrency(row.toplam || 0)}</span>
+                        {row.toplam_agirlik !== null && row.toplam_agirlik !== undefined ? (
+                          <span className="block text-ikincil text-amber-700">{Number(row.toplam_agirlik).toLocaleString('tr-TR')} kg</span>
+                        ) : null}
+                      </span>
+                    </button>
+                  </li>
+                ))
+              )}
+            </ul>
+
             {/* Table */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden max-md:hidden">
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
@@ -716,8 +765,125 @@ const MetrajCetveli = () => {
                 </div>
               )}
             </div>
+            {/* Mobil: genel toplam + altta sabit eylem çubuğu */}
+            {satirlar.length > 0 && (
+              <div className="flex items-center justify-between rounded-xl border-2 border-blue-200 bg-blue-50 p-3 md:hidden">
+                <span className="text-govde font-semibold text-blue-800">Genel toplam</span>
+                <span className="text-right">
+                  <span className="block text-lg font-bold text-green-700" data-testid="genel-toplam-mobil">{formatCurrency(genelToplam)}</span>
+                  {hasAgirlik && (
+                    <span className="block text-ikincil font-semibold text-amber-700">{genelAgirlik.toLocaleString('tr-TR')} kg</span>
+                  )}
+                </span>
+              </div>
+            )}
+            <FormEylemCubugu className="md:hidden">
+              <Button
+                variant="outline"
+                onClick={() => setDuzenlenenKalem(handleAddRow())}
+                className="min-h-dokunma border-dashed text-govde"
+                data-testid="add-row-btn-mobil"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Kalem ekle
+              </Button>
+              <Button
+                onClick={handleSaveAll}
+                disabled={saving}
+                className="min-h-dokunma bg-green-600 text-govde hover:bg-green-700"
+                data-testid="save-all-btn-mobil"
+              >
+                {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                Kaydet
+              </Button>
+            </FormEylemCubugu>
           </div>
         )}
+
+        {/* Mobil kalem düzenleme (alt sayfa) */}
+        <AltSayfa
+          acik={duzenlenenKalem !== null && !!satirlar[duzenlenenKalem]}
+          kapat={() => setDuzenlenenKalem(null)}
+          baslik={duzenlenenKalem !== null ? `Kalem ${duzenlenenKalem + 1}` : 'Kalem'}
+          aciklama="Değişiklikler listeye hemen yansır; sunucuya göndermek için Kaydet'e basın."
+          testId="metraj-kalem-duzenle"
+        >
+          {duzenlenenKalem !== null && satirlar[duzenlenenKalem] ? (() => {
+            const i = duzenlenenKalem;
+            const row = satirlar[i];
+            const alan = 'h-12 text-base';
+            return (
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <Label htmlFor="kalem-malzeme" className="text-govde">Malzeme adı</Label>
+                  <Input id="kalem-malzeme" className={alan} value={row.malzeme_adi || ''} placeholder="Malzeme adı"
+                    onChange={(e) => handleUpdateRow(i, 'malzeme_adi', e.target.value)} />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="kalem-poz" className="text-govde">Poz no</Label>
+                    <Input id="kalem-poz" className={alan} value={row.poz_no || ''} placeholder="P-001"
+                      onChange={(e) => handleUpdateRow(i, 'poz_no', e.target.value)} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="kalem-birim" className="text-govde">Birim</Label>
+                    <Select value={row.birim || 'Adet'} onValueChange={(v) => handleUpdateRow(i, 'birim', v)}>
+                      <SelectTrigger id="kalem-birim" className={alan}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {BIRIM_OPTIONS.map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value} className="min-h-dokunma text-base">{opt.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="kalem-miktar" className="text-govde">Miktar</Label>
+                    <Input id="kalem-miktar" type="number" inputMode="decimal" min="0" step="0.01" className={alan}
+                      value={row.miktar || ''} placeholder="0"
+                      onChange={(e) => handleUpdateRow(i, 'miktar', parseFloat(e.target.value) || 0)} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="kalem-fiyat" className="text-govde">Birim fiyat (₺)</Label>
+                    <Input id="kalem-fiyat" type="number" inputMode="decimal" min="0" step="0.01" className={alan}
+                      value={row.birim_fiyat || ''} placeholder="0,00"
+                      onChange={(e) => handleUpdateRow(i, 'birim_fiyat', parseFloat(e.target.value) || 0)} />
+                  </div>
+                  <div className="col-span-2 space-y-1">
+                    <Label htmlFor="kalem-agirlik" className="text-govde">Birim ağırlık (kg, isteğe bağlı)</Label>
+                    <Input id="kalem-agirlik" type="number" inputMode="decimal" min="0" step="0.01" className={alan}
+                      value={row.birim_agirlik ?? ''} placeholder="—"
+                      onChange={(e) => handleUpdateRow(i, 'birim_agirlik', e.target.value === '' ? null : parseFloat(e.target.value))} />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="kalem-aciklama" className="text-govde">Açıklama</Label>
+                  <Input id="kalem-aciklama" className={alan} value={row.aciklama || ''} placeholder="Açıklama"
+                    onChange={(e) => handleUpdateRow(i, 'aciklama', e.target.value)} />
+                </div>
+                <div className="flex items-center justify-between rounded-lg bg-green-50 px-3 py-2">
+                  <span className="text-govde text-gray-700">Kalem toplamı</span>
+                  <span className="text-lg font-bold text-green-700">{formatCurrency(row.toplam || 0)}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <Button variant="outline" className="min-h-dokunma text-govde"
+                    onClick={() => { handleDuplicateRow(i); setDuzenlenenKalem(satirlar.length); }}>
+                    <Copy className="h-4 w-4 mr-2" />
+                    Kopyala
+                  </Button>
+                  <Button variant="outline" className="min-h-dokunma text-govde text-red-600"
+                    onClick={() => { setDuzenlenenKalem(null); handleDeleteRow(i); }}>
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Sil
+                  </Button>
+                  <Button className="col-span-2 min-h-dokunma bg-blue-600 text-govde hover:bg-blue-700"
+                    onClick={() => setDuzenlenenKalem(null)} data-testid="metraj-kalem-tamam">
+                    Tamam
+                  </Button>
+                </div>
+              </div>
+            );
+          })() : null}
+        </AltSayfa>
 
         {/* New Cetvel Modal */}
         <Dialog open={showNewCetvelModal} onOpenChange={setShowNewCetvelModal}>

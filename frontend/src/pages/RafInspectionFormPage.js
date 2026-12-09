@@ -12,7 +12,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { Save, Plus, Trash2, ArrowLeft } from 'lucide-react';
+import { Save, Plus, Trash2, ArrowLeft, ChevronRight } from 'lucide-react';
+import AltSayfa from '@/components/mobil/AltSayfa';
+import FormEylemCubugu from '@/components/mobil/FormEylemCubugu';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/raf-inspections`;
 const RISK_META = [
@@ -60,6 +62,7 @@ export default function RafInspectionFormPage() {
 
   const [tab, setTab] = useState('tech');
   const [saving, setSaving] = useState(false);
+  const [acikSatir, setAcikSatir] = useState(null); // mobil: düzenlenen kontrol satırı
   const [projeler, setProjeler] = useState([]);
   const [existingSketch, setExistingSketch] = useState(''); // Kaydedilmiş PNG (bg olarak)
   const [form, setForm] = useState({
@@ -135,6 +138,7 @@ export default function RafInspectionFormPage() {
     });
   };
   const addRow = () => setForm((f) => ({ ...f, entries: [...f.entries, emptyEntry()] }));
+  const addRowMobil = () => { setAcikSatir(form.entries.length); addRow(); };
   const removeRow = (idx) => setForm((f) => ({ ...f, entries: f.entries.filter((_, i) => i !== idx) }));
 
   const captureSketch = async () => {
@@ -180,11 +184,11 @@ export default function RafInspectionFormPage() {
 
   return (
     <Layout>
-      <div className="max-w-7xl mx-auto p-4 space-y-4">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/raf-kontrol')}><ArrowLeft className="h-4 w-4 mr-1" /> Geri</Button>
-          <h1 className="text-xl font-bold flex-1">Endüstriyel Raf Periyodik Kontrol — {id && id !== 'yeni' ? 'Düzenle' : 'Yeni'}</h1>
-          <Button onClick={handleSave} disabled={saving} className="gap-2" data-testid="save-raf-btn">
+      <div className="max-w-7xl mx-auto p-4 space-y-4 max-md:px-0 max-md:pt-0">
+        <div className="flex items-center gap-3 max-md:gap-1">
+          <Button variant="ghost" size="sm" onClick={() => navigate('/raf-kontrol')} className="max-md:shrink-0 max-md:px-2"><ArrowLeft className="h-4 w-4 mr-1" /> Geri</Button>
+          <h1 className="text-xl font-bold flex-1 max-md:text-lg max-md:leading-tight">Endüstriyel Raf Periyodik Kontrol — {id && id !== 'yeni' ? 'Düzenle' : 'Yeni'}</h1>
+          <Button onClick={handleSave} disabled={saving} className="gap-2 max-md:hidden" data-testid="save-raf-btn">
             <Save className="h-4 w-4" /> {saving ? 'Kaydediliyor…' : 'Kaydet'}
           </Button>
         </div>
@@ -193,9 +197,9 @@ export default function RafInspectionFormPage() {
         <Card>
           <CardContent className="pt-4 grid grid-cols-1 md:grid-cols-5 gap-3">
             <div>
-              <Label>Proje *</Label>
+              <Label htmlFor="raf-proje">Proje *</Label>
               <Select value={form.project_id || ''} onValueChange={handleProjeChange}>
-                <SelectTrigger data-testid="raf-proje-select">
+                <SelectTrigger id="raf-proje" data-testid="raf-proje-select">
                   <SelectValue placeholder={projeler.length ? 'Proje seç...' : 'Proje yok'} />
                 </SelectTrigger>
                 <SelectContent>
@@ -208,20 +212,20 @@ export default function RafInspectionFormPage() {
               </Select>
             </div>
             <div>
-              <Label>Firma</Label>
-              <Input
+              <Label htmlFor="raf-firma-2">Firma</Label>
+              <Input id="raf-firma-2"
                 value={form.firma_adi || ''}
                 onChange={(e) => setForm({ ...form, firma_adi: e.target.value })}
                 placeholder={form.project_id ? 'Projeden otomatik' : 'Elle girin'}
                 data-testid="raf-firma"
               />
             </div>
-            <div><Label>Kontrolör</Label><Input value={form.inspector_adi || ''} onChange={(e) => setForm({ ...form, inspector_adi: e.target.value })} data-testid="raf-kontrolor" /></div>
-            <div><Label>Tarih</Label><Input type="date" value={form.inspection_date || ''} onChange={(e) => setForm({ ...form, inspection_date: e.target.value })} data-testid="raf-tarih" /></div>
+            <div><Label htmlFor="raf-kontrolor-2">Kontrolör</Label><Input id="raf-kontrolor-2" value={form.inspector_adi || ''} onChange={(e) => setForm({ ...form, inspector_adi: e.target.value })} data-testid="raf-kontrolor" /></div>
+            <div><Label htmlFor="raf-tarih-2">Tarih</Label><Input id="raf-tarih-2" type="date" value={form.inspection_date || ''} onChange={(e) => setForm({ ...form, inspection_date: e.target.value })} data-testid="raf-tarih" /></div>
             <div>
-              <Label>Durum</Label>
+              <Label htmlFor="raf-durum">Durum</Label>
               <Select value={form.status || 'Uygun'} onValueChange={(v) => setForm({ ...form, status: v })}>
-                <SelectTrigger data-testid="raf-durum-select">
+                <SelectTrigger id="raf-durum" data-testid="raf-durum-select">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -234,9 +238,9 @@ export default function RafInspectionFormPage() {
         </Card>
 
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList>
-            <TabsTrigger value="tech" data-testid="tab-tech">Teknik Özellikler & Yerleşim Şeması</TabsTrigger>
-            <TabsTrigger value="checklist" data-testid="tab-checklist">Periyodik Kontrol Listesi</TabsTrigger>
+          <TabsList className="max-md:grid max-md:w-full max-md:grid-cols-2">
+            <TabsTrigger value="tech" data-testid="tab-tech"><span className="max-md:hidden">Teknik Özellikler & Yerleşim Şeması</span><span className="md:hidden">Teknik & Kroki</span></TabsTrigger>
+            <TabsTrigger value="checklist" data-testid="tab-checklist"><span className="max-md:hidden">Periyodik Kontrol Listesi</span><span className="md:hidden">Kontrol Listesi</span></TabsTrigger>
           </TabsList>
 
           {/* ─── Teknik Özellikler + Kroki ─── */}
@@ -246,18 +250,18 @@ export default function RafInspectionFormPage() {
               <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
                 <div className="space-y-3">
                   {TECH_FIELDS_LEFT.map((f) => (
-                    <div key={f.k} className="grid grid-cols-[180px_1fr_60px] items-center gap-2">
-                      <Label className="text-sm text-gray-700">{f.l}</Label>
-                      <Input value={form.technical_specs?.[f.k] ?? ''} onChange={(e) => setTech(f.k, e.target.value)} data-testid={`tech-${f.k}`} />
+                    <div key={f.k} className="grid grid-cols-[180px_1fr_60px] items-center gap-2 max-md:grid-cols-[minmax(0,1fr)_6.5rem_2.5rem]">
+                      <Label htmlFor={`tech-${f.k}`} className="text-sm text-gray-700">{f.l}</Label>
+                      <Input id={`tech-${f.k}`} value={form.technical_specs?.[f.k] ?? ''} onChange={(e) => setTech(f.k, e.target.value)} data-testid={`tech-${f.k}`} />
                       <span className="text-xs text-gray-500">{f.u}</span>
                     </div>
                   ))}
                 </div>
                 <div className="space-y-3">
                   {TECH_FIELDS_RIGHT.map((f) => (
-                    <div key={f.k} className="grid grid-cols-[180px_1fr_60px] items-center gap-2">
-                      <Label className="text-sm text-gray-700">{f.l}</Label>
-                      <Input value={form.technical_specs?.[f.k] ?? ''} onChange={(e) => setTech(f.k, e.target.value)} data-testid={`tech-${f.k}`} />
+                    <div key={f.k} className="grid grid-cols-[180px_1fr_60px] items-center gap-2 max-md:grid-cols-[minmax(0,1fr)_6.5rem_2.5rem]">
+                      <Label htmlFor={`tech-${f.k}`} className="text-sm text-gray-700">{f.l}</Label>
+                      <Input id={`tech-${f.k}`} value={form.technical_specs?.[f.k] ?? ''} onChange={(e) => setTech(f.k, e.target.value)} data-testid={`tech-${f.k}`} />
                       <span className="text-xs text-gray-500">{f.u}</span>
                     </div>
                   ))}
@@ -271,8 +275,8 @@ export default function RafInspectionFormPage() {
                     {TECH_SECTIONS.map((s) => (
                       <div key={s.k} className="grid grid-cols-[80px_1fr_1fr] items-center gap-2 py-1">
                         <Label className="text-sm">{s.l}</Label>
-                        <Input placeholder="/" value={form.technical_specs?.[s.xk] ?? ''} onChange={(e) => setTech(s.xk, e.target.value)} data-testid={`tech-${s.xk}`} />
-                        <Input placeholder="/" value={form.technical_specs?.[s.yk] ?? ''} onChange={(e) => setTech(s.yk, e.target.value)} data-testid={`tech-${s.yk}`} />
+                        <Input placeholder="/" aria-label={`${s.l} genişlik (cm)`} value={form.technical_specs?.[s.xk] ?? ''} onChange={(e) => setTech(s.xk, e.target.value)} data-testid={`tech-${s.xk}`} />
+                        <Input placeholder="/" aria-label={`${s.l} derinlik (cm)`} value={form.technical_specs?.[s.yk] ?? ''} onChange={(e) => setTech(s.yk, e.target.value)} data-testid={`tech-${s.yk}`} />
                       </div>
                     ))}
                   </div>
@@ -285,7 +289,7 @@ export default function RafInspectionFormPage() {
                 <CardTitle className="text-base">Yerleşim Şeması (Kroki)</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-3">
+                <div className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-3 [&>*]:min-w-0">
                   <RafSketchCanvas
                     ref={sketchRef}
                     width={960}
@@ -328,12 +332,33 @@ export default function RafInspectionFormPage() {
           {/* ─── Kontrol Listesi ─── */}
           <TabsContent value="checklist" forceMount className="data-[state=inactive]:hidden">
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle className="text-base">Kontrol Satırları — İpucu: Kutuyu <b>işaretli</b> bırakmak <b>UYGUN</b> anlamına gelir. Kusur varsa işareti kaldırın.</CardTitle>
-                <Button size="sm" onClick={addRow} className="gap-1" data-testid="add-row-btn"><Plus className="h-4 w-4" /> Satır Ekle</Button>
+              <CardHeader className="flex flex-row items-center justify-between max-md:flex-col max-md:items-stretch max-md:gap-2 max-md:px-3">
+                <CardTitle className="text-base">Kontrol Satırları<span className="max-md:hidden"> — İpucu: Kutuyu <b>işaretli</b> bırakmak <b>UYGUN</b> anlamına gelir. Kusur varsa işareti kaldırın.</span></CardTitle>
+                <Button size="sm" onClick={addRow} className="gap-1 max-md:hidden" data-testid="add-row-btn"><Plus className="h-4 w-4" /> Satır Ekle</Button>
+                <Button size="sm" onClick={addRowMobil} className="gap-1 md:hidden" data-testid="add-row-btn-mobil"><Plus className="h-4 w-4" /> Raf ekle</Button>
               </CardHeader>
-              <CardContent>
-                <div className="overflow-x-auto">
+              <CardContent className="max-md:px-3">
+                {/* Mobil: raf kartları */}
+                <ul className="space-y-2 md:hidden" data-testid="raf-satir-kartlari">
+                  {form.entries.map((e, idx) => {
+                    const risk = RISK_META[e.risk_level] || RISK_META[0];
+                    return (
+                      <li key={idx}>
+                        <button type="button" onClick={() => setAcikSatir(idx)} data-testid={`raf-satir-${idx}`}
+                          className="flex w-full min-h-dokunma items-center gap-3 rounded-xl border bg-white p-3 text-left active:bg-gray-50">
+                          <span className={`h-8 w-2 shrink-0 rounded-full ${risk.cls.split(' ')[0]}`} aria-hidden="true" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-govde font-semibold">Raf {e.rack_no || `#${idx + 1}`}</span>
+                            <span className="block truncate text-ikincil text-gray-600">{e.description || '—'}</span>
+                          </span>
+                          <span className={`shrink-0 rounded-full px-2.5 py-1 text-ikincil font-bold ${risk.bg}`}>{risk.label}</span>
+                          <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="overflow-x-auto max-md:hidden">
                   <table className="w-full text-xs border-collapse">
                     <thead>
                       <tr className="bg-gray-100">
@@ -373,6 +398,7 @@ export default function RafInspectionFormPage() {
                                     key={r.lv}
                                     onClick={() => updateEntry(idx, { risk_level: r.lv })}
                                     title={r.label}
+                                    aria-label={`Risk: ${r.label}`}
                                     data-testid={`row-${idx}-risk-${r.lv}`}
                                     className={`w-5 h-5 rounded ${r.cls} ${e.risk_level === r.lv ? 'ring-2 ring-black' : 'opacity-50'}`}
                                   />
@@ -383,7 +409,7 @@ export default function RafInspectionFormPage() {
                               <Textarea rows={1} className="min-h-[28px] text-xs resize-none" value={e.description || ''} onChange={(ev) => updateEntry(idx, { description: ev.target.value })} />
                             </td>
                             <td className="border p-1 text-center">
-                              <Button size="icon" variant="ghost" onClick={() => removeRow(idx)} data-testid={`row-del-${idx}`}><Trash2 className="h-4 w-4 text-red-500" /></Button>
+                              <Button size="icon" variant="ghost" aria-label="Satırı sil" onClick={() => removeRow(idx)} data-testid={`row-del-${idx}`}><Trash2 className="h-4 w-4 text-red-500" /></Button>
                             </td>
                           </tr>
                         );
@@ -395,7 +421,73 @@ export default function RafInspectionFormPage() {
             </Card>
           </TabsContent>
         </Tabs>
+
+        <FormEylemCubugu className="md:hidden">
+          <Button variant="outline" onClick={() => navigate('/raf-kontrol')} className="min-h-dokunma text-govde">İptal</Button>
+          <Button onClick={handleSave} disabled={saving} className="min-h-dokunma gap-2 text-govde" data-testid="save-raf-btn-mobil">
+            <Save className="h-4 w-4" /> {saving ? 'Kaydediliyor…' : 'Kaydet'}
+          </Button>
+        </FormEylemCubugu>
       </div>
+
+      {/* Mobil: raf kontrol satırı düzenleme */}
+      <AltSayfa
+        acik={acikSatir !== null && !!form.entries[acikSatir]}
+        kapat={() => setAcikSatir(null)}
+        baslik={acikSatir !== null ? `Raf ${form.entries[acikSatir]?.rack_no || `#${acikSatir + 1}`}` : 'Raf'}
+        aciklama="Kusur işaretlendikçe risk ve açıklama otomatik güncellenir."
+        testId="raf-satir-duzenle"
+      >
+        {acikSatir !== null && form.entries[acikSatir] ? (() => {
+          const idx = acikSatir;
+          const e = form.entries[idx];
+          const kusurlar = [
+            ['has_column_deformation', 'Kolon deformasyonu'],
+            ['has_traverse_deflection', 'Travers sehimi'],
+            ['has_traverse_deformation', 'Travers deformasyonu'],
+            ['has_horizontal_bracing_issue', 'Yatay kuşak'],
+            ['has_diagonal_bracing_issue', 'Çapraz kuşak'],
+            ['has_safety_pin_issue', 'Güvenlik pimi'],
+          ];
+          return (
+            <div className="space-y-3">
+              <div className="space-y-1"><Label htmlFor="raf-no" className="text-govde">Raf no</Label>
+                <Input id="raf-no" className="h-12 text-base" value={e.rack_no} onChange={(ev) => updateEntry(idx, { rack_no: ev.target.value })} /></div>
+              <fieldset className="divide-y rounded-xl border">
+                <legend className="sr-only">Kontrol kriterleri</legend>
+                {kusurlar.map(([k, label]) => (
+                  <div key={k} className="flex items-center justify-between gap-2 px-3 py-1.5">
+                    <span className="text-govde">{label}</span>
+                    <div className="flex shrink-0 gap-1" role="group" aria-label={label}>
+                      <button type="button" aria-pressed={!e[k]} onClick={() => updateEntry(idx, { [k]: false })}
+                        className={`min-h-dokunma min-w-[64px] rounded-lg border px-3 text-govde font-semibold ${!e[k] ? 'border-green-600 bg-green-600 text-white' : 'bg-white text-gray-700'}`}>Uygun</button>
+                      <button type="button" aria-pressed={!!e[k]} onClick={() => updateEntry(idx, { [k]: true })}
+                        className={`min-h-dokunma min-w-[64px] rounded-lg border px-3 text-govde font-semibold ${e[k] ? 'border-red-600 bg-red-600 text-white' : 'bg-white text-gray-700'}`}>Kusur</button>
+                    </div>
+                  </div>
+                ))}
+              </fieldset>
+              <div className="space-y-1">
+                <span className="text-govde font-medium">Risk</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {RISK_META.map((r) => (
+                    <button key={r.lv} type="button" aria-pressed={e.risk_level === r.lv} onClick={() => updateEntry(idx, { risk_level: r.lv })}
+                      className={`min-h-dokunma rounded-lg text-govde font-bold ${r.cls} ${e.risk_level === r.lv ? 'ring-4 ring-gray-900 ring-offset-1' : 'opacity-60'}`}>{r.label}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-1"><Label htmlFor="raf-aciklama" className="text-govde">Açıklama</Label>
+                <Textarea id="raf-aciklama" rows={2} className="text-base" value={e.description || ''} onChange={(ev) => updateEntry(idx, { description: ev.target.value })} /></div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="outline" className="min-h-dokunma text-govde text-red-600" onClick={() => { setAcikSatir(null); removeRow(idx); }}>
+                  <Trash2 className="h-4 w-4 mr-2" />Sil
+                </Button>
+                <Button className="min-h-dokunma text-govde" onClick={() => setAcikSatir(null)} data-testid="raf-satir-tamam">Tamam</Button>
+              </div>
+            </div>
+          );
+        })() : null}
+      </AltSayfa>
     </Layout>
   );
 }

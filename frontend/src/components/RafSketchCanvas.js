@@ -324,6 +324,8 @@ const RafSketchCanvas = forwardRef(({ width = 1000, height = 460, backgroundImag
       size="sm"
       onClick={() => setTool(id)}
       title={title}
+      aria-label={title}
+      aria-pressed={tool === id}
       data-testid={testid}
       className="h-8 w-8 p-0"
     >
@@ -335,7 +337,7 @@ const RafSketchCanvas = forwardRef(({ width = 1000, height = 460, backgroundImag
     <div className="w-full">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2 bg-gray-50 border border-b-0 rounded-t px-2 py-2">
-        <div className="flex gap-1">
+        <div className="flex gap-1 max-md:flex-wrap">
           <ToolBtn id="free" title="Serbest Çizim" icon={Pencil} testid="tool-free" />
           <ToolBtn id="line" title="Düz Çizgi" icon={Minus} testid="tool-line" />
           <ToolBtn id="rect" title="Dikdörtgen / Kare" icon={Square} testid="tool-rect" />
@@ -348,18 +350,18 @@ const RafSketchCanvas = forwardRef(({ width = 1000, height = 460, backgroundImag
         <div className="h-6 w-px bg-gray-300 mx-1" />
 
         {/* Kusur İşaretleri (Stamp'ler) — tıkla ekle, sonra sürükle/döndür */}
-        <div className="flex items-center gap-1" title="Kusur İşaretleri — ekle, sürükle, döndür">
+        <div className="flex items-center gap-1 max-md:flex-wrap" title="Kusur İşaretleri — ekle, sürükle, döndür">
           <span className="text-[10px] text-gray-500 hidden md:inline mr-1">Kusur</span>
-          <button type="button" onClick={() => addStamp('xRed')} data-testid="stamp-xRed" title="Kolon Deformasyon (Kırmızı X)" className="h-8 w-8 border rounded flex items-center justify-center bg-white hover:bg-red-50">
+          <button type="button" onClick={() => addStamp('xRed')} data-testid="stamp-xRed" title="Kolon Deformasyon (Kırmızı X)" aria-label="Kolon Deformasyon (Kırmızı X)" className="max-md:min-w-dokunma h-8 w-8 border rounded flex items-center justify-center bg-white hover:bg-red-50">
             <span className="text-red-600 font-bold text-lg leading-none">✗</span>
           </button>
-          <button type="button" onClick={() => addStamp('xBlue')} data-testid="stamp-xBlue" title="Kuşak Deformasyon (Mavi X)" className="h-8 w-8 border rounded flex items-center justify-center bg-white hover:bg-blue-50">
+          <button type="button" onClick={() => addStamp('xBlue')} data-testid="stamp-xBlue" title="Kuşak Deformasyon (Mavi X)" aria-label="Kuşak Deformasyon (Mavi X)" className="max-md:min-w-dokunma h-8 w-8 border rounded flex items-center justify-center bg-white hover:bg-blue-50">
             <span className="text-blue-600 font-bold text-lg leading-none">✗</span>
           </button>
-          <button type="button" onClick={() => addStamp('arrow')} data-testid="stamp-arrow" title="Eğim Yönü ve Miktarı (Kırmızı Ok)" className="h-8 w-8 border rounded flex items-center justify-center bg-white hover:bg-red-50">
+          <button type="button" onClick={() => addStamp('arrow')} data-testid="stamp-arrow" title="Eğim Yönü ve Miktarı (Kırmızı Ok)" aria-label="Eğim Yönü ve Miktarı (Kırmızı Ok)" className="max-md:min-w-dokunma h-8 w-8 border rounded flex items-center justify-center bg-white hover:bg-red-50">
             <span className="text-red-600 text-lg leading-none">↗</span>
           </button>
-          <button type="button" onClick={() => addStamp('dashed')} data-testid="stamp-dashed" title="Kolon Koruma Yoktur (Kesik Çizgi)" className="h-8 w-8 border rounded flex items-center justify-center bg-white hover:bg-red-50">
+          <button type="button" onClick={() => addStamp('dashed')} data-testid="stamp-dashed" title="Kolon Koruma Yoktur (Kesik Çizgi)" aria-label="Kolon Koruma Yoktur (Kesik Çizgi)" className="max-md:min-w-dokunma h-8 w-8 border rounded flex items-center justify-center bg-white hover:bg-red-50">
             <span className="text-red-600 font-mono text-sm leading-none">— —</span>
           </button>
         </div>
@@ -375,7 +377,8 @@ const RafSketchCanvas = forwardRef(({ width = 1000, height = 460, backgroundImag
             max="16"
             value={strokeWidth}
             onChange={(e) => setStrokeWidth(Number(e.target.value))}
-            className="w-20"
+            className="w-20 max-md:h-12"
+            aria-label="Çizgi kalınlığı"
             data-testid="stroke-width-slider"
           />
           <span className="text-xs w-5 text-gray-700">{strokeWidth}</span>
@@ -384,15 +387,17 @@ const RafSketchCanvas = forwardRef(({ width = 1000, height = 460, backgroundImag
         <div className="h-6 w-px bg-gray-300 mx-1" />
 
         {/* Color palette */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 max-md:flex-wrap">
           {PRESET_COLORS.map((c) => (
             <button
               key={c}
               type="button"
               onClick={() => setColor(c)}
-              className={`w-6 h-6 rounded border-2 ${color === c ? 'border-black ring-2 ring-offset-1 ring-blue-400' : 'border-gray-300'}`}
+              className={`w-6 h-6 rounded border-2 max-md:min-w-dokunma ${color === c ? 'border-black ring-2 ring-offset-1 ring-blue-400' : 'border-gray-300'}`}
               style={{ backgroundColor: c }}
               title={c}
+              aria-label={`Renk ${c}`}
+              aria-pressed={color === c}
               data-testid={`color-${c.slice(1)}`}
             />
           ))}
@@ -400,8 +405,9 @@ const RafSketchCanvas = forwardRef(({ width = 1000, height = 460, backgroundImag
             type="color"
             value={color}
             onChange={(e) => setColor(e.target.value)}
-            className="w-6 h-6 border border-gray-300 rounded cursor-pointer"
+            className="w-6 h-6 border border-gray-300 rounded cursor-pointer max-md:min-w-dokunma"
             title="Özel renk"
+            aria-label="Özel renk"
             data-testid="color-custom"
           />
         </div>
@@ -409,9 +415,9 @@ const RafSketchCanvas = forwardRef(({ width = 1000, height = 460, backgroundImag
         <div className="h-6 w-px bg-gray-300 mx-1" />
 
         {/* History */}
-        <div className="flex gap-1 ml-auto">
-          <Button type="button" variant="outline" size="sm" onClick={() => ref.current?.undo()} title="Geri Al" className="h-8 w-8 p-0"><Undo2 className="h-4 w-4" /></Button>
-          <Button type="button" variant="outline" size="sm" onClick={() => ref.current?.redo()} title="İleri Al" className="h-8 w-8 p-0"><Redo2 className="h-4 w-4" /></Button>
+        <div className="flex gap-1 ml-auto max-md:flex-wrap">
+          <Button type="button" variant="outline" size="sm" onClick={() => ref.current?.undo()} title="Geri Al" aria-label="Geri al" className="h-8 w-8 p-0"><Undo2 className="h-4 w-4" /></Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => ref.current?.redo()} title="İleri Al" aria-label="İleri al" className="h-8 w-8 p-0"><Redo2 className="h-4 w-4" /></Button>
           <Button
             type="button"
             variant="outline"
@@ -428,13 +434,15 @@ const RafSketchCanvas = forwardRef(({ width = 1000, height = 460, backgroundImag
               }
             }}
             title="Seçili Sil"
+            aria-label="Seçili öğeyi sil"
             className="h-8 w-8 p-0"
           ><Trash2 className="h-4 w-4" /></Button>
         </div>
       </div>
 
-      {/* Canvas */}
-      <div className="border border-gray-300 rounded-b bg-white relative" style={{ height }} data-testid="raf-canvas-wrap">
+      {/* Canvas — dar alanda tuval (sabit genişlik) kendi kutusunda yatay kayar, sayfa taşmaz */}
+      <div className="overflow-x-auto overscroll-x-contain rounded-b" role="region" aria-label="Kroki çizim alanı" tabIndex={0}>
+      <div className="border border-gray-300 rounded-b bg-white relative w-max min-w-full" style={{ height }} data-testid="raf-canvas-wrap">
         <canvas ref={canvasElRef} />
         {editingBtnPos && (
           <button
@@ -451,6 +459,7 @@ const RafSketchCanvas = forwardRef(({ width = 1000, height = 460, backgroundImag
             </svg>
           </button>
         )}
+      </div>
       </div>
     </div>
   );

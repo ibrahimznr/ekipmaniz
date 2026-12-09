@@ -10,7 +10,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Save, Plus, Trash2, ArrowLeft, CheckCheck } from 'lucide-react';
+import { Save, Plus, Trash2, ArrowLeft, CheckCheck, ChevronRight } from 'lucide-react';
+import AltSayfa from '@/components/mobil/AltSayfa';
+import FormEylemCubugu from '@/components/mobil/FormEylemCubugu';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/fire-extinguishers`;
 
@@ -38,6 +40,7 @@ export default function FireExtinguisherFormPage() {
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
   const [projeler, setProjeler] = useState([]);
+  const [acikTup, setAcikTup] = useState(null); // mobil: düzenlenen tüpün sırası
   const [form, setForm] = useState({
     firma_adi: '', project_adi: '', inspector_adi: '',
     inspection_date: new Date().toISOString().slice(0, 10),
@@ -83,6 +86,7 @@ export default function FireExtinguisherFormPage() {
     });
   };
   const addItem = () => setForm((f) => ({ ...f, items: [...f.items, { ...emptyItem(), sira_no: f.items.length + 1 }] }));
+  const addItemMobil = () => { setAcikTup(form.items.length); addItem(); };
   const removeItem = (idx) => setForm((f) => ({ ...f, items: f.items.filter((_, i) => i !== idx) }));
   const markAllOk = () => setForm((f) => ({
     ...f,
@@ -114,11 +118,11 @@ export default function FireExtinguisherFormPage() {
 
   return (
     <Layout>
-      <div className="max-w-[1400px] mx-auto p-4 space-y-4">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => navigate('/yangin-tupu')}><ArrowLeft className="h-4 w-4 mr-1" /> Geri</Button>
-          <h1 className="text-xl font-bold flex-1">Yangın Söndürme Cihazı Kontrol — {id && id !== 'yeni' ? 'Düzenle' : 'Yeni'}</h1>
-          <Button onClick={handleSave} disabled={saving} className="gap-2 bg-red-600 hover:bg-red-700" data-testid="save-fe-btn">
+      <div className="max-w-[1400px] mx-auto p-4 space-y-4 max-md:px-0 max-md:pt-0">
+        <div className="flex items-center gap-3 max-md:gap-1">
+          <Button variant="ghost" size="sm" onClick={() => navigate('/yangin-tupu')} className="max-md:shrink-0 max-md:px-2"><ArrowLeft className="h-4 w-4 mr-1" /> Geri</Button>
+          <h1 className="text-xl font-bold flex-1 max-md:text-lg max-md:leading-tight">Yangın Söndürme Cihazı Kontrol — {id && id !== 'yeni' ? 'Düzenle' : 'Yeni'}</h1>
+          <Button onClick={handleSave} disabled={saving} className="gap-2 bg-red-600 hover:bg-red-700 max-md:hidden" data-testid="save-fe-btn">
             <Save className="h-4 w-4" /> {saving ? 'Kaydediliyor…' : 'Kaydet'}
           </Button>
         </div>
@@ -126,21 +130,21 @@ export default function FireExtinguisherFormPage() {
         <Card>
           <CardContent className="pt-4 grid grid-cols-1 md:grid-cols-5 gap-3">
             <div>
-              <Label>Proje</Label>
+              <Label htmlFor="fe-proje">Proje</Label>
               <Select value={form.project_id || ''} onValueChange={handleProje}>
-                <SelectTrigger data-testid="fe-proje-select"><SelectValue placeholder={projeler.length ? 'Proje seç...' : 'Proje yok'} /></SelectTrigger>
+                <SelectTrigger id="fe-proje" data-testid="fe-proje-select"><SelectValue placeholder={projeler.length ? 'Proje seç...' : 'Proje yok'} /></SelectTrigger>
                 <SelectContent>
                   {projeler.map((p) => (<SelectItem key={p.id} value={p.id}>{(p.isim || p.proje_adi)}{p.firma_adi ? ` — ${p.firma_adi}` : ''}</SelectItem>))}
                 </SelectContent>
               </Select>
             </div>
-            <div><Label>Firma</Label><Input value={form.firma_adi || ''} onChange={(e) => setForm({ ...form, firma_adi: e.target.value })} data-testid="fe-firma" /></div>
-            <div><Label>Kontrolör</Label><Input value={form.inspector_adi || ''} onChange={(e) => setForm({ ...form, inspector_adi: e.target.value })} /></div>
-            <div><Label>Tarih</Label><Input type="date" value={form.inspection_date || ''} onChange={(e) => setForm({ ...form, inspection_date: e.target.value })} /></div>
+            <div><Label htmlFor="fe-firma-2">Firma</Label><Input id="fe-firma-2" value={form.firma_adi || ''} onChange={(e) => setForm({ ...form, firma_adi: e.target.value })} data-testid="fe-firma" /></div>
+            <div><Label htmlFor="fe-kontrolor">Kontrolör</Label><Input id="fe-kontrolor" value={form.inspector_adi || ''} onChange={(e) => setForm({ ...form, inspector_adi: e.target.value })} /></div>
+            <div><Label htmlFor="fe-tarih">Tarih</Label><Input id="fe-tarih" type="date" value={form.inspection_date || ''} onChange={(e) => setForm({ ...form, inspection_date: e.target.value })} /></div>
             <div>
-              <Label>Durum</Label>
+              <Label htmlFor="fe-durum">Durum</Label>
               <Select value={form.status || 'Uygun'} onValueChange={(v) => setForm({ ...form, status: v })}>
-                <SelectTrigger data-testid="fe-durum-select"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="fe-durum" data-testid="fe-durum-select"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="Uygun">Uygun</SelectItem>
                   <SelectItem value="Uygun Değil">Uygun Değil</SelectItem>
@@ -153,13 +157,38 @@ export default function FireExtinguisherFormPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2">
             <CardTitle className="text-base">YSC Kontrol Listesi</CardTitle>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={markAllOk} className="gap-1" data-testid="all-ok-btn"><CheckCheck className="h-4 w-4" /> Tümünü Uygun İşaretle</Button>
-              <Button type="button" size="sm" onClick={addItem} className="gap-1 bg-red-600 hover:bg-red-700" data-testid="add-item-btn"><Plus className="h-4 w-4" /> Yeni Tüp Ekle</Button>
+            <div className="flex gap-2 max-md:w-full max-md:[&>button]:flex-1">
+              <Button type="button" variant="outline" size="sm" onClick={markAllOk} className="gap-1" data-testid="all-ok-btn"><CheckCheck className="h-4 w-4" /> <span className="max-md:hidden">Tümünü Uygun İşaretle</span><span className="md:hidden">Tümü uygun</span></Button>
+              <Button type="button" size="sm" onClick={addItem} className="gap-1 bg-red-600 hover:bg-red-700 max-md:hidden" data-testid="add-item-btn"><Plus className="h-4 w-4" /> Yeni Tüp Ekle</Button>
+              <Button type="button" size="sm" onClick={addItemMobil} className="gap-1 bg-red-600 hover:bg-red-700 md:hidden" data-testid="add-item-btn-mobil"><Plus className="h-4 w-4" /> Tüp ekle</Button>
             </div>
           </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
+          <CardContent className="max-md:px-3">
+            {/* Mobil: tüp kartları */}
+            <ul className="space-y-2 md:hidden" data-testid="fe-tup-kartlari">
+              {form.items.map((it, idx) => {
+                const eksik = CHECK_KEYS.filter(([k]) => it[k] === false).length;
+                return (
+                  <li key={idx}>
+                    <button type="button" onClick={() => setAcikTup(idx)} data-testid={`fe-tup-${idx}`}
+                      className="flex w-full min-h-dokunma items-center gap-3 rounded-xl border bg-white p-3 text-left active:bg-gray-50">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-ikincil font-semibold">{it.sira_no || idx + 1}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-govde font-semibold">{it.seri_no || 'Seri no yok'}{it.ilgili_bolum ? ` · ${it.ilgili_bolum}` : ''}</span>
+                        <span className="block text-ikincil text-gray-600">
+                          {it.ysc_tipi || 'KKT'}{it.agirlik_kg ? ` · ${it.agirlik_kg} kg` : ''}{eksik ? ` · ${eksik} madde uygun değil` : ' · tüm maddeler uygun'}
+                        </span>
+                      </span>
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-ikincil font-bold ${it.genel_sonuc === 'UD' ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`}>
+                        {it.genel_sonuc === 'UD' ? 'Uygun değil' : 'Uygun'}
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="overflow-x-auto max-md:hidden">
               <table className="w-full text-xs border-collapse">
                 <thead>
                   <tr className="bg-gray-100">
@@ -185,7 +214,7 @@ export default function FireExtinguisherFormPage() {
                       <td className="border p-1"><Input className="h-7 text-xs" value={it.ilgili_bolum || ''} onChange={(e) => updateItem(idx, { ilgili_bolum: e.target.value })} /></td>
                       <td className="border p-1">
                         <Select value={it.ysc_tipi || 'KKT'} onValueChange={(v) => updateItem(idx, { ysc_tipi: v })}>
-                          <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
+                          <SelectTrigger className="h-7 text-xs" aria-label="YSC tipi"><SelectValue /></SelectTrigger>
                           <SelectContent>{YSC_TYPES.map((t) => (<SelectItem key={t} value={t}>{t}</SelectItem>))}</SelectContent>
                         </Select>
                       </td>
@@ -203,7 +232,7 @@ export default function FireExtinguisherFormPage() {
                         </div>
                       </td>
                       <td className="border p-1"><Textarea rows={1} className="min-h-[28px] text-xs resize-none" value={it.aciklama || ''} onChange={(e) => updateItem(idx, { aciklama: e.target.value })} /></td>
-                      <td className="border p-1 text-center"><Button size="icon" variant="ghost" onClick={() => removeItem(idx)}><Trash2 className="h-4 w-4 text-red-500" /></Button></td>
+                      <td className="border p-1 text-center"><Button size="icon" variant="ghost" aria-label="Tüpü sil" onClick={() => removeItem(idx)}><Trash2 className="h-4 w-4 text-red-500" /></Button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -211,7 +240,78 @@ export default function FireExtinguisherFormPage() {
             </div>
           </CardContent>
         </Card>
+
+        <FormEylemCubugu className="md:hidden">
+          <Button variant="outline" onClick={() => navigate('/yangin-tupu')} className="min-h-dokunma text-govde">İptal</Button>
+          <Button onClick={handleSave} disabled={saving} className="min-h-dokunma gap-2 bg-red-700 text-govde hover:bg-red-800" data-testid="save-fe-btn-mobil">
+            <Save className="h-4 w-4" /> {saving ? 'Kaydediliyor…' : 'Kaydet'}
+          </Button>
+        </FormEylemCubugu>
       </div>
+
+      {/* Mobil: tüp düzenleme */}
+      <AltSayfa
+        acik={acikTup !== null && !!form.items[acikTup]}
+        kapat={() => setAcikTup(null)}
+        baslik={acikTup !== null ? `Tüp ${form.items[acikTup]?.sira_no || acikTup + 1}` : 'Tüp'}
+        aciklama="Bir madde 'Değil' işaretlenirse sonuç otomatik 'Uygun değil' olur."
+        testId="fe-tup-duzenle"
+      >
+        {acikTup !== null && form.items[acikTup] ? (() => {
+          const idx = acikTup;
+          const it = form.items[idx];
+          return (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1"><Label htmlFor="tup-seri" className="text-govde">Seri no</Label>
+                  <Input id="tup-seri" className="h-12 text-base" value={it.seri_no || ''} onChange={(e) => updateItem(idx, { seri_no: e.target.value })} /></div>
+                <div className="space-y-1"><Label htmlFor="tup-bolum" className="text-govde">Bölüm</Label>
+                  <Input id="tup-bolum" className="h-12 text-base" value={it.ilgili_bolum || ''} onChange={(e) => updateItem(idx, { ilgili_bolum: e.target.value })} /></div>
+                <div className="space-y-1"><Label htmlFor="tup-tip" className="text-govde">YSC tipi</Label>
+                  <Select value={it.ysc_tipi || 'KKT'} onValueChange={(v) => updateItem(idx, { ysc_tipi: v })}>
+                    <SelectTrigger id="tup-tip" className="h-12 text-base"><SelectValue /></SelectTrigger>
+                    <SelectContent>{YSC_TYPES.map((t) => (<SelectItem key={t} value={t}>{t}</SelectItem>))}</SelectContent>
+                  </Select></div>
+                <div className="space-y-1"><Label htmlFor="tup-agirlik" className="text-govde">Ağırlık (kg)</Label>
+                  <Input id="tup-agirlik" type="number" inputMode="decimal" step="0.1" className="h-12 text-base" value={it.agirlik_kg ?? ''} onChange={(e) => updateItem(idx, { agirlik_kg: e.target.value })} /></div>
+                <div className="col-span-2 space-y-1"><Label htmlFor="tup-imalatci" className="text-govde">İmalatçı</Label>
+                  <Input id="tup-imalatci" className="h-12 text-base" value={it.imalatci || ''} onChange={(e) => updateItem(idx, { imalatci: e.target.value })} /></div>
+              </div>
+              <fieldset className="divide-y rounded-xl border">
+                <legend className="sr-only">Kontrol maddeleri</legend>
+                {CHECK_KEYS.map(([k, label]) => (
+                  <div key={k} className="flex items-center justify-between gap-2 px-3 py-1.5">
+                    <span className="text-govde">{label}</span>
+                    <div className="flex shrink-0 gap-1" role="group" aria-label={label}>
+                      <button type="button" aria-pressed={it[k] !== false} onClick={() => updateItem(idx, { [k]: true })}
+                        className={`min-h-dokunma min-w-[64px] rounded-lg border px-3 text-govde font-semibold ${it[k] !== false ? 'border-green-600 bg-green-600 text-white' : 'bg-white text-gray-700'}`}>Uygun</button>
+                      <button type="button" aria-pressed={it[k] === false} onClick={() => updateItem(idx, { [k]: false })}
+                        className={`min-h-dokunma min-w-[64px] rounded-lg border px-3 text-govde font-semibold ${it[k] === false ? 'border-red-600 bg-red-600 text-white' : 'bg-white text-gray-700'}`}>Değil</button>
+                    </div>
+                  </div>
+                ))}
+              </fieldset>
+              <div className="space-y-1">
+                <span className="text-govde font-medium">Genel sonuç</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" aria-pressed={it.genel_sonuc !== 'UD'} onClick={() => updateItem(idx, { genel_sonuc: 'U' })}
+                    className={`min-h-dokunma rounded-lg border text-govde font-bold ${it.genel_sonuc !== 'UD' ? 'border-green-600 bg-green-600 text-white' : 'bg-white'}`}>Uygun</button>
+                  <button type="button" aria-pressed={it.genel_sonuc === 'UD'} onClick={() => updateItem(idx, { genel_sonuc: 'UD' })}
+                    className={`min-h-dokunma rounded-lg border text-govde font-bold ${it.genel_sonuc === 'UD' ? 'border-red-600 bg-red-600 text-white' : 'bg-white'}`}>Uygun değil</button>
+                </div>
+              </div>
+              <div className="space-y-1"><Label htmlFor="tup-aciklama" className="text-govde">Açıklama</Label>
+                <Textarea id="tup-aciklama" rows={2} className="text-base" value={it.aciklama || ''} onChange={(e) => updateItem(idx, { aciklama: e.target.value })} /></div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="outline" className="min-h-dokunma text-govde text-red-600" onClick={() => { setAcikTup(null); removeItem(idx); }}>
+                  <Trash2 className="h-4 w-4 mr-2" />Sil
+                </Button>
+                <Button className="min-h-dokunma bg-red-600 text-govde hover:bg-red-700" onClick={() => setAcikTup(null)} data-testid="fe-tup-tamam">Tamam</Button>
+              </div>
+            </div>
+          );
+        })() : null}
+      </AltSayfa>
     </Layout>
   );
 }

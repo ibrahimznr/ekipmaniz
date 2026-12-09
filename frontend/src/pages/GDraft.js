@@ -26,6 +26,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import GDraftCanvas from '@/components/gdraft/GDraftCanvas';
+import ResponsiveTable from '@/components/mobil/ResponsiveTable';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -168,9 +169,9 @@ export default function GDraft() {
     <Layout>
       <div className="px-4 py-4 max-w-7xl mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between mb-4 max-md:flex-col max-md:items-stretch max-md:gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-3 max-md:flex-wrap max-md:gap-x-2 max-md:gap-y-1">
               <Button variant="ghost" size="sm" onClick={() => navigate('/')}>
                 <ChevronLeft className="h-4 w-4 mr-1" /> Geri
               </Button>
@@ -185,7 +186,7 @@ export default function GDraft() {
               Sahada dijital röleve formu ve çizim modülü. Kaydet → PDF üretilir ve rapora eklenir.
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 max-md:[&>button]:min-h-dokunma max-md:[&>button]:flex-1">
             <Button variant="outline" onClick={handleNewDraft}>
               <Plus className="h-4 w-4 mr-1" /> Yeni
             </Button>
@@ -209,17 +210,17 @@ export default function GDraft() {
               <h2 className="font-semibold text-lg mb-4 text-gray-800">Genel Bilgiler</h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                 <div>
-                  <Label>Tarih</Label>
-                  <Input type="date" value={form.tarih} onChange={(e) => set('tarih', e.target.value)} />
+                  <Label htmlFor="gd-tarih">Tarih</Label>
+                  <Input id="gd-tarih" type="date" value={form.tarih} onChange={(e) => set('tarih', e.target.value)} />
                 </div>
                 <div>
-                  <Label>Ölçüyü Alan Kişi</Label>
-                  <Input value={form.olcuyu_alan} onChange={(e) => set('olcuyu_alan', e.target.value)} placeholder="Ad Soyad" />
+                  <Label htmlFor="gd-olcuyu-alan-kisi">Ölçüyü Alan Kişi</Label>
+                  <Input id="gd-olcuyu-alan-kisi" value={form.olcuyu_alan} onChange={(e) => set('olcuyu_alan', e.target.value)} placeholder="Ad Soyad" />
                 </div>
                 <div>
-                  <Label>Bağlı Rapor (opsiyonel)</Label>
+                  <Label htmlFor="gd-bagli-rapor-opsiyonel">Bağlı Rapor (opsiyonel)</Label>
                   <Select value={form.rapor_id || 'none'} onValueChange={handleRaporChange}>
-                    <SelectTrigger><SelectValue placeholder="Rapor seç" /></SelectTrigger>
+                    <SelectTrigger id="gd-bagli-rapor-opsiyonel"><SelectValue placeholder="Rapor seç" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="none">— Bağımsız —</SelectItem>
                       {raporlar.slice(0, 200).map((r) => (
@@ -235,45 +236,45 @@ export default function GDraft() {
               <h2 className="font-semibold text-lg mt-6 mb-4 text-gray-800">Abone Detay</h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <Label>Tesisat / Sayaç No</Label>
-                  <Input value={form.tesisat_sayac_no} onChange={(e) => set('tesisat_sayac_no', e.target.value)} />
+                  <Label htmlFor="gd-tesisat-sayac-no">Tesisat / Sayaç No</Label>
+                  <Input id="gd-tesisat-sayac-no" value={form.tesisat_sayac_no} onChange={(e) => set('tesisat_sayac_no', e.target.value)} />
                 </div>
                 <div className="md:col-span-2">
-                  <Label>Ad - Soyad</Label>
-                  <Input value={form.ad_soyad} onChange={(e) => set('ad_soyad', e.target.value)} />
+                  <Label htmlFor="gd-ad-soyad">Ad - Soyad</Label>
+                  <Input id="gd-ad-soyad" value={form.ad_soyad} onChange={(e) => set('ad_soyad', e.target.value)} />
                 </div>
                 <div>
-                  <Label>Mahalle</Label>
-                  <Input value={form.mahalle} onChange={(e) => set('mahalle', e.target.value)} />
+                  <Label htmlFor="gd-mahalle">Mahalle</Label>
+                  <Input id="gd-mahalle" value={form.mahalle} onChange={(e) => set('mahalle', e.target.value)} />
                 </div>
                 <div>
-                  <Label>Cadde</Label>
-                  <Input value={form.cadde} onChange={(e) => set('cadde', e.target.value)} />
+                  <Label htmlFor="gd-cadde">Cadde</Label>
+                  <Input id="gd-cadde" value={form.cadde} onChange={(e) => set('cadde', e.target.value)} />
                 </div>
                 <div>
-                  <Label>Sokak</Label>
-                  <Input value={form.sokak} onChange={(e) => set('sokak', e.target.value)} />
+                  <Label htmlFor="gd-sokak">Sokak</Label>
+                  <Input id="gd-sokak" value={form.sokak} onChange={(e) => set('sokak', e.target.value)} />
                 </div>
                 <div>
-                  <Label>No</Label>
-                  <Input value={form.no} onChange={(e) => set('no', e.target.value)} />
+                  <Label htmlFor="gd-no">No</Label>
+                  <Input id="gd-no" value={form.no} onChange={(e) => set('no', e.target.value)} />
                 </div>
               </div>
 
               <h2 className="font-semibold text-lg mt-6 mb-4 text-gray-800">Teknik Detay</h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <Label>Kat Sayısı</Label>
-                  <Input type="number" value={form.kat_sayisi} onChange={(e) => set('kat_sayisi', e.target.value)} />
+                  <Label htmlFor="gd-kat-sayisi">Kat Sayısı</Label>
+                  <Input id="gd-kat-sayisi" type="number" value={form.kat_sayisi} onChange={(e) => set('kat_sayisi', e.target.value)} />
                 </div>
                 <div>
-                  <Label>Toplam Daire Sayısı</Label>
-                  <Input type="number" value={form.toplam_daire_sayisi} onChange={(e) => set('toplam_daire_sayisi', e.target.value)} />
+                  <Label htmlFor="gd-toplam-daire-sayisi">Toplam Daire Sayısı</Label>
+                  <Input id="gd-toplam-daire-sayisi" type="number" value={form.toplam_daire_sayisi} onChange={(e) => set('toplam_daire_sayisi', e.target.value)} />
                 </div>
                 <div>
-                  <Label>Proje Tipi</Label>
+                  <Label htmlFor="gd-proje-tipi">Proje Tipi</Label>
                   <Select value={form.proje_tipi} onValueChange={(v) => set('proje_tipi', v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger id="gd-proje-tipi"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="sifir">Sıfır</SelectItem>
                       <SelectItem value="revizyon">Revizyon</SelectItem>
@@ -281,22 +282,22 @@ export default function GDraft() {
                   </Select>
                 </div>
                 <div>
-                  <Label>Abonelik Durumu</Label>
-                  <Input value={form.abonelik_durumu} onChange={(e) => set('abonelik_durumu', e.target.value)} placeholder="Aktif / Pasif / Yeni" />
+                  <Label htmlFor="gd-abonelik-durumu">Abonelik Durumu</Label>
+                  <Input id="gd-abonelik-durumu" value={form.abonelik_durumu} onChange={(e) => set('abonelik_durumu', e.target.value)} placeholder="Aktif / Pasif / Yeni" />
                 </div>
                 <div>
-                  <Label>Gaz Kesim Tarihi</Label>
-                  <Input type="date" value={form.gaz_kesim_tarihi} onChange={(e) => set('gaz_kesim_tarihi', e.target.value)} />
+                  <Label htmlFor="gd-gaz-kesim-tarihi">Gaz Kesim Tarihi</Label>
+                  <Input id="gd-gaz-kesim-tarihi" type="date" value={form.gaz_kesim_tarihi} onChange={(e) => set('gaz_kesim_tarihi', e.target.value)} />
                 </div>
                 <div>
-                  <Label>Gaz Açım Tarihi</Label>
-                  <Input type="date" value={form.gaz_acim_tarihi} onChange={(e) => set('gaz_acim_tarihi', e.target.value)} />
+                  <Label htmlFor="gd-gaz-acim-tarihi">Gaz Açım Tarihi</Label>
+                  <Input id="gd-gaz-acim-tarihi" type="date" value={form.gaz_acim_tarihi} onChange={(e) => set('gaz_acim_tarihi', e.target.value)} />
                 </div>
               </div>
 
               <div className="mt-6">
-                <Label>Ek Notlar</Label>
-                <Textarea rows={3} value={form.ek_notlar} onChange={(e) => set('ek_notlar', e.target.value)} />
+                <Label htmlFor="gd-ek-notlar">Ek Notlar</Label>
+                <Textarea id="gd-ek-notlar" rows={3} value={form.ek_notlar} onChange={(e) => set('ek_notlar', e.target.value)} />
               </div>
 
               <div className="flex justify-end mt-4">
@@ -324,8 +325,8 @@ export default function GDraft() {
                 />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <Label>Mevcut hat tipi</Label>
-                    <Input
+                    <Label htmlFor="gd-mevcut-hat-tipi">Mevcut hat tipi</Label>
+                    <Input id="gd-mevcut-hat-tipi"
                       value={form.mevcut_hat_tipi}
                       onChange={(e) => set('mevcut_hat_tipi', e.target.value)}
                       placeholder="Çelik / Bakır / PE..."
@@ -341,9 +342,9 @@ export default function GDraft() {
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <Label>Mutfak Balkonu</Label>
+                    <Label htmlFor="gd-mutfak-balkonu">Mutfak Balkonu</Label>
                     <Select value={form.mutfak_balkonu} onValueChange={(v) => set('mutfak_balkonu', v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger id="gd-mutfak-balkonu"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="acik">Açık</SelectItem>
                         <SelectItem value="kapali">Kapalı</SelectItem>
@@ -352,9 +353,9 @@ export default function GDraft() {
                     </Select>
                   </div>
                   <div>
-                    <Label>Cihaz Tipi</Label>
+                    <Label htmlFor="gd-cihaz-tipi">Cihaz Tipi</Label>
                     <Select value={form.cihaz_tipi} onValueChange={(v) => set('cihaz_tipi', v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger id="gd-cihaz-tipi"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="Kombi">Kombi</SelectItem>
                         <SelectItem value="Şofben">Şofben</SelectItem>
@@ -364,9 +365,9 @@ export default function GDraft() {
                     </Select>
                   </div>
                   <div>
-                    <Label>Baca Tipi</Label>
+                    <Label htmlFor="gd-baca-tipi">Baca Tipi</Label>
                     <Select value={form.baca_tipi} onValueChange={(v) => set('baca_tipi', v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger id="gd-baca-tipi"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="Hermetik">Hermetik</SelectItem>
                         <SelectItem value="Yarı Hermetik">Yarı Hermetik</SelectItem>
@@ -377,8 +378,8 @@ export default function GDraft() {
                 </div>
 
                 <div>
-                  <Label>Baca Çıkış Yeri</Label>
-                  <Input
+                  <Label htmlFor="gd-baca-cikis-yeri">Baca Çıkış Yeri</Label>
+                  <Input id="gd-baca-cikis-yeri"
                     value={form.baca_cikis_yeri}
                     onChange={(e) => set('baca_cikis_yeri', e.target.value)}
                     placeholder="Cephe / Çatı / Mutfak..."
@@ -427,6 +428,22 @@ export default function GDraft() {
               {savedList.length === 0 ? (
                 <p className="text-sm text-gray-500">Henüz kayıt yok.</p>
               ) : (
+                <ResponsiveTable
+                  satirlar={savedList}
+                  kolonlar={[
+                    { key: 'abone', baslik: 'Abone', mobil: 'baslik', render: (g) => g.ad_soyad || 'Abone adı yok' },
+                    { key: 'rapor', baslik: 'Rapor', mobil: 'rozet', render: (g) => (g.rapor_no ? <Badge variant="outline" className="border-blue-300 text-blue-700">{g.rapor_no}</Badge> : null) },
+                    { key: 'tarih', baslik: 'Tarih', mobil: 'alan', render: (g) => g.tarih || '-' },
+                    { key: 'adres', baslik: 'Adres', mobil: 'alan', render: (g) => [g.mahalle, g.cadde, g.sokak, g.no].filter(Boolean).join(' / ') || '-' },
+                    { key: 'tesisat', baslik: 'Tesisat No', mobil: 'alan', render: (g) => g.tesisat_sayac_no || '-' },
+                  ]}
+                  kartEylemleri={(g) => (
+                    <>
+                      <Button variant="outline" onClick={() => openSavedPdf(g)}><FileDown className="h-4 w-4 mr-1" /> PDF</Button>
+                      <Button variant="outline" className="text-red-600" onClick={() => deleteSaved(g.id)}><Trash2 className="h-4 w-4 mr-1" /> Sil</Button>
+                    </>
+                  )}
+                >
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
@@ -457,7 +474,7 @@ export default function GDraft() {
                             <Button size="sm" variant="outline" onClick={() => openSavedPdf(g)}>
                               <FileDown className="h-3.5 w-3.5 mr-1" /> PDF
                             </Button>
-                            <Button size="sm" variant="ghost" className="text-red-600" onClick={() => deleteSaved(g.id)}>
+                            <Button size="sm" variant="ghost" aria-label="Sil" className="text-red-600" onClick={() => deleteSaved(g.id)}>
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           </td>
@@ -466,6 +483,7 @@ export default function GDraft() {
                     </tbody>
                   </table>
                 </div>
+                </ResponsiveTable>
               )}
             </Card>
           </TabsContent>

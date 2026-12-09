@@ -111,7 +111,7 @@ const FiltrelemePanel = ({ filters, onFilterChange, raporlar = [] }) => {
             value={localFilters.kategori || "__all__"}
             onValueChange={(value) => handleFilterChange('kategori', value === "__all__" ? "" : value)}
           >
-            <SelectTrigger data-testid="filter-kategori-select">
+            <SelectTrigger aria-label="Kategori" data-testid="filter-kategori-select">
               <SelectValue placeholder="Tüm kategoriler" />
             </SelectTrigger>
             <SelectContent>
@@ -133,7 +133,7 @@ const FiltrelemePanel = ({ filters, onFilterChange, raporlar = [] }) => {
             onValueChange={(value) => handleFilterChange('alt_kategori', value === "__all__" ? "" : value)}
             disabled={!localFilters.kategori || altKategoriler.length === 0}
           >
-            <SelectTrigger data-testid="filter-alt-kategori-select">
+            <SelectTrigger aria-label="Alt kategori" data-testid="filter-alt-kategori-select">
               <SelectValue placeholder={!localFilters.kategori ? 'Önce kategori seçin' : (altKategoriler.length === 0 ? 'Alt kategori yok' : 'Tüm alt kategoriler')} />
             </SelectTrigger>
             <SelectContent>
@@ -154,7 +154,7 @@ const FiltrelemePanel = ({ filters, onFilterChange, raporlar = [] }) => {
             value={localFilters.firma || "__all__"}
             onValueChange={(value) => handleFilterChange('firma', value === "__all__" ? "" : value)}
           >
-            <SelectTrigger data-testid="filter-firma-select">
+            <SelectTrigger aria-label="Firma" data-testid="filter-firma-select">
               <SelectValue placeholder="Tüm firmalar" />
             </SelectTrigger>
             <SelectContent>
@@ -175,7 +175,7 @@ const FiltrelemePanel = ({ filters, onFilterChange, raporlar = [] }) => {
             value={localFilters.periyot || "__all__"}
             onValueChange={(value) => handleFilterChange('periyot', value === "__all__" ? "" : value)}
           >
-            <SelectTrigger data-testid="filter-periyot-select">
+            <SelectTrigger aria-label="Periyot" data-testid="filter-periyot-select">
               <SelectValue placeholder="Tüm periyotlar" />
             </SelectTrigger>
             <SelectContent>
@@ -194,7 +194,7 @@ const FiltrelemePanel = ({ filters, onFilterChange, raporlar = [] }) => {
             value={localFilters.uygunluk || "__all__"}
             onValueChange={(value) => handleFilterChange('uygunluk', value === "__all__" ? "" : value)}
           >
-            <SelectTrigger data-testid="filter-uygunluk-select">
+            <SelectTrigger aria-label="Uygunluk" data-testid="filter-uygunluk-select">
               <SelectValue placeholder="Tüm durumlar" />
             </SelectTrigger>
             <SelectContent>

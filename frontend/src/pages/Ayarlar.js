@@ -145,24 +145,24 @@ const Ayarlar = () => {
 
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
                     <TabsList className={`grid w-full ${user?.role === 'admin' ? 'grid-cols-5 lg:w-[640px]' : 'grid-cols-4 lg:w-[520px]'}`}>
-                        <TabsTrigger value="profil" className="flex items-center gap-2">
+                        <TabsTrigger value="profil" aria-label="Profil" className="flex items-center gap-2">
                             <User className="h-4 w-4" />
                             <span className="hidden sm:inline">Profil</span>
                         </TabsTrigger>
-                        <TabsTrigger value="hesap" className="flex items-center gap-2">
+                        <TabsTrigger value="hesap" aria-label="Hesap" className="flex items-center gap-2">
                             <Mail className="h-4 w-4" />
                             <span className="hidden sm:inline">Hesap</span>
                         </TabsTrigger>
-                        <TabsTrigger value="guvenlik" className="flex items-center gap-2">
+                        <TabsTrigger value="guvenlik" aria-label="Güvenlik" className="flex items-center gap-2">
                             <Lock className="h-4 w-4" />
                             <span className="hidden sm:inline">Güvenlik</span>
                         </TabsTrigger>
-                        <TabsTrigger value="gizlilik" className="flex items-center gap-2" data-testid="ayarlar-tab-gizlilik">
+                        <TabsTrigger value="gizlilik" aria-label="Gizlilik" className="flex items-center gap-2" data-testid="ayarlar-tab-gizlilik">
                             <ShieldCheck className="h-4 w-4" />
                             <span className="hidden sm:inline">Gizlilik</span>
                         </TabsTrigger>
                         {user?.role === 'admin' && (
-                            <TabsTrigger value="yonetim" className="flex items-center gap-2" data-testid="ayarlar-tab-yonetim">
+                            <TabsTrigger value="yonetim" aria-label="Yönetim" className="flex items-center gap-2" data-testid="ayarlar-tab-yonetim">
                                 <Shield className="h-4 w-4" />
                                 <span className="hidden sm:inline">Yönetim</span>
                             </TabsTrigger>

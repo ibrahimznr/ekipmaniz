@@ -188,7 +188,7 @@ export default function AdminZiyaretciMesajlari() {
                 data-testid="mesaj-search-input"
               />
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 max-md:flex-wrap">
               {[
                 { key: 'all', label: 'Tümü' },
                 { key: 'unread', label: `Okunmamış${unreadCount > 0 ? ` (${unreadCount})` : ''}` },

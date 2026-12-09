@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import ResponsiveTable from '@/components/mobil/ResponsiveTable';
 import { Plus, Search, FileDown, Trash2, Flame, Eye } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/fire-extinguishers`;
@@ -46,7 +47,7 @@ export default function FireExtinguishersPage() {
 
   return (
     <Layout>
-      <div className="max-w-7xl mx-auto p-4 space-y-4">
+      <div className="max-w-7xl mx-auto p-4 space-y-4 max-md:px-0 max-md:pt-0">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
@@ -54,7 +55,7 @@ export default function FireExtinguishersPage() {
             </h1>
             <p className="text-sm text-gray-500">Periyodik yangın söndürme cihazı denetim raporları.</p>
           </div>
-          <Button onClick={() => navigate('/yangin-tupu/yeni')} className="gap-2 bg-red-600 hover:bg-red-700" data-testid="new-fe-btn">
+          <Button onClick={() => navigate('/yangin-tupu/yeni')} className="gap-2 bg-red-600 hover:bg-red-700 max-md:min-h-dokunma max-md:w-full" data-testid="new-fe-btn">
             <Plus className="h-4 w-4" /> Yeni Kontrol
           </Button>
         </div>
@@ -81,6 +82,25 @@ export default function FireExtinguishersPage() {
                   <p>Henüz kayıt yok. "Yeni Kontrol" ile başlayın.</p>
                 </div>
               ) : (
+                <ResponsiveTable
+                  satirlar={items}
+                  satiraTikla={(it) => navigate(`/yangin-tupu/${it.id}`)}
+                  kolonlar={[
+                    { key: 'firma', baslik: 'Firma', mobil: 'baslik', render: (it) => it.firma_adi || it.project_adi || '-' },
+                    { key: 'durum', baslik: 'Durum', mobil: 'rozet', render: (it) => (
+                      <Badge className={it.status === 'Uygun Değil' ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}>{it.status || 'Uygun'}</Badge>
+                    ) },
+                    { key: 'proje', baslik: 'Proje', mobil: 'alan', render: (it) => it.project_adi || '-' },
+                    { key: 'tarih', baslik: 'Tarih', mobil: 'alan', render: (it) => `${it.inspection_date || '-'} · ${(it.items || []).length} tüp` },
+                    { key: 'kontrolor', baslik: 'Kontrolör', mobil: 'alan', render: (it) => it.inspector_adi || '-' },
+                  ]}
+                  kartEylemleri={(it) => (
+                    <>
+                      <Button variant="outline" onClick={() => handlePdf(it.id)}><FileDown className="h-4 w-4 mr-1" />PDF</Button>
+                      <Button variant="outline" className="text-red-600" onClick={() => handleDelete(it.id)}><Trash2 className="h-4 w-4 mr-1" />Sil</Button>
+                    </>
+                  )}
+                >
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="bg-gray-50 border-y">
@@ -109,9 +129,9 @@ export default function FireExtinguishersPage() {
                           </td>
                           <td className="px-3 py-2 text-right">
                             <div className="inline-flex gap-1">
-                              <Button size="sm" variant="ghost" onClick={() => navigate(`/yangin-tupu/${it.id}`)}><Eye className="h-4 w-4" /></Button>
-                              <Button size="sm" variant="ghost" onClick={() => handlePdf(it.id)}><FileDown className="h-4 w-4" /></Button>
-                              <Button size="sm" variant="ghost" onClick={() => handleDelete(it.id)}><Trash2 className="h-4 w-4 text-red-600" /></Button>
+                              <Button size="sm" variant="ghost" aria-label="Görüntüle" onClick={() => navigate(`/yangin-tupu/${it.id}`)}><Eye className="h-4 w-4" /></Button>
+                              <Button size="sm" variant="ghost" aria-label="PDF indir" onClick={() => handlePdf(it.id)}><FileDown className="h-4 w-4" /></Button>
+                              <Button size="sm" variant="ghost" aria-label="Sil" onClick={() => handleDelete(it.id)}><Trash2 className="h-4 w-4 text-red-600" /></Button>
                             </div>
                           </td>
                         </tr>
@@ -119,6 +139,7 @@ export default function FireExtinguishersPage() {
                     </tbody>
                   </table>
                 </div>
+                </ResponsiveTable>
               )}
           </CardContent>
         </Card>

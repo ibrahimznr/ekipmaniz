@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
 import Layout from '@/components/Layout';
+import ResponsiveTable from '@/components/mobil/ResponsiveTable';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -325,6 +326,17 @@ const DrawDetailPage = () => {
             {participants.length === 0 ? (
               <p className="text-center text-gray-500 py-8">Henüz katılımcı eklenmemiş</p>
             ) : (
+              <ResponsiveTable
+                satirlar={participants}
+                kolonlar={[
+                  { key: 'ad', baslik: 'Ad Soyad', mobil: 'baslik', render: (p) => `${participants.indexOf(p) + 1}. ${p.first_name || ''} ${p.last_name || ''}` },
+                  { key: 'id_no', baslik: 'ID No', mobil: 'alan', render: (p) => p.id_no || '-' },
+                  { key: 'iletisim', baslik: 'İletişim', mobil: 'alan', render: (p) => p.contact || '-' },
+                ]}
+                kartEylemleri={draw.status !== 'completed' ? (p) => (
+                  <Button variant="outline" className="text-red-600" onClick={() => handleDeleteParticipant(p.id)}><Trash2 className="w-4 h-4 mr-1" />Sil</Button>
+                ) : undefined}
+              >
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead>
@@ -353,6 +365,7 @@ const DrawDetailPage = () => {
                               onClick={() => handleDeleteParticipant(p.id)}
                               variant="ghost"
                               size="sm"
+                              aria-label="Katılımcıyı sil"
                               className="text-red-500 hover:text-red-700 hover:bg-red-50"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -364,6 +377,7 @@ const DrawDetailPage = () => {
                   </tbody>
                 </table>
               </div>
+              </ResponsiveTable>
             )}
           </CardContent>
         </Card>

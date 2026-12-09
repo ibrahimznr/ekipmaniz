@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import ResponsiveTable from '@/components/mobil/ResponsiveTable';
 import { Plus, Search, FileDown, Trash2, Package, Eye } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/raf-inspections`;
@@ -67,7 +68,7 @@ export default function RafInspectionsPage() {
 
   return (
     <Layout>
-      <div className="max-w-7xl mx-auto p-4 space-y-4">
+      <div className="max-w-7xl mx-auto p-4 space-y-4 max-md:px-0 max-md:pt-0">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
@@ -75,7 +76,7 @@ export default function RafInspectionsPage() {
             </h1>
             <p className="text-sm text-gray-500">Periyodik kontrol raporları — kroki, teknik özellikler ve risk takibi.</p>
           </div>
-          <Button onClick={() => navigate('/raf-kontrol/yeni')} data-testid="new-raf-btn" className="gap-2">
+          <Button onClick={() => navigate('/raf-kontrol/yeni')} data-testid="new-raf-btn" className="gap-2 max-md:min-h-dokunma max-md:w-full">
             <Plus className="h-4 w-4" /> Yeni Kontrol
           </Button>
         </div>
@@ -112,6 +113,26 @@ export default function RafInspectionsPage() {
                 <p>Henüz kayıt yok. "Yeni Kontrol" ile başlayın.</p>
               </div>
             ) : (
+              <ResponsiveTable
+                satirlar={items}
+                satiraTikla={(it) => navigate(`/raf-kontrol/${it.id}`)}
+                kolonlar={[
+                  { key: 'firma', baslik: 'Firma', mobil: 'baslik', render: (it) => it.firma_adi || it.project_adi || '-' },
+                  { key: 'risk', baslik: 'Risk', mobil: 'rozet', render: (it) => {
+                    const r = maxRisk(it.entries);
+                    return <span className={`px-2 py-0.5 rounded text-ikincil font-medium ${RISK_COLORS[r]}`}>{RISK_LABELS[r]}</span>;
+                  } },
+                  { key: 'proje', baslik: 'Proje', mobil: 'alan', render: (it) => `${it.project_adi || '-'}${it.technical_specs?.section ? ` · ${it.technical_specs.section}` : ''}` },
+                  { key: 'tarih', baslik: 'Tarih', mobil: 'alan', render: (it) => `${it.inspection_date || '-'} · ${it.status || 'Uygun'}` },
+                  { key: 'kontrolor', baslik: 'Kontrolör', mobil: 'alan', render: (it) => it.inspector_adi || '-' },
+                ]}
+                kartEylemleri={(it) => (
+                  <>
+                    <Button variant="outline" onClick={() => handlePdf(it.id)}><FileDown className="h-4 w-4 mr-1" />PDF</Button>
+                    <Button variant="outline" className="text-red-600" onClick={() => handleDelete(it.id)}><Trash2 className="h-4 w-4 mr-1" />Sil</Button>
+                  </>
+                )}
+              >
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50 border-y">
@@ -152,9 +173,9 @@ export default function RafInspectionsPage() {
                           </td>
                           <td className="px-3 py-2 text-right">
                             <div className="inline-flex gap-1">
-                              <Button size="sm" variant="ghost" onClick={() => navigate(`/raf-kontrol/${it.id}`)} data-testid={`view-raf-${it.id}`}><Eye className="h-4 w-4" /></Button>
-                              <Button size="sm" variant="ghost" onClick={() => handlePdf(it.id)} data-testid={`pdf-raf-${it.id}`}><FileDown className="h-4 w-4" /></Button>
-                              <Button size="sm" variant="ghost" onClick={() => handleDelete(it.id)} data-testid={`del-raf-${it.id}`}><Trash2 className="h-4 w-4 text-red-600" /></Button>
+                              <Button size="sm" variant="ghost" aria-label="Görüntüle" onClick={() => navigate(`/raf-kontrol/${it.id}`)} data-testid={`view-raf-${it.id}`}><Eye className="h-4 w-4" /></Button>
+                              <Button size="sm" variant="ghost" aria-label="PDF indir" onClick={() => handlePdf(it.id)} data-testid={`pdf-raf-${it.id}`}><FileDown className="h-4 w-4" /></Button>
+                              <Button size="sm" variant="ghost" aria-label="Sil" onClick={() => handleDelete(it.id)} data-testid={`del-raf-${it.id}`}><Trash2 className="h-4 w-4 text-red-600" /></Button>
                             </div>
                           </td>
                         </tr>
@@ -163,6 +184,7 @@ export default function RafInspectionsPage() {
                   </tbody>
                 </table>
               </div>
+              </ResponsiveTable>
             )}
           </CardContent>
         </Card>

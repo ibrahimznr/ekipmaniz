@@ -589,6 +589,7 @@ const Raporlar = () => {
             <Checkbox
               checked={selectedRaporlar.length === raporlar.length && raporlar.length > 0}
               onCheckedChange={handleSelectAll}
+              aria-label="Tüm ekipmanları seç"
             />
             <div className="flex-1">
               <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-1">Ekipmanlar</h1>
@@ -877,7 +878,7 @@ const Raporlar = () => {
                 </div>
                 <div className="flex gap-2">
                   <Select value={sortOrder} onValueChange={setSortOrder}>
-                    <SelectTrigger className="w-full sm:w-[160px] h-11">
+                    <SelectTrigger className="w-full sm:w-[160px] h-11" aria-label="Sıralama">
                       <ArrowUpDown className="h-4 w-4 mr-2 flex-shrink-0" />
                       <SelectValue placeholder="Sıralama" />
                     </SelectTrigger>
@@ -892,7 +893,7 @@ const Raporlar = () => {
                     testIdPrefix="raporlar-qr-search-btn"
                     title="QR/Karekod okutarak ekipman ara"
                   />
-                  <Button onClick={handleSearch} className="h-11 px-4" data-testid="search-button">
+                  <Button onClick={handleSearch} className="h-11 px-4" aria-label="Ara" data-testid="search-button">
                     <Search className="h-4 w-4" />
                   </Button>
                 </div>
@@ -933,6 +934,7 @@ const Raporlar = () => {
                       checked={selectedRaporlar.includes(rapor.id)}
                       onCheckedChange={() => handleToggleSelect(rapor.id)}
                       className="mt-1 flex-shrink-0"
+                      aria-label={`Seç: ${rapor.ekipman_adi || rapor.rapor_no || 'ekipman'}`}
                     />
                     <div className="flex-1 min-w-0">
                       {/* Mobile-first header */}
@@ -942,7 +944,7 @@ const Raporlar = () => {
                           <div className="flex items-center gap-2 flex-wrap mt-1">
                             <p className="text-xs sm:text-sm text-gray-500 font-medium">{rapor.rapor_no}</p>
                             {rapor.created_by_username && (
-                              <span className="text-xs text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded break-words">
+                              <span className="text-xs text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded break-words max-md:text-gray-700">
                                 {rapor.created_by_username}
                               </span>
                             )}
@@ -956,8 +958,8 @@ const Raporlar = () => {
                               size="sm"
                               className={`
                                 ${(rapor.durum || 'Aktif') === 'Aktif' 
-                                  ? 'bg-green-600 hover:bg-green-700 text-white' 
-                                  : 'bg-gray-400 hover:bg-gray-500 text-white'
+                                  ? 'bg-green-600 hover:bg-green-700 text-white max-md:bg-green-700'
+                                  : 'bg-gray-400 hover:bg-gray-500 text-white max-md:bg-gray-600'
                                 }
                                 text-xs px-2 py-1 h-7 sm:h-8
                               `}
@@ -1066,7 +1068,7 @@ const Raporlar = () => {
                               onClick={() => handleDeleteClick(rapor.id)}
                               variant="outline"
                               size="sm"
-                              className="w-9 h-9 p-0 sm:w-auto sm:h-9 sm:px-3 sm:flex-none border-red-600 text-red-700 hover:bg-red-50 shrink-0"
+                              className="w-9 h-9 p-0 sm:w-auto sm:h-9 sm:px-3 sm:flex-none border-red-600 text-red-700 hover:bg-red-50 shrink-0 max-md:min-w-dokunma"
                               data-testid={`delete-report-${rapor.id}`}
                               title="Ekipmanı sil"
                               aria-label="Ekipmanı sil"
