@@ -20,7 +20,7 @@ export default function MetrajGDraftWidget({ onOzet } = {}) {
     (async () => {
       try {
         const [m, g] = await Promise.all([
-          api.get('/metraj/').catch(() => ({ data: [] })),
+          api.get('/metraj/listeler').catch(() => ({ data: [] })),
           api.get('/gdraft').catch(() => ({ data: [] })),
         ]);
         setMetrajList((Array.isArray(m.data) ? m.data : []).slice(0, 3));
@@ -32,7 +32,7 @@ export default function MetrajGDraftWidget({ onOzet } = {}) {
     })();
   }, []);
 
-  const totalMetrajItems = metrajList.reduce((s, m) => s + (m.satirlar?.length || m.toplam_satir || 0), 0);
+  const totalMetrajItems = metrajList.reduce((s, m) => s + (m.kalem_sayisi || 0), 0);
 
   // Mobil Ana Sayfa (PanelAkordeon) için tek satırlık özet ve veri var/yok bilgisi
   useEffect(() => {
@@ -65,18 +65,19 @@ export default function MetrajGDraftWidget({ onOzet } = {}) {
           <div className="bg-emerald-50 rounded-lg p-3">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-semibold text-emerald-800 uppercase">Son Metrajlar</span>
-              <span className="text-xs text-emerald-700 font-mono">{totalMetrajItems} satır</span>
+              <span className="text-xs text-emerald-700 font-mono">{totalMetrajItems} kalem</span>
             </div>
             {metrajList.length === 0 ? (
               <p className="text-xs text-gray-500 italic">Henüz metraj yok.</p>
             ) : (
               <ul className="space-y-1">
                 {metrajList.map((m) => (
-                  <li key={m.id} className="flex items-center justify-between text-sm">
-                    <span className="text-gray-700 truncate max-w-[60%]">
-                      {m.cetvel_adi || m.proje_adi || 'Metraj'}
-                    </span>
-                    <span className="text-xs text-gray-500">{m.satirlar?.length || 0} satır</span>
+                  <li key={m.id}>
+                    <button type="button" onClick={() => navigate(`/metraj/${m.id}`)}
+                      className="flex w-full items-center justify-between text-sm text-left hover:underline">
+                      <span className="text-gray-700 truncate max-w-[60%]">{m.baslik || m.proje_adi || 'Metraj'}</span>
+                      <span className="text-xs text-gray-500">{m.kalem_sayisi || 0} kalem</span>
+                    </button>
                   </li>
                 ))}
               </ul>

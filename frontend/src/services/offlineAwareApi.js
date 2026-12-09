@@ -27,6 +27,8 @@ function isNetworkError(err) {
  *          (ör. NCR fotoğrafı: upload_url '/mek-ncr/upload-foto', field 'tespit_fotograflari').
  *          Çevrimiçiyse hemen yüklenir ve {...meta, url, storage_path} data[field]'a eklenir;
  *          ağ yoksa dosyalar op'a bağlı olarak pendingFiles'a yazılır, senkronizasyonda yüklenir.
+ *   bekleyen_kontrol: (op) => boolean — isteğe bağlı. Kuyrukta bu koşula uyan işlem varsa yeni yazma da
+ *          sıraya girer (ör. metraj düzeltmesi: aynı kalemin eklenmesi/düzeltmesi kuyruktaysa önce o gitmeli).
  */
 async function dosyaYukle(uploadUrl, f, headers) {
   const fd = new FormData();
@@ -35,7 +37,7 @@ async function dosyaYukle(uploadUrl, f, headers) {
   return { ...(f.meta || {}), ...(r.data || {}) }; // yükleme ucunun döndürdüğü tüm alanlar (dosya_id, url, storage_path)
 }
 
-export async function offlineAwareRequest({ method, url, data, entity, action, base_updated_at, force, files }) {
+export async function offlineAwareRequest({ method, url, data, entity, action, base_updated_at, force, files, bekleyen_kontrol }) {
   const token = localStorage.getItem('token');
   const user = (() => { try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch { return null; } })();
   const cfg = {
@@ -88,15 +90,16 @@ export async function offlineAwareRequest({ method, url, data, entity, action, b
   // Aynı kayıt için kuyrukta gönderilmemiş işlem varsa yeni yazma da kuyruğa girer: sırayı atlayıp
   // doğrudan gönderilirse kuyruktaki eski işlem kendi değişikliğimizle çakışır (oluşturma
   // kuyruktaysa düzenleme 404 alır). Birleştirilip sırayla gönderilir.
-  if (entity && action && data?.id) {
+  if (entity && action && (data?.id || bekleyen_kontrol)) {
     let bekleyen = false;
     try {
-      bekleyen = (await getPendingOps()).some((o) => o.entity === entity && o.data?.id === data.id);
+      bekleyen = (await getPendingOps()).some((o) => (data?.id && o.entity === entity && o.data?.id === data.id)
+        || (bekleyen_kontrol && bekleyen_kontrol(o)));
     } catch { /* noop */ }
     if (bekleyen) {
       const op = await kuyruga();
       await writeLocal(op.op_id);
-      try { await coalescePendingOps({ entity, record_id: data.id }); } catch {}
+      try { await coalescePendingOps({ entity, record_id: data?.id }); } catch {}
       await refreshPendingCount();
       setTimeout(triggerSync, 300);
       return { queued: true, op_id: op.op_id, status: 'queued' };

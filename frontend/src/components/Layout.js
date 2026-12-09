@@ -480,18 +480,18 @@ const Layout = ({ children }) => {
           <button
             onClick={() => navigate('/metraj')}
             className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition-all duration-200 ${
-              location.pathname === '/metraj'
+              location.pathname.startsWith('/metraj')
                 ? 'bg-gradient-to-r from-emerald-600 to-teal-700 text-white shadow-md'
                 : 'text-gray-700 hover:bg-gray-100'
             } ${!sidebarOpen ? 'justify-center' : ''}`}
-            title={!sidebarOpen ? 'Metraj Cetveli' : ''}
+            title={!sidebarOpen ? 'Metraj' : ''}
             data-testid="nav-metraj"
           >
             <Calculator className={`h-5 w-5 flex-shrink-0 ${
-              location.pathname === '/metraj' ? 'text-white' : 'text-emerald-500'
+              location.pathname.startsWith('/metraj') ? 'text-white' : 'text-emerald-500'
             }`} />
             {sidebarOpen && (
-              <span className="font-medium">Metraj Cetveli</span>
+              <span className="font-medium">Metraj</span>
             )}
           </button>
 
@@ -851,17 +851,17 @@ const Layout = ({ children }) => {
 
               {/* Metraj Cetveli */}
               <Button
-                variant={location.pathname === '/metraj' ? 'default' : 'ghost'}
+                variant={location.pathname.startsWith('/metraj') ? 'default' : 'ghost'}
                 onClick={() => {
                   navigate('/metraj');
                   setMobileMenuOpen(false);
                 }}
-                className={`w-full justify-start h-12 ${location.pathname === '/metraj'
+                className={`w-full justify-start h-12 ${location.pathname.startsWith('/metraj')
                   ? 'bg-gradient-to-r from-emerald-600 to-teal-700 text-white'
                   : 'text-gray-700 hover:bg-gray-100'}`}
               >
                 <Calculator className="h-5 w-5 mr-3" />
-                Metraj Cetveli
+                Metraj
               </Button>
 
               {/* G-Draft */}

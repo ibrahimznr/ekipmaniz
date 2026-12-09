@@ -62,7 +62,8 @@ import MindReaderGame from '@/pages/cekilis/MindReaderGame';
 import BirIslemPage from '@/pages/cekilis/BirIslemPage';
 
 // Metraj
-import MetrajCetveli from '@/pages/MetrajCetveli';
+import MetrajListeleriPage from '@/pages/MetrajListeleriPage';
+import MetrajListeDetayPage from '@/pages/MetrajListeDetayPage';
 
 // G-Draft
 import GDraft from '@/pages/GDraft';
@@ -399,7 +400,15 @@ function App() {
               path="/metraj"
               element={
                 <ProtectedRoute>
-                  <MetrajCetveli />
+                  <MetrajListeleriPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/metraj/:listeId"
+              element={
+                <ProtectedRoute>
+                  <MetrajListeDetayPage />
                 </ProtectedRoute>
               }
             />

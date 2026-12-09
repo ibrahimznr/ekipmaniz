@@ -24,6 +24,9 @@ export const KAYIT_TURU = {
   rapor_medya: 'Rapor fotoğraf/belgeleri',
   metraj_satirlar: 'Metraj cetveli',
   metraj: 'Metraj cetveli',
+  metraj_kalemler: 'Metraj kalemleri',
+  metraj_duzeltme: 'Metraj kalemi düzeltmesi',
+  metraj_geri_al: 'Metraj düzeltmesini geri alma',
 };
 
 const ALAN_ADI = {
@@ -35,6 +38,8 @@ const ALAN_ADI = {
   tarih: 'Tarih', satirlar: 'Satırlar', ekipman_adi: 'Ekipman', kategori: 'Kategori',
   uygunluk: 'Uygunluk', periyot: 'Periyot', gecerlilik_tarihi: 'Geçerlilik', firma: 'Firma',
   proje_adi: 'Proje', lokasyon: 'Lokasyon', marka_model: 'Marka/model', seri_no: 'Seri no',
+  duzeltilmis_miktar: 'Düzeltilmiş miktar', cap: 'Çap', malzeme: 'Malzeme', bolum: 'Bölüm', birim: 'Birim',
+  fire_orani: 'Fire %', guven: 'Güven', islem: 'İşlem',
 };
 
 // Karşılaştırmada gösterilmeyen teknik alanlar
@@ -42,7 +47,7 @@ const GIZLI = new Set([
   'id', '_id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'firma_adi', 'gecmis',
   'is_deleted', 'deleted_at', 'deleted_by', '_synced', '_localStatus', '_deleted', 'proje_id',
   'blok_id', 'is_kalemi_id', 'sablon_id', 'genel_toplam', 'genel_agirlik', 'rapor_no',
-  'uygunsuzluk_no', 'kaynak', 'qr_token',
+  'uygunsuzluk_no', 'kaynak', 'qr_token', 'sebep', 'kalem_id', 'liste_id',
 ]);
 
 const DURUM_ADI = {
@@ -179,7 +184,8 @@ export default function CakismaCozucu() {
 
   if (!op) return null;
   const baslik = op.server_doc?.baslik || op.data?.baslik || op.server_doc?.uygunsuzluk_no
-    || op.data?.rapor_no || op.server_doc?.rapor_no || op.data?.ekipman_adi || '';
+    || op.data?.rapor_no || op.server_doc?.rapor_no || op.data?.ekipman_adi
+    || [op.server_doc?.malzeme, op.server_doc?.cap].filter(Boolean).join(' ') || '';
 
   return (
     <Dialog open={acik} onOpenChange={(v) => { if (!v && !mesgul) setAcik(false); }}>
@@ -198,6 +204,11 @@ export default function CakismaCozucu() {
           </DialogDescription>
         </DialogHeader>
         <CakismaFarklari op={op} />
+        {op.data?.sebep && (
+          <p className="text-govde text-slate-600" data-testid="cakisma-sebep">
+            Düzeltme sebebiniz: <span className="text-slate-800">{op.data.sebep}</span>
+          </p>
+        )}
         <DialogFooter className="gap-2 sm:gap-2">
           <Button variant="ghost" disabled={mesgul} onClick={() => { setAcik(false); nav('/bekleyen-islemler'); }} data-testid="cakisma-sonra">
             Sonra karar ver

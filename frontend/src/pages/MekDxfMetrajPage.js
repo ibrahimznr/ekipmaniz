@@ -5,7 +5,7 @@
  *          2) Katman eşleme (proje bazlı; tüm katmanlar eşliyse atlanır)
  *          3) Kat bölgeleri (otomatik + dikdörtgenle düzeltme, blok/kat bağlama) ve hesap
  *          4) Sonuç: metraj, nokta listesi, etkileşimli önizleme (aks ölçüleri, iki nokta ölçümü),
- *             PDF / Excel / DXF indirme, Metraj Cetveline aktarma.
+ *             PDF / Excel / DXF indirme, metraj listesine aktarma (otomatik kaynaklı kalemler).
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
@@ -340,6 +340,11 @@ function BolgeKanvasi({ genel, bolgeler, seciliBolge, setSeciliBolge, cizimModu,
 }
 
 // ───────────────────────────── Metraj aktarma ─────────────────────────────
+const TESISAT_SISTEM = {
+  pis_su_boru: 'Pis Su', yagmur_boru: 'Yağmur Suyu', temiz_su_boru: 'Temiz Su', sicak_su_boru: 'Temiz Su',
+  isitma_boru: 'Isıtma', havalandirma_kanali: 'Havalandırma',
+};
+
 function MetrajAktarDialog({ acik, kapat, sonuc, projeId }) {
   const [cetveller, setCetveller] = useState([]);
   const [cetvelId, setCetvelId] = useState('');
@@ -348,9 +353,11 @@ function MetrajAktarDialog({ acik, kapat, sonuc, projeId }) {
 
   useEffect(() => {
     if (!acik) return;
-    axios.get(`${API}/api/metraj/`, { params: { proje_id: projeId }, headers: authHeader() })
+    axios.get(`${API}/api/metraj/listeler`, { params: { proje_id: projeId }, headers: authHeader() })
       .then((r) => {
-        const l = Array.isArray(r.data) ? r.data : [];
+        const sistem = TESISAT_SISTEM[sonuc.tesisat];
+        // Tesisatın sistemine uyan listeler önce
+        const l = (Array.isArray(r.data) ? r.data : []).sort((a, b) => (b.sistem === sistem) - (a.sistem === sistem));
         setCetveller(l);
         setCetvelId(l[0]?.id || '');
       })
@@ -359,9 +366,8 @@ function MetrajAktarDialog({ acik, kapat, sonuc, projeId }) {
       anahtar: `${m.sinif}|${m.cap ?? ''}`,
       etiket: `${m.cap ? `Ø${m.cap}` : 'Çap yazısız'} — ${m.sinif_adi}`,
       miktar: m.uzunluk_m,
-      poz_no: '',
       malzeme_adi: '',
-      birim_fiyat: '',
+      bolum: '',
       dahil: m.tur === 'yatay',
     })));
   }, [acik, projeId, sonuc]);
@@ -369,17 +375,16 @@ function MetrajAktarDialog({ acik, kapat, sonuc, projeId }) {
   const degis = (i, alan, deger) => setSatirlar((s) => s.map((x, j) => (j === i ? { ...x, [alan]: deger } : x)));
 
   const aktar = async () => {
-    if (!cetvelId) return toast.error('Bir metraj cetveli seçin');
+    if (!cetvelId) return toast.error('Bir metraj listesi seçin');
     setMesgul(true);
     try {
       const r = await axios.post(`${DXF}/sonuclar/${sonuc.id}/metraj-aktar`, {
-        cetvel_id: cetvelId,
-        satirlar: satirlar.map((s) => ({
-          anahtar: s.anahtar, poz_no: s.poz_no, malzeme_adi: s.malzeme_adi,
-          birim_fiyat: parseFloat(String(s.birim_fiyat).replace(',', '.')) || 0, dahil: s.dahil,
-        })),
+        liste_id: cetvelId,
+        satirlar: satirlar.map((s) => ({ anahtar: s.anahtar, malzeme_adi: s.malzeme_adi, bolum: s.bolum, dahil: s.dahil })),
       }, { headers: authHeader() });
-      toast.success(`${r.data.eklenen} satır Metraj Cetveline eklendi`);
+      toast.success(r.data.eklenen
+        ? `${r.data.eklenen} kalem metraj listesine eklendi`
+        : 'Bu satırlar listede zaten var; yeni kalem eklenmedi');
       kapat();
     } catch (e) {
       toast.error(hataMesaji(e, 'Aktarılamadı'));
@@ -392,17 +397,24 @@ function MetrajAktarDialog({ acik, kapat, sonuc, projeId }) {
     <Dialog open={acik} onOpenChange={(v) => !v && kapat()}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Metraj Cetveline aktar</DialogTitle>
-          <DialogDescription>Seçilen satırlar, poz numarasıyla birlikte cetvelin sonuna eklenir (birim: m).</DialogDescription>
+          <DialogTitle>Metraj listesine aktar</DialogTitle>
+          <DialogDescription>
+            Seçilen satırlar listeye “otomatik” kaynaklı kalem olarak eklenir (birim: m). Ölçülen uzunluk proje miktarı olur;
+            sahadaki fark sebebiyle düzeltilir. Aynı sonuç tekrar aktarılırsa kalemler çoğalmaz.
+          </DialogDescription>
         </DialogHeader>
         {cetveller.length === 0 ? (
-          <p className="text-sm text-gray-700">Bu projede metraj cetveli yok. Önce Metraj Cetveli modülünde bir cetvel oluşturun.</p>
+          <p className="text-sm text-gray-700">Bu projede metraj listesi yok. Önce Metraj modülünde bu proje için bir liste oluşturun.</p>
         ) : (
           <div className="space-y-3">
             <div>
-              <Label htmlFor="dxf-cetvel">Metraj cetveli</Label>
+              <Label htmlFor="dxf-cetvel">Metraj listesi</Label>
               <select id="dxf-cetvel" className={secimSinifi} value={cetvelId} onChange={(e) => setCetvelId(e.target.value)}>
-                {cetveller.map((c) => <option key={c.id} value={c.id}>{c.baslik || c.id}</option>)}
+                {cetveller.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.baslik || c.id} · {c.sistem}{c.blok_tipi ? ` · ${c.blok_tipi}` : ''}{c.durum === 'onaylı' ? ' (onaylı)' : ''}
+                  </option>
+                ))}
               </select>
             </div>
             <ul className="space-y-2">
@@ -414,18 +426,14 @@ function MetrajAktarDialog({ acik, kapat, sonuc, projeId }) {
                     <span className="ml-auto text-sm tabular-nums">{s.miktar.toFixed(2)} m</span>
                   </label>
                   {s.dahil && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
-                        <Label htmlFor={`poz-${i}`} className="text-xs">Poz no</Label>
-                        <Input id={`poz-${i}`} className="max-md:h-12" value={s.poz_no} onChange={(e) => degis(i, 'poz_no', e.target.value)} />
-                      </div>
-                      <div>
-                        <Label htmlFor={`mlz-${i}`} className="text-xs">Malzeme adı (boşsa otomatik)</Label>
+                        <Label htmlFor={`mlz-${i}`} className="text-xs">Malzeme (boşsa tesisat adı)</Label>
                         <Input id={`mlz-${i}`} className="max-md:h-12" value={s.malzeme_adi} onChange={(e) => degis(i, 'malzeme_adi', e.target.value)} />
                       </div>
                       <div>
-                        <Label htmlFor={`bf-${i}`} className="text-xs">Birim fiyat</Label>
-                        <Input id={`bf-${i}`} inputMode="decimal" className="max-md:h-12" value={s.birim_fiyat} onChange={(e) => degis(i, 'birim_fiyat', e.target.value)} />
+                        <Label htmlFor={`blm-${i}`} className="text-xs">Bölüm (boşsa kat adı)</Label>
+                        <Input id={`blm-${i}`} className="max-md:h-12" value={s.bolum} onChange={(e) => degis(i, 'bolum', e.target.value)} />
                       </div>
                     </div>
                   )}
@@ -1200,7 +1208,7 @@ export default function MekDxfMetrajPage() {
                     </div>
                     {yazabilir && izinVar(user, 'metraj_create') && (
                       <Button variant="secondary" onClick={() => setAktarAcik(true)} className="w-full h-12 md:h-10" data-testid="dxf-metraj-aktar">
-                        <Table2 className="h-4 w-4 mr-2" />Metraj Cetveline aktar
+                        <Table2 className="h-4 w-4 mr-2" />Metraj listesine aktar
                       </Button>
                     )}
                   </CardContent>

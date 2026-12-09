@@ -14,10 +14,10 @@ const GROUPS = [
   { key: 'iskele_bilesenleri',      url: '/api/iskele-bilesenleri',         label: 'İskele Bileşenleri' },
   { key: 'cephe_iskeleleri',        url: '/api/cephe-iskeleleri',           label: 'Cephe İskeleleri' },
   // Adres ve parametreler sayfaların cachedGet çağrılarıyla birebir aynı olmalı (önbellek anahtarı url+params):
-  // Raporlar sayfası {limit:'500'}, G-Draft / Mek. test formu parametresiz, Metraj sayfası '/api/metraj/' okur.
+  // Raporlar sayfası {limit:'500'}, G-Draft / Mek. test formu parametresiz, Metraj sayfası '/api/metraj/listeler' okur.
   { key: 'raporlar_son',            url: '/api/raporlar',                   label: 'Son Raporlar', params: { limit: '500' } },
   { key: 'raporlar_secim',          url: '/api/raporlar',                   label: 'Rapor seçim listesi' },
-  { key: 'metraj',                  url: '/api/metraj/',                    label: 'Metraj' },
+  { key: 'metraj',                  url: '/api/metraj/listeler',            label: 'Metraj' },
   { key: 'mek_test_sablonlar',      url: '/api/mek-test/sablonlar',         label: 'Test şablonları' },
   { key: 'gdraft',                  url: '/api/gdraft',                     label: 'G-Draft' },
   { key: 'duyurular',               url: '/api/duyurular',                  label: 'Duyurular' },
