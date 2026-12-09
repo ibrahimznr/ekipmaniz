@@ -26,7 +26,7 @@ import { aktifKullanici, izinVar } from '@/utils/izinler';
 import { useMasaustu } from '@/hooks/useMedya';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, CheckCircle2, ChevronDown, ChevronLeft, CloudOff, FileSpreadsheet, FileText, History, Loader2, MoreVertical,
+  AlertTriangle, CheckCircle2, ChevronDown, ChevronLeft, CloudOff, DraftingCompass, FileSpreadsheet, FileText, History, Loader2, MoreVertical,
   Pencil, Plus, Send, Sigma, Trash2, Undo2, Upload,
 } from 'lucide-react';
 import ExcelIceAktar from '@/components/metraj/ExcelIceAktar';
@@ -304,6 +304,9 @@ export default function MetrajListeDetayPage() {
                 <DropdownMenuItem onClick={() => nav(`/metraj/ozet?proje=${liste.proje_id || ''}&sistem=${encodeURIComponent(liste.sistem)}`)}
                   disabled={!liste.proje_id}>
                   <Sigma className="mr-2 h-4 w-4" />Proje özeti (tüm bloklar)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => nav(`/metraj/${listeId}/proje`)} data-testid="projeden-hesapla">
+                  <DraftingCompass className="mr-2 h-4 w-4" />Projeden hesapla (DXF)
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={excel}><FileSpreadsheet className="mr-2 h-4 w-4" />Excel indir</DropdownMenuItem>
                 <DropdownMenuItem onClick={pdf}><FileText className="mr-2 h-4 w-4" />PDF indir</DropdownMenuItem>

@@ -65,6 +65,7 @@ import BirIslemPage from '@/pages/cekilis/BirIslemPage';
 import MetrajListeleriPage from '@/pages/MetrajListeleriPage';
 import MetrajListeDetayPage from '@/pages/MetrajListeDetayPage';
 import MetrajOzetPage from '@/pages/MetrajOzetPage';
+import MetrajProjePage from '@/pages/MetrajProjePage';
 
 // G-Draft
 import GDraft from '@/pages/GDraft';
@@ -410,6 +411,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <MetrajOzetPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/metraj/:listeId/proje"
+              element={
+                <ProtectedRoute>
+                  <MetrajProjePage />
                 </ProtectedRoute>
               }
             />
