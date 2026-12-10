@@ -2,8 +2,11 @@
  * DuzeltmeFormu — kalemi düzeltme: yeni miktar (ve isteğe bağlı diğer alanlar) + ZORUNLU sebep.
  * Proje miktarı değiştirilemez; boş bırakılan "yeni miktar" düzeltmeyi kaldırır (proje miktarı geçerli olur).
  * Sebep 5 karakterden kısaysa form gönderilmez, hata formda gösterilir.
+ * ilkSebep: sebep alanının ön dolgusu (ör. saha uyarısından gelince "Saha tüketimine göre…").
+ * benzerGetir(): verilirse yeni miktar girildiğinde "aynı blok tipindeki diğer listelere de uygula" seçeneği çıkar;
+ *   seçilen kalem kimlikleri onKaydet'in ikinci argümanıdır (her liste için ayrı düzeltme kaydı oluşur).
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,15 +24,26 @@ const sayiOku = (v) => {
   return Number.isFinite(n) ? n : NaN;
 };
 
-export default function DuzeltmeFormu({ kalem, oneri, onKaydet, onIptal, kaydediliyor, sunucuHatasi }) {
+const SEBEP_ONERILERI = ['Saha tüketimine göre', 'İmalat ölçüsüne göre', 'Proje revizyonu'];
+
+export default function DuzeltmeFormu({ kalem, oneri, onKaydet, onIptal, kaydediliyor, sunucuHatasi, ilkSebep, benzerGetir }) {
   const [miktar, setMiktar] = useState(kalem.duzeltilmis_miktar ?? '');
   const [diger, setDiger] = useState({
     cap: kalem.cap || '', malzeme: kalem.malzeme || '', bolum: kalem.bolum || '', birim: kalem.birim || 'm',
     fire_orani: kalem.fire_orani ?? 0, guven: kalem.guven || 'yüksek', not: kalem.not || '',
   });
   const [digerAcik, setDigerAcik] = useState(false);
-  const [sebep, setSebep] = useState('');
+  const [sebep, setSebep] = useState(ilkSebep || '');
   const [hata, setHata] = useState('');
+  const [benzerAcik, setBenzerAcik] = useState(false);
+  const [benzerler, setBenzerler] = useState(null);
+  const [secili, setSecili] = useState(() => new Set());
+  useEffect(() => {
+    if (!benzerAcik || benzerler || !benzerGetir) return;
+    benzerGetir().then((b) => { setBenzerler(b); setSecili(new Set(b.map((x) => x.kalem_id))); }).catch(() => setBenzerler([]));
+  }, [benzerAcik, benzerler, benzerGetir]);
+  const yeniMiktar = sayiOku(miktar);
+  const benzerUygun = !!benzerGetir && yeniMiktar !== null && !Number.isNaN(yeniMiktar);
   const dg = (k) => (e) => setDiger((x) => ({ ...x, [k]: e.target.value }));
 
   const gonder = (e) => {
@@ -57,7 +71,8 @@ export default function DuzeltmeFormu({ kalem, oneri, onKaydet, onIptal, kaydedi
       return;
     }
     setHata('');
-    onKaydet({ ...degisen, sebep: sebep.trim() });
+    const benzerIdler = benzerAcik && benzerUygun && 'duzeltilmis_miktar' in degisen ? [...secili] : [];
+    onKaydet({ ...degisen, sebep: sebep.trim() }, benzerIdler);
   };
 
   const gosterilenHata = hata || sunucuHatasi;
@@ -128,8 +143,41 @@ export default function DuzeltmeFormu({ kalem, oneri, onKaydet, onIptal, kaydedi
         </div>
       )}
 
+      {benzerUygun && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3" data-testid="df-benzer">
+          <label className="flex min-h-dokunma items-start gap-2 text-govde md:min-h-0">
+            <input type="checkbox" className="mt-0.5 h-5 w-5" checked={benzerAcik} onChange={(e) => setBenzerAcik(e.target.checked)} data-testid="df-benzer-ac" />
+            <span>Bu ölçüyü aynı blok tipindeki diğer listelere de uygula <span className="text-gray-600">(her liste için ayrı düzeltme kaydı)</span></span>
+          </label>
+          {benzerAcik && (
+            benzerler === null ? <p className="mt-2 flex items-center gap-1 text-govde text-gray-600"><Loader2 className="h-4 w-4 animate-spin" />Aranıyor…</p>
+              : !benzerler.length ? <p className="mt-2 text-govde text-gray-600">Aynı blok tipinde aynı malzeme/çap/bölümde başka kalem yok.</p>
+                : (
+                  <ul className="mt-2 space-y-1">
+                    {benzerler.map((b) => (
+                      <li key={b.kalem_id}>
+                        <label className="flex min-h-dokunma items-center gap-2 text-govde md:min-h-0">
+                          <input type="checkbox" className="h-5 w-5" checked={secili.has(b.kalem_id)}
+                            onChange={(e) => setSecili((s) => { const y = new Set(s); if (e.target.checked) y.add(b.kalem_id); else y.delete(b.kalem_id); return y; })} />
+                          <span className="min-w-0 flex-1">{b.proje_adi || 'Projesiz'} · {b.liste_baslik}
+                            <span className="text-gray-500"> · şu an {sayi(b.gecerli_miktar)} {kalem.birim}{b.durum === 'onaylı' ? ' · onaylı liste kontrole döner' : ''}</span></span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )
+          )}
+        </div>
+      )}
+
       <div>
         <Label htmlFor="df-sebep">Sebep <span className="text-red-600">*</span></Label>
+        <div className="mb-1 flex flex-wrap gap-1">
+          {SEBEP_ONERILERI.map((o) => (
+            <button key={o} type="button" onClick={() => setSebep((s) => (s.trim() ? (s.startsWith(o) ? s : `${o}: ${s}`) : `${o}: `))}
+              className="min-h-dokunma rounded-full border bg-white px-3 text-ikincil text-gray-700 md:min-h-0 md:py-0.5">{o}</button>
+          ))}
+        </div>
         <Textarea id="df-sebep" rows={2} value={sebep} onChange={(e) => setSebep(e.target.value)} maxLength={500}
           placeholder="Ör. Kollektör sahada 2,40 m imal edildi" aria-invalid={!!gosterilenHata && sebep.trim().length < SEBEP_EN_AZ}
           className="text-base md:text-sm" data-testid="df-sebep" />

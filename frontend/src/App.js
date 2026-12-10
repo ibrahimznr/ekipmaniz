@@ -65,6 +65,7 @@ import BirIslemPage from '@/pages/cekilis/BirIslemPage';
 import MetrajListeleriPage from '@/pages/MetrajListeleriPage';
 import MetrajListeDetayPage from '@/pages/MetrajListeDetayPage';
 import MetrajOzetPage from '@/pages/MetrajOzetPage';
+import MetrajSahaPage from '@/pages/MetrajSahaPage';
 import MetrajProjePage from '@/pages/MetrajProjePage';
 import MetrajHesapPage from '@/pages/MetrajHesapPage';
 
@@ -404,6 +405,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <MetrajListeleriPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/metraj/saha"
+              element={
+                <ProtectedRoute>
+                  <MetrajSahaPage />
                 </ProtectedRoute>
               }
             />

@@ -290,6 +290,7 @@ export default function MekSevkiyatPage() {
     if (s === 'Gecerli') return <Badge className="bg-emerald-100 text-emerald-800">Belge geçerli</Badge>;
     if (s === 'Dolmus') return <Badge className="bg-red-100 text-red-800">Belge dolmuş</Badge>;
     if (s === 'OnaysizMarka') return <Badge className="bg-red-100 text-red-800">Onaysız marka</Badge>;
+    if (s === 'OnayKalemiYok') return <Badge className="bg-amber-100 text-amber-800">Onay kalemi yok</Badge>;
     return <Badge className="bg-slate-100 text-slate-700">Belge yok/bilinmiyor</Badge>;
   };
 
@@ -340,8 +341,12 @@ export default function MekSevkiyatPage() {
                     <div className="flex flex-wrap items-center gap-3 justify-between">
                       <div className="flex-1 min-w-[260px] max-md:min-w-0 max-md:basis-full">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-semibold">{s.marka || '-'}</span>
-                          <span className="text-xs max-md:text-sm text-slate-500">({s.firma_unvani || '-'})</span>
+                          <span className="font-semibold">{s.marka || (s.metraj ? `${s.metraj.malzeme}${s.metraj.cap ? ` ${s.metraj.cap}` : ''}` : '-')}</span>
+                          {s.metraj ? (
+                            <span className="text-xs max-md:text-sm text-slate-500">(Metraj saha · {s.metraj.ortak_depo ? 'Ortak depo' : `${s.metraj.blok_tipi} Blok`})</span>
+                          ) : (
+                            <span className="text-xs max-md:text-sm text-slate-500">({s.firma_unvani || '-'})</span>
+                          )}
                           {kabulBadge(s.kabul_durumu)}
                           {belgeKontrolBadge(s.belge_kontrolu)}
                         </div>

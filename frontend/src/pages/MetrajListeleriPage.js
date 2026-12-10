@@ -13,7 +13,7 @@ import { cachedGet } from '@/services/offlineReadApi';
 import api from '@/utils/api';
 import { aktifKullanici, izinVar } from '@/utils/izinler';
 import { toast } from 'sonner';
-import { AlertTriangle, Calculator, ChevronRight, Loader2, Pencil, Plus, Sigma } from 'lucide-react';
+import { AlertTriangle, Calculator, ChevronRight, Loader2, Pencil, Plus, Sigma, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Pencere from '@/components/metraj/Pencere';
 import ListeFormu from '@/components/metraj/ListeFormu';
@@ -93,6 +93,10 @@ export default function MetrajListeleriPage() {
               ...(filtre.sistem ? { sistem: filtre.sistem } : {}),
             })}`)}>
             <Sigma className="mr-1 h-4 w-4" />Proje özeti
+          </Button>
+          <Button variant="outline" className="min-h-dokunma md:min-h-0" data-testid="metraj-saha-dugmesi"
+            onClick={() => nav(`/metraj/saha${filtre.proje && filtre.proje !== '__projesiz__' ? `?proje=${filtre.proje}` : ''}`)}>
+            <Truck className="mr-1 h-4 w-4" />Saha takibi
           </Button>
           {eklemeYetkisi && (
             <OnlineOnlyButton onClick={() => setYeniAcik(true)} className="min-h-dokunma md:min-h-0"

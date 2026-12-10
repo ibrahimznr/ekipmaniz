@@ -7,7 +7,7 @@
  * bu arada başkası tarafından düzeltilmişse üzerine yazılmaz: çakışma ekranı iki değeri gösterir.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import OnbellekRozeti from '@/components/OnbellekRozeti';
 import OnlineOnlyButton from '@/components/OnlineOnlyButton';
@@ -107,6 +107,8 @@ export default function MetrajListeDetayPage() {
   const [ozetAcik, setOzetAcik] = useState(false);
   const [iceAktarAcik, setIceAktarAcik] = useState(false);
   const [blokGecmisi, setBlokGecmisi] = useState([]);
+  const [ilkSebep, setIlkSebep] = useState('');
+  const [araParam, setAraParam] = useSearchParams();
   const zamanlayici = useRef(null);
 
   const yukle = useCallback(async () => {
@@ -193,15 +195,48 @@ export default function MetrajListeDetayPage() {
       setDuzeltKalem(null);
       setGecmisKalem(null);
       await yukle();
+      return s;
     } catch (e) {
       const m = hataMetni(e, 'İşlem başarısız');
       setSunucuHatasi(m);
       toast.error(m);
+      return null;
     } finally { setIsleniyor(false); }
   };
 
-  const duzelt = (kalem, degisen) => kalemIslemi(kalem, 'metraj_duzeltme', `/metraj/kalemler/${kalem.id}/duzelt`, degisen,
-    onayli ? 'Düzeltme kaydedildi — liste yeniden kontrole döndü' : 'Düzeltme kaydedildi');
+  const duzelt = async (kalem, degisen, benzerIdler = []) => {
+    const s = await kalemIslemi(kalem, 'metraj_duzeltme', `/metraj/kalemler/${kalem.id}/duzelt`, degisen,
+      onayli ? 'Düzeltme kaydedildi — liste yeniden kontrole döndü' : 'Düzeltme kaydedildi');
+    if (!s || !benzerIdler.length) return;
+    if (s.queued || s.conflict) { toast.warning('Diğer listelere uygulama yalnızca çevrimiçi ve çakışmasız düzeltmede yapılır'); return; }
+    try {
+      const r = await api.post(`/metraj/kalemler/${kalem.id}/benzerlere-uygula`, {
+        kalem_idler: benzerIdler, duzeltilmis_miktar: degisen.duzeltilmis_miktar, sebep: degisen.sebep,
+      });
+      const hatali = r.data.sonuc.filter((x) => !x.ok);
+      if (r.data.uygulanan) toast.success(`Ölçü ${r.data.uygulanan} listeye daha uygulandı (her biri ayrı düzeltme kaydı)`);
+      if (hatali.length) toast.warning(`${hatali.length} listeye uygulanamadı: ${hatali[0].hata}`);
+    } catch (e) {
+      toast.error(hataMetni(e, 'Diğer listelere uygulanamadı (internet gerekli)'));
+    }
+  };
+  const benzerGetir = useCallback(async () => {
+    if (!duzeltKalem || duzeltKalem._yeni) return [];
+    const r = await api.get(`/metraj/kalemler/${duzeltKalem.id}/benzerler`);
+    return r.data.benzerler || [];
+  }, [duzeltKalem]);
+  // Saha karşılaştırmasından gelince (?duzelt=<kalem>&sebep=…): kalemi düzeltme penceresinde aç
+  useEffect(() => {
+    const id = araParam.get('duzelt');
+    if (!id || !veri) return;
+    const k = (veri.kalemler || []).find((x) => x.id === id);
+    if (k && duzeltmeYetkisi) { setIlkSebep(araParam.get('sebep') || ''); setSunucuHatasi(''); setDuzeltKalem(k); }
+    else if (k) setGecmisKalem(k);
+    const yeni = new URLSearchParams(araParam);
+    yeni.delete('duzelt');
+    yeni.delete('sebep');
+    setAraParam(yeni, { replace: true });
+  }, [veri, araParam]); // eslint-disable-line
   const geriAl = (kalem, sebep) => kalemIslemi(kalem, 'metraj_geri_al', `/metraj/kalemler/${kalem.id}/geri-al`,
     { sebep, islem: 'Düzeltmeyi geri al' }, 'Düzeltme geri alındı');
 
@@ -264,7 +299,7 @@ export default function MetrajListeDetayPage() {
   };
 
   const miktarDokun = (k) => {
-    if (duzeltmeYetkisi) { setSunucuHatasi(''); setDuzeltKalem(k); } else setGecmisKalem(k);
+    if (duzeltmeYetkisi) { setIlkSebep(''); setSunucuHatasi(''); setDuzeltKalem(k); } else setGecmisKalem(k);
   };
 
   if (hata && !veri) {
@@ -560,7 +595,8 @@ export default function MetrajListeDetayPage() {
         aciklama={onayli ? 'Liste onaylı: düzeltme listeyi kontrole döndürür ve revizyonu artırır.' : 'Her düzeltme sebebiyle birlikte geçmişe yazılır.'}>
         {duzeltKalem && (
           <DuzeltmeFormu key={duzeltKalem.id} kalem={duzeltKalem} oneri={oneri} kaydediliyor={isleniyor} sunucuHatasi={sunucuHatasi}
-            onKaydet={(degisen) => duzelt(duzeltKalem, degisen)} onIptal={() => setDuzeltKalem(null)} />
+            ilkSebep={ilkSebep} benzerGetir={liste.blok_tipi ? benzerGetir : undefined}
+            onKaydet={(degisen, benzerIdler) => duzelt(duzeltKalem, degisen, benzerIdler)} onIptal={() => setDuzeltKalem(null)} />
         )}
       </Pencere>
 
