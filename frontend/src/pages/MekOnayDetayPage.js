@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import FotoSec from '@/components/FotoSec';
 import {
   ArrowLeft, Download, Upload, FileSpreadsheet, FileText as FileTextIco, FileUp,
   Plus, Trash2, CheckCircle2, XCircle, Clock, Save, RefreshCw, Paperclip,
@@ -509,6 +510,7 @@ export default function MekOnayDetayPage() {
             <OnlineOnlyButton className="w-full" onClick={() => belgeFileRef.current?.click()} data-testid="btn-belge-sec">
               <Upload className="h-4 w-4 mr-1" />PDF/Resim Seç ve Yükle
             </OnlineOnlyButton>
+            <FotoSec sadeceKamera className="[&>button]:w-full" kameraEtiketi="Belgenin fotoğrafını çek" testId="belge-foto" onFiles={(d) => uploadMarkaBelgesi(d[0])} />
           </div>
         </DialogContent>
       </Dialog>

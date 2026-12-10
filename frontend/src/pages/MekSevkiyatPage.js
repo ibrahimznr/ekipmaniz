@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import FotoSec from '@/components/FotoSec';
 import { Truck, FileText, FlaskConical, AlertTriangle, CheckCircle2, Download, Upload, Plus, Trash2 } from 'lucide-react';
 
 const API = process.env.REACT_APP_BACKEND_URL;
@@ -365,11 +366,8 @@ export default function MekSevkiyatPage() {
                             <SelectItem value="Red">Red</SelectItem>
                           </SelectContent>
                         </Select>
-                        <label className="inline-flex items-center gap-1 text-xs bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded cursor-pointer max-md:min-h-dokunma max-md:px-3 max-md:text-sm">
-                          <Upload className="h-3 w-3" /> Foto
-                          <input type="file" accept="image/*" className="hidden"
-                            onChange={(e) => e.target.files?.[0] && uploadFoto(s.id, e.target.files[0], 'irsaliye')} />
-                        </label>
+                        <FotoSec kucuk kameraEtiketi="Foto çek" galeriEtiketi="Foto seç" testId={`sev-foto-${s.id}`}
+                          onFiles={(d) => uploadFoto(s.id, d[0], 'irsaliye')} />
                         <Button size="sm" variant="outline" onClick={() => openNumModal(s)} data-testid={`btn-numune-${s.id}`}>
                           <FlaskConical className="h-3 w-3 mr-1" /> Numune
                         </Button>

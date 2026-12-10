@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import { ArrowLeft, ChevronLeft, ChevronRight, Pin, Trash2, Camera, ZoomIn, ZoomOut, Maximize2, Download, WifiOff } from 'lucide-react';
 import DxfViewerComponent from '@/components/mek/DxfViewerComponent';
+import FotoSec from '@/components/FotoSec';
 import { getCachedDxf, putCachedDxf } from '@/lib/dxfCache';
 import useTamEkranGorunum from '@/hooks/useTamEkranGorunum';
 import { useTamEkranGoruntuleyici } from '@/hooks/useMedya';
@@ -425,7 +426,7 @@ export default function MekPaftaViewerPage() {
               </div>
               <div>
                 <Label className="flex items-center gap-2"><Camera className="h-4 w-4" />Fotoğraflar</Label>
-                <Input type="file" accept="image/*" capture="environment" onChange={e => { if (e.target.files?.[0]) uploadPhoto(e.target.files[0]); e.target.value = ''; }} data-testid="note-foto-input" />
+                <FotoSec multiple testId="note-foto" onFiles={async (d) => { for (const x of d) await uploadPhoto(x); }} />
                 <div className="mt-2 flex flex-wrap gap-2">
                   {(noteForm.fotograflar || []).map((f, i) => {
                     const src = `${API}${f.url}`;

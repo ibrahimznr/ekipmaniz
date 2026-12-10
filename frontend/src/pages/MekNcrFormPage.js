@@ -16,7 +16,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Save, Upload, Trash2, X, Download, CheckCircle2, Loader2, Camera } from 'lucide-react';
+import FotoSec from '@/components/FotoSec';
+import { ArrowLeft, Save, Trash2, X, Download, CheckCircle2, Loader2, Camera, ImagePlus } from 'lucide-react';
 import useTamEkranGorunum from '@/hooks/useTamEkranGorunum';
 
 // Mobil önem seçimi: renkli düğmeler
@@ -167,10 +168,7 @@ export default function MekNcrFormPage() {
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <Label>{label}</Label>
-        <label className="cursor-pointer inline-flex items-center gap-1 px-2 py-1 text-xs bg-slate-100 rounded hover:bg-slate-200" data-testid={`ncr-${kind}-upload`}>
-          <Upload className="h-3 w-3" /> Ekle
-          <input type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => uploadFoto(e, kind)} />
-        </label>
+        <FotoSec kucuk multiple disabled={uploading} testId={`ncr-${kind}-upload`} onFiles={(d) => uploadFoto({ target: { files: d } }, kind)} />
       </div>
       <div className="grid grid-cols-3 gap-2">
         {(doc[kind] || []).map((f, i) => (
@@ -212,6 +210,10 @@ export default function MekNcrFormPage() {
             {uploading ? <Loader2 className="h-7 w-7 animate-spin" /> : <Camera className="h-7 w-7" />}
             Fotoğraf çek ({(doc.tespit_fotograflari || []).length}/6)
             <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => uploadFoto(e, 'tespit_fotograflari')} data-testid="ncr-kamera-input" />
+          </label>
+          <label className={`flex min-h-dokunma w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-cyan-700 text-base font-medium text-cyan-800 ${uploading || (doc.tespit_fotograflari || []).length >= 6 ? 'opacity-60 pointer-events-none' : ''}`}>
+            <ImagePlus className="h-5 w-5" />Galeriden seç
+            <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => uploadFoto(e, 'tespit_fotograflari')} data-testid="ncr-galeri-input" />
           </label>
           {(doc.tespit_fotograflari || []).length > 0 && (
             <div className="flex gap-2 overflow-x-auto pb-1">

@@ -15,6 +15,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
+import FotoSec from '@/components/FotoSec';
 import { toast } from 'sonner';
 import { Camera, Check, X, Clock, Hash, CircleAlert, Wrench, Download, QrCode, Factory, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { useMasaustu } from '@/hooks/useMedya';
@@ -576,7 +577,8 @@ export default function MekImalatMatrisPage() {
 
             <div>
               <Label className="flex items-center gap-1"><Camera className="h-3 w-3" />Fotoğraflar ({(sheetForm.fotograflar || []).length}/6)</Label>
-              <Input type="file" accept="image/*" capture="environment" onChange={e => { if (e.target.files?.[0]) uploadFoto(e.target.files[0]); e.target.value = ''; }} data-testid="sheet-foto-input" />
+              <FotoSec multiple testId="sheet-foto" disabled={(sheetForm.fotograflar || []).length >= 6}
+                onFiles={async (d) => { for (const x of d.slice(0, 6 - (sheetForm.fotograflar || []).length)) await uploadFoto(x); }} />
               <div className="flex flex-wrap gap-1 mt-1">
                 {(sheetForm.fotograflar || []).map((f, i) => (
                   <div key={i} className="relative w-14 h-14 border rounded bg-slate-100 text-[9px] flex items-center justify-center">

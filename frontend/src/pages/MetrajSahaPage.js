@@ -6,7 +6,7 @@
  *    Uyarıdan tek dokunuşla kaleme gidilir; düzeltme penceresi "Saha tüketimine göre" sebebiyle açılır (M1 akışı).
  *  - Gelen malzeme: mevcut Sevkiyat kaydına yazılır (irsaliye no, tarih, miktar, birim, foto) + malzeme, çap, blok.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/Layout';
 import OnlineOnlyButton from '@/components/OnlineOnlyButton';
@@ -19,9 +19,10 @@ import api from '@/utils/api';
 import { aktifKullanici, izinVar } from '@/utils/izinler';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, Camera, CheckCircle2, ChevronLeft, ChevronRight, Image as ImageIcon, Loader2, Plus, Trash2, Truck,
+  AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Image as ImageIcon, Loader2, Plus, Trash2, Truck,
 } from 'lucide-react';
 import { hataMetni, sayi, tarih } from '@/components/metraj/metrajOrtak';
+import FotoSec from '@/components/FotoSec';
 
 const SECIM = 'h-12 md:h-10 w-full rounded-md border border-input bg-background px-2 text-base md:text-sm';
 const GIRDI = 'h-12 text-base md:h-10 md:text-sm';
@@ -76,7 +77,6 @@ export default function MetrajSahaPage() {
   const [foto, setFoto] = useState(null);
   const [kaydediliyor, setKaydediliyor] = useState(false);
   const [acikSatir, setAcikSatir] = useState(null);
-  const fotoRef = useRef(null);
 
   const proje = ara.get('proje') || '';
   const blok = ara.get('blok');           // null = tümü, '' yok (ortak depo filtre olarak kullanılmaz)
@@ -346,11 +346,8 @@ export default function MetrajSahaPage() {
                       <label className="block"><span className="text-ikincil text-gray-600">Tarih</span>
                         <Input type="date" value={form.tarih} onChange={f('tarih')} className={GIRDI} /></label>
                       <div className="col-span-2 flex flex-wrap items-end gap-2 md:col-span-4">
-                        <input ref={fotoRef} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="hidden"
-                          onChange={(e) => setFoto(e.target.files?.[0] || null)} data-testid="gelen-foto" />
-                        <Button type="button" variant="outline" className="h-12 md:h-10" onClick={() => fotoRef.current?.click()}>
-                          <Camera className="mr-1 h-4 w-4" />{foto ? 'Fotoğrafı değiştir' : 'İrsaliye fotoğrafı'}
-                        </Button>
+                        <FotoSec accept="image/jpeg,image/png,image/webp" onFiles={(d) => setFoto(d[0])} testId="gelen-foto"
+                          kameraEtiketi={foto ? 'Yeniden çek' : 'İrsaliyeyi çek'} galeriEtiketi={foto ? 'Başka fotoğraf seç' : undefined} />
                         {foto && <span className="min-w-0 flex-1 truncate text-ikincil text-gray-600">{foto.name}</span>}
                         <OnlineOnlyButton type="submit" disabled={kaydediliyor} className="ml-auto h-12 w-full bg-emerald-600 hover:bg-emerald-700 md:h-10 md:w-auto" data-testid="gelen-kaydet">
                           {kaydediliyor ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />}Kaydet

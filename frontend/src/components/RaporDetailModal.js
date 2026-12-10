@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Card, CardContent } from '@/components/ui/card';
+import FotoSec from '@/components/FotoSec';
 import { toast } from 'sonner';
 import { Upload, FileText, Download, Trash2, Calendar, Building, MapPin, Package, Eye, Image as ImageIcon, Edit, Clipboard, QrCode, Link, Copy, ExternalLink, Loader2, RefreshCw, Zap, ChevronLeft, ChevronRight } from 'lucide-react';
 import { QRScanInput } from './QRScanInput';
@@ -675,7 +676,9 @@ const RaporDetailModal = ({ open, onClose, rapor, onEdit, onDelete, raporList = 
                   Dosyalar ({dosyalar.length})
                 </h4>
                 {canEdit && (
-                  <div>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <FotoSec sadeceKamera disabled={uploading} testId="rapor-foto"
+                      onFiles={(d) => handleFileUpload({ target: { files: d } })} />
                     <input
                       type="file"
                       id="file-upload"

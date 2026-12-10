@@ -15,7 +15,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, Save, Upload, X, AlertCircle, Download, Loader2 } from 'lucide-react';
+import FotoSec from '@/components/FotoSec';
+import { ArrowLeft, Save, X, AlertCircle, Download, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -287,10 +288,7 @@ export default function MekTestFormPage() {
           <CardContent className="space-y-3">
             <div className="flex items-center justify-between">
               <Label>Fotoğraflar</Label>
-              <label className="cursor-pointer inline-flex items-center gap-1 px-2 py-1 text-xs bg-slate-100 rounded hover:bg-slate-200">
-                <Upload className="h-3 w-3" /> Yükle
-                <input type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={uploadFoto} />
-              </label>
+              <FotoSec kucuk multiple testId="test-foto" onFiles={(d) => uploadFoto({ target: { files: d } })} />
             </div>
             <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
               {(doc.fotograflar || []).map((f, i) => (
