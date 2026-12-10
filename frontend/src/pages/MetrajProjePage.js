@@ -22,7 +22,7 @@ import api from '@/utils/api';
 import { aktifKullanici, izinVar } from '@/utils/izinler';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, CheckCircle2, ChevronDown, ChevronLeft, DraftingCompass, Eye, EyeOff, FileUp, Hand, History,
+  AlertTriangle, Calculator, CheckCircle2, ChevronDown, ChevronLeft, DraftingCompass, Eye, EyeOff, FileUp, Hand, History,
   Loader2, Ruler, SquareDashed, Trash2,
 } from 'lucide-react';
 import { hataMetni, sayi, tarihSaat, yeniId } from '@/components/metraj/metrajOrtak';
@@ -299,7 +299,7 @@ export default function MetrajProjePage() {
                 {liste.proje_adi || 'Projesiz'}{liste.blok_tipi ? ` · ${liste.blok_tipi} Blok` : ''} · {liste.sistem}
               </p>
               <p className="mt-1 text-ikincil text-gray-500">
-                Bu adımda proje dosyası okunur ve gösterilir; çap atama ve metraj üretimi sonraki adımdadır.
+                Önce dosyayı okuyup birimi doğrulayın; ardından "Metraj üret" ile katmanları eşleyip çapları kontrol edin.
               </p>
             </div>
             {yazabilir && (
@@ -398,6 +398,18 @@ export default function MetrajProjePage() {
                 )}
               </div>
             )}
+
+            {/* M4: metraj üretimi */}
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 p-4" data-testid="metraj-uret-kart">
+              <Calculator className="h-5 w-5 text-emerald-700" />
+              <p className="min-w-0 flex-1 text-govde text-emerald-900">
+                <strong>Metraj üret:</strong> katman eşleme, hat zincirleri, çap atama, kontrol ve onay.
+                {!birimDogrulandi && ' Önce aşağıdan birimi doğrulayın.'}
+              </p>
+              <Button asChild className="h-12 w-full bg-emerald-600 hover:bg-emerald-700 md:h-10 md:w-auto" data-testid="metraj-uret">
+                <Link to={`/metraj/${listeId}/proje/hesap/${okuma.id}`}><Calculator className="mr-2 h-4 w-4" />Metraj üret</Link>
+              </Button>
+            </div>
 
             {/* Birim doğrulama */}
             <div className={`rounded-xl border p-4 shadow-sm ${birimDogrulandi && !birimAcik ? 'bg-white' : 'border-amber-300 bg-amber-50'}`} data-testid="birim-kart">

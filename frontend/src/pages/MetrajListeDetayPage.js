@@ -79,6 +79,16 @@ function Miktar({ k, buyuk = false }) {
   );
 }
 
+// Projeden yeniden hesaplamada eklenen uyarı ("Proje değişti: eski X, yeni Y, düzeltmeniz Z…")
+function ProjeUyarisi({ k }) {
+  if (!k.proje_uyarisi?.metin || k.proje_uyarisi.tur !== 'proje_degisti') return null;
+  return (
+    <div className="mt-1 flex gap-1 rounded-md bg-orange-50 px-2 py-1 text-ikincil text-orange-900" data-testid="proje-uyarisi">
+      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{k.proje_uyarisi.metin}
+    </div>
+  );
+}
+
 export default function MetrajListeDetayPage() {
   const { listeId } = useParams();
   const nav = useNavigate();
@@ -419,7 +429,9 @@ export default function MetrajListeDetayPage() {
                           {k.kaynak !== 'manuel' && <Badge variant="outline" className="text-ikincil">{k.kaynak}</Badge>}
                           {k.guven !== 'yüksek' && !olculemez && <Badge variant="outline" className={`text-ikincil ${GUVEN_RENK[k.guven]}`}>güven: {k.guven}</Badge>}
                           <BekliyorIsareti k={k} />
+                          {k.projede_bulunamadi && <Badge variant="outline" className="border-red-300 bg-red-50 text-ikincil text-red-800">projede bulunamadı</Badge>}
                         </div>
+                        <ProjeUyarisi k={k} />
                         {k.not && <div className="mt-0.5 text-ikincil text-gray-500">{k.not}</div>}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2">{k.cap || '—'}</td>
@@ -475,7 +487,9 @@ export default function MetrajListeDetayPage() {
                     {olculemez && <OlculemezNotu />}
                     {k.guven !== 'yüksek' && !olculemez && <Badge variant="outline" className={`text-ikincil ${GUVEN_RENK[k.guven]}`}>güven: {k.guven}</Badge>}
                     <BekliyorIsareti k={k} />
+                    {k.projede_bulunamadi && <Badge variant="outline" className="border-red-300 bg-red-50 text-ikincil text-red-800">projede bulunamadı</Badge>}
                   </div>
+                  <ProjeUyarisi k={k} />
                   <button type="button" onClick={() => miktarDokun(k)}
                     className="mt-2 flex min-h-dokunma w-full items-center justify-between rounded-lg border border-dashed border-gray-300 bg-white/70 px-3 py-2 text-left active:bg-amber-100"
                     data-testid="miktar-dokun" aria-label={duzeltmeYetkisi ? 'Miktarı düzelt' : 'Geçmişi göster'}>

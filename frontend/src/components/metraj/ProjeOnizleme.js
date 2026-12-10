@@ -7,6 +7,9 @@
  *
  * Props: veri (önizleme JSON), gizli (Set<katman indeksi>), renkler (dizi), alanlar, olcu {x1,y1,x2,y2},
  *        mod ('kaydir' | 'plan' | 'sema' | 'olcu'), onAlan(tur, kutu), onNokta(x, y)
+ * M4 (isteğe bağlı): soluk (alttaki çizimi gri çiz), zincirler [{cizgi:[x1,y1,x2,y2…], renk, kalin, kesik}],
+ *        kutular [{kutu, renk, etiket, kesik}], noktalar [{x, y, renk}], kanvasMod ('kaydir' | 'dikdortgen'),
+ *        onKutu(kutu), onDokun(x, y) — verilirse mod/onAlan/onNokta yerine kullanılır.
  */
 import React, { forwardRef, useCallback, useMemo } from 'react';
 import DxfKanvas from '@/components/mek/DxfKanvas';
@@ -14,7 +17,8 @@ import DxfKanvas from '@/components/mek/DxfKanvas';
 const ALAN_RENK = { plan: '#059669', sema: '#ea580c' };
 
 const ProjeOnizleme = forwardRef(function ProjeOnizleme(
-  { veri, gizli, renkler, alanlar, olcu, olcuNoktalari, mod, onAlan, onNokta }, ref,
+  { veri, gizli, renkler, alanlar, olcu, olcuNoktalari, mod, onAlan, onNokta,
+    soluk, zincirler, kutular, noktalar, kanvasMod, onKutu, onDokun }, ref,
 ) {
   const kutu = useMemo(() => (veri ? veri.bbox : null), [veri]);
 
@@ -32,7 +36,7 @@ const ProjeOnizleme = forwardRef(function ProjeOnizleme(
     ctx.lineCap = 'round';
     Object.entries(veri.seg).forEach(([li, dizi]) => {
       if (gizli.has(Number(li))) return;
-      ctx.strokeStyle = renkler[Number(li)] || '#64748b';
+      ctx.strokeStyle = soluk ? '#d1d5db' : (renkler[Number(li)] || '#64748b');
       ctx.beginPath();
       for (let i = 0; i < dizi.length; i += 4) {
         const sx1 = bx + dizi[i] * a;
@@ -61,7 +65,7 @@ const ProjeOnizleme = forwardRef(function ProjeOnizleme(
       ctx.translate(sx, sy);
       if (rot) ctx.rotate((-rot * Math.PI) / 180);
       ctx.font = `${Math.min(px, 64)}px sans-serif`;
-      ctx.fillStyle = belirsiz ? '#c2410c' : (renkler[li] || '#334155');
+      ctx.fillStyle = belirsiz ? '#c2410c' : (soluk ? '#6b7280' : (renkler[li] || '#334155'));
       ctx.fillText(metin, 0, 0);
       if (belirsiz) {
         const w = ctx.measureText(metin).width;
@@ -73,6 +77,56 @@ const ProjeOnizleme = forwardRef(function ProjeOnizleme(
       ctx.restore();
       yazilan += 1;
     }
+    // Zincirler (M4): renge göre toplu çizim
+    if (zincirler && zincirler.length) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      zincirler.forEach((z) => {
+        ctx.strokeStyle = z.renk;
+        ctx.lineWidth = z.kalin || 2.5;
+        ctx.setLineDash(z.kesik ? [6, 4] : []);
+        ctx.beginPath();
+        const c = z.cizgi;
+        for (let i = 0; i < c.length; i += 4) {
+          const sx1 = ox + c[i] * s;
+          const sy1 = oy - c[i + 1] * s;
+          const sx2 = ox + c[i + 2] * s;
+          const sy2 = oy - c[i + 3] * s;
+          if ((sx1 < 0 && sx2 < 0) || (sx1 > W && sx2 > W) || (sy1 < 0 && sy2 < 0) || (sy1 > H && sy2 > H)) continue;
+          ctx.moveTo(sx1, sy1);
+          ctx.lineTo(sx2, sy2);
+        }
+        ctx.stroke();
+      });
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+    (kutular || []).forEach((kb) => {
+      const [p1x, p1y] = g.T(kb.kutu[0], kb.kutu[3]);
+      const [p2x, p2y] = g.T(kb.kutu[2], kb.kutu[1]);
+      ctx.save();
+      ctx.strokeStyle = kb.renk;
+      ctx.lineWidth = 2;
+      if (kb.kesik) ctx.setLineDash([8, 5]);
+      ctx.strokeRect(p1x, p1y, p2x - p1x, p2y - p1y);
+      ctx.setLineDash([]);
+      if (kb.etiket) {
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = kb.renk;
+        ctx.fillText(kb.etiket, p1x + 4, p1y + 4);
+      }
+      ctx.restore();
+    });
+    (noktalar || []).forEach((n) => {
+      const [sx, sy] = g.T(n.x, n.y);
+      ctx.beginPath();
+      ctx.arc(sx, sy, 8, 0, Math.PI * 2);
+      ctx.strokeStyle = n.renk || '#dc2626';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    });
     // Alanlar
     (alanlar || []).forEach((al) => {
       const [p1x, p1y] = g.T(al.kutu[0], al.kutu[3]);
@@ -118,7 +172,7 @@ const ProjeOnizleme = forwardRef(function ProjeOnizleme(
       ctx.fillStyle = '#dc2626';
       ctx.fill();
     });
-  }, [veri, gizli, renkler, alanlar, olcu, olcuNoktalari]);
+  }, [veri, gizli, renkler, alanlar, olcu, olcuNoktalari, soluk, zincirler, kutular, noktalar]);
 
   const surum = useMemo(() => ({}), [ciz]); // eslint-disable-line
 
@@ -128,9 +182,9 @@ const ProjeOnizleme = forwardRef(function ProjeOnizleme(
       kutu={kutu}
       ciz={ciz}
       surum={surum}
-      mod={mod === 'plan' || mod === 'sema' ? 'dikdortgen' : 'kaydir'}
-      onDikdortgen={(k) => onAlan && onAlan(mod, k)}
-      onTikla={(x, y) => mod === 'olcu' && onNokta && onNokta(x, y)}
+      mod={kanvasMod || (mod === 'plan' || mod === 'sema' ? 'dikdortgen' : 'kaydir')}
+      onDikdortgen={(k) => (onKutu ? onKutu(k) : onAlan && onAlan(mod, k))}
+      onTikla={(x, y) => (onDokun ? onDokun(x, y) : mod === 'olcu' && onNokta && onNokta(x, y))}
       yukseklik="h-[55vh] min-h-[300px] md:h-[62vh]"
       etiket="Proje çizimi önizlemesi"
     />

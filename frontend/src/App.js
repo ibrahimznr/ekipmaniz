@@ -66,6 +66,7 @@ import MetrajListeleriPage from '@/pages/MetrajListeleriPage';
 import MetrajListeDetayPage from '@/pages/MetrajListeDetayPage';
 import MetrajOzetPage from '@/pages/MetrajOzetPage';
 import MetrajProjePage from '@/pages/MetrajProjePage';
+import MetrajHesapPage from '@/pages/MetrajHesapPage';
 
 // G-Draft
 import GDraft from '@/pages/GDraft';
@@ -411,6 +412,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <MetrajOzetPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/metraj/:listeId/proje/hesap/:okumaId"
+              element={
+                <ProtectedRoute>
+                  <MetrajHesapPage />
                 </ProtectedRoute>
               }
             />
