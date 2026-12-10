@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 SISTEMLER = ["Isıtma", "Temiz Su", "Pis Su", "Yağmur Suyu", "Yangın", "Doğalgaz", "Havalandırma", "Diğer"]
 DURUMLAR = ["taslak", "kontrolde", "onaylı"]
 BIRIMLER = ["m", "adet", "kg", "takım"]
-KAYNAKLAR = ["manuel", "otomatik", "otomatik+düzeltilmiş"]
+KAYNAKLAR = ["manuel", "otomatik", "otomatik+düzeltilmiş", "otomatik-tahmin"]
 GUVENLER = ["yüksek", "orta", "düşük", "ölçülemez"]
 BOLUM_ONERILERI = ["Kazan dairesi", "Bodrum dağıtım", "Kolonlar", "Kat holü", "Daire içi", "Şaft", "Çatı",
                    "Otopark", "Bahçe / çevre"]

@@ -53,6 +53,7 @@ from routers import (
     metraj_router,
     metraj_liste_router,
     metraj_proje_router,
+    metraj_hesap_router,
     gdraft_router,
     duyurular_router,
     qr_router,
@@ -118,6 +119,7 @@ api_router.include_router(arsiv_router)
 # Yeni metraj listeleri eski cetvel router'ından ÖNCE: /metraj/listeler gibi sabit yollar /metraj/{cetvel_id}'e düşmesin
 api_router.include_router(metraj_liste_router)
 api_router.include_router(metraj_proje_router)
+api_router.include_router(metraj_hesap_router)
 api_router.include_router(metraj_router)
 api_router.include_router(gdraft_router)
 api_router.include_router(duyurular_router)
@@ -206,6 +208,9 @@ async def startup_db():
         from services.metraj_proje import bekleyenleri_baslat
         await db.metraj_proje_okumalari.create_index("id", unique=True)
         await db.metraj_proje_okumalari.create_index([("liste_id", 1), ("revizyon_no", -1)])
+        await db.metraj_proje_hesaplari.create_index([("okuma_id", 1), ("firma_adi", 1)], unique=True)
+        await db.metraj_proje_hesaplari.create_index([("liste_id", 1), ("revizyon_no", -1)])
+        await db.metraj_esleme_sablonlari.create_index([("firma_adi", 1), ("proje_id", 1)], unique=True)
         n = await bekleyenleri_baslat(db)
         if n:
             logger.info(f"Metraj proje okuma: {n} iş yeniden kuyruğa alındı")

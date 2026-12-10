@@ -151,13 +151,15 @@ tek-oturum kuralı (`SESSION_EXPIRED_OTHER_DEVICE`) ve hız sınırı (429). Yen
 - **Metraj "Projeden hesapla":** DXF okuma API sürecinde değil, `python -m services.metraj_proje_isci` alt sürecinde yapılır
   (ilerleme/nabız Mongo'ya). DWG yalnızca LibreDWG `dwg2dxf` kuruluysa (`DWG2DXF_PATH` ya da PATH) okunur; çeviri EOF ile
   bitmiyorsa ya da model alanında çizgi yoksa hata verilir. Geometri Mongo belgesine gömülmez, GridFS'e yazılır.
+  M4 hesabı (`services/metraj_hesap.py`) API sürecinde `to_thread` ile çalışır; sonuç yalnızca `.../aktar` ile listeye
+  yazılır. Yeniden aktarımda otomatik kalemin yalnız `proje_miktari`'sı güncellenir, `duzeltilmis_miktar` ve elle girilen kalemler korunur.
 - `frontend/plugins/visual-edits` ve `health-check` Emergent CRACO eklentileridir (env ile kapalı); visual-edits açılırsa otomatik git commit atar.
 - Firma izolasyonu durumu için aşağıdaki "İzolasyon envanteri" bölümüne bakın.
 
 ## İzolasyon envanteri
 
-Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (418 uç nokta).
-Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-09; ✅366 · ⚪52 · ❌0):
+Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (423 uç nokta).
+Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-10; ✅371 · ⚪52 · ❌0):
 
 | Router | Durum | Not |
 |---|---|---|
@@ -169,6 +171,7 @@ Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-09; 
 | makineler, excel import, metraj, gdraft, sync | ✅ | firma `require_write_firma` ile zorlanır; metraj/gdraft `firma_adi` saklar (eski kayıtlar: `scripts/backfill_firma.py`) |
 | metraj_liste (`/api/metraj/listeler`, `/kalemler`) | ✅ | kalem/düzeltme liste firmasıyla yazılır; düzeltme/onay `metraj_onay_create`; eski cetvel yazma uçları 410 (geçiş: `scripts/metraj_gecis.py`, başlangıçta da çalışır); proje özeti/Excel/PDF `scoped_proje`, Excel'den yükleme düzeltme akışından |
 | metraj_proje (`/api/metraj/.../proje-dosyalari`, `/proje-okumalari`) | ✅ | "Projeden hesapla" okuma adımı: okuma liste firmasıyla yazılır; geometri GridFS `metraj_proje` kovasında; okuma ayrı süreçte (`services/metraj_proje_isci.py`) |
+| metraj_hesap (`/api/metraj/proje-hesaplari`) | ✅ | M4: katman eşleme (şablon firma+proje), zincir/çap (`services/metraj_hesap.py`), aktarma okuma firmasıyla; kalemler yalnız onayla yazılır |
 | duyurular | ✅ | admin duyurusu global; firma kullanıcısının duyurusu yalnızca kendi firmasına |
 | kalibrasyon | ⚪ karar | global cihaz listesi (admin yönetir) |
 | trash, backup, arsiv, users, firmalar | ✅ | yalnızca platform admin (firma yöneticisi rolü yok) |

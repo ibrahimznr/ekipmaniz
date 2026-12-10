@@ -20,6 +20,7 @@ from .arsiv import router as arsiv_router
 from .metraj import router as metraj_router
 from .metraj_liste import router as metraj_liste_router
 from .metraj_proje import router as metraj_proje_router
+from .metraj_hesap import router as metraj_hesap_router
 from .gdraft import router as gdraft_router
 from .duyurular import router as duyurular_router
 from .qr import router as qr_router
@@ -63,6 +64,7 @@ __all__ = [
     'metraj_router',
     'metraj_liste_router',
     'metraj_proje_router',
+    'metraj_hesap_router',
     'gdraft_router',
     'duyurular_router',
     'qr_router',

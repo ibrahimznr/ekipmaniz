@@ -274,17 +274,24 @@ def oku(veri: bytes, ilerleme: Optional[Callable[[int, str], None]] = None, dwg_
     uzunluk = defaultdict(float)
     blok_icinden = Counter()
     hatali = Counter()       # okunamayan öğe türleri (sessizce atlanmaz, özette bildirilir)
+    sayac_oge = [0]          # her çizim öğesine (LINE, polyline, yay…) bir numara: seg[6]
+    kapali_ogeler: list = []  # kapalı polyline öğeleri (sembol / cihaz şekli adayı)
+    lider: list = []         # kılavuz çizgileri: [li, ok_x, ok_y, kuyruk_x, kuyruk_y]
 
     def katman(e, ust):
         ad = e.dxf.get("layer", "0") or "0"
         return ust if (ad == "0" and ust) else ad
 
-    def parcalar_ekle(kat, parcalar, derinlik):
+    def parcalar_ekle(kat, parcalar, derinlik, kapali=False):
         if not parcalar:
             return
         i = li(kat)
+        oid = sayac_oge[0]
+        sayac_oge[0] += 1
+        if kapali:
+            kapali_ogeler.append(oid)
         for x1, y1, x2, y2, L in parcalar:
-            seg.append([i, x1, y1, x2, y2, L])
+            seg.append([i, x1, y1, x2, y2, L, oid])
             uzunluk[kat] += L
         oge[kat] += 1
         if derinlik:
@@ -339,13 +346,15 @@ def oku(veri: bytes, ilerleme: Optional[Callable[[int, str], None]] = None, dwg_
             for x, y, b in e.get_points("xyb"):
                 w = ocs.to_wcs((x, y, elev))
                 nok.append((w.x, w.y, float(b)))
+            kapali = bool(e.closed) or (len(nok) > 3 and math.isclose(nok[0][0], nok[-1][0], abs_tol=1e-9)
+                                        and math.isclose(nok[0][1], nok[-1][1], abs_tol=1e-9))
             if e.closed and len(nok) > 1:
                 nok.append(nok[0])
             ayna = not ocs.uz.isclose((0, 0, 1))
             p = []
             for (x1, y1, b), (x2, y2, _b) in zip(nok, nok[1:]):
                 p.extend(_bulge_parcalari(x1, y1, x2, y2, -b if ayna else b))
-            parcalar_ekle(kat, p, derinlik)
+            parcalar_ekle(kat, p, derinlik, kapali)
         elif t == "POLYLINE":
             if e.is_poly_face_mesh or e.is_polygon_mesh:
                 return
@@ -358,12 +367,13 @@ def oku(veri: bytes, ilerleme: Optional[Callable[[int, str], None]] = None, dwg_
                     nok.append((w.x, w.y, -(v.dxf.get("bulge", 0) or 0) if ayna else (v.dxf.get("bulge", 0) or 0)))
             else:
                 nok = [(v.dxf.location.x, v.dxf.location.y, 0) for v in e.vertices]
+            kapali = bool(e.is_closed)
             if e.is_closed and len(nok) > 1:
                 nok.append(nok[0])
             p = []
             for (x1, y1, b), (x2, y2, _b) in zip(nok, nok[1:]):
                 p.extend(_bulge_parcalari(x1, y1, x2, y2, b))
-            parcalar_ekle(kat, p, derinlik)
+            parcalar_ekle(kat, p, derinlik, kapali)
         elif t == "ELLIPSE" and derinlik:   # eşit olmayan ölçekli blok içindeki yay
             try:
                 tol = max(float(e.dxf.major_axis.magnitude) * 1e-5, 1e-6)
@@ -374,6 +384,19 @@ def oku(veri: bytes, ilerleme: Optional[Callable[[int, str], None]] = None, dwg_
             yazi_ekle(e, kat, e.plain_text())
         elif t == "MTEXT":
             yazi_ekle(e, kat, e.plain_text(split=False).replace("\n", " "))
+        elif t == "LEADER":
+            v = list(e.vertices)
+            if len(v) >= 2:
+                lider.append([li(kat), v[0][0], v[0][1], v[-1][0], v[-1][1]])
+        elif t in ("MULTILEADER", "MLEADER"):
+            for ld in e.context.leaders:
+                uc = ld.last_leader_point
+                for ln in ld.lines:
+                    if ln.vertices:
+                        lider.append([li(kat), ln.vertices[0][0], ln.vertices[0][1], uc[0], uc[1]])
+            for v in e.virtual_entities():
+                if v.dxftype() == "MTEXT":
+                    yazi_ekle(v, katman(v, kat), v.plain_text(split=False).replace("\n", " "))
         elif t == "INSERT":
             if derinlik >= MAX_DERINLIK:
                 return
@@ -454,7 +477,10 @@ def oku(veri: bytes, ilerleme: Optional[Callable[[int, str], None]] = None, dwg_
         "belirsiz_ornekler": [{"metin": t[5], "ham": t[7], "katman": katmanlar[t[0]]} for t in txt if t[6]][:20],
         "olcu_onerisi": olcu_onerisi(seg, katmanlar, bbox),
     }
-    geometri = {"katmanlar": katmanlar, "seg": seg, "txt": txt, "bbox": bbox}
+    ozet["lider_sayisi"] = len(lider)
+    ozet["kapali_oge_sayisi"] = len(kapali_ogeler)
+    geometri = {"katmanlar": katmanlar, "seg": seg, "txt": txt, "bbox": bbox, "kapali_ogeler": kapali_ogeler,
+                "lider": lider}
     return geometri, ozet
 
 
@@ -542,8 +568,9 @@ def onizleme_olustur(geometri: dict) -> dict:
 
 def geometri_paketle(geometri: dict) -> bytes:
     import numpy as np
-    seg = np.asarray(geometri["seg"], dtype=np.float64).reshape(-1, 6)
-    meta = json.dumps({"katmanlar": geometri["katmanlar"], "txt": geometri["txt"], "bbox": geometri["bbox"]},
+    seg = np.asarray(geometri["seg"], dtype=np.float64).reshape(-1, 7)
+    meta = json.dumps({"katmanlar": geometri["katmanlar"], "txt": geometri["txt"], "bbox": geometri["bbox"],
+                       "kapali_ogeler": geometri.get("kapali_ogeler", []), "lider": geometri.get("lider", [])},
                       ensure_ascii=False).encode("utf-8")
     buf = io.BytesIO()
     np.savez_compressed(buf, seg=seg, meta=np.frombuffer(meta, dtype=np.uint8))
@@ -554,7 +581,12 @@ def geometri_ac(paket: bytes) -> dict:
     import numpy as np
     z = np.load(io.BytesIO(paket), allow_pickle=False)
     meta = json.loads(z["meta"].tobytes().decode("utf-8"))
-    return {"seg": z["seg"], **meta}
+    seg = z["seg"]
+    if seg.shape[1] == 6:  # öğe numarası olmayan eski okuma: her parça kendi öğesi
+        seg = np.hstack([seg, np.arange(len(seg), dtype=np.float64).reshape(-1, 1)])
+    meta.setdefault("kapali_ogeler", [])
+    meta.setdefault("lider", [])
+    return {"seg": seg, **meta}
 
 
 def alan_ozeti(geometri: dict, alanlar: list) -> dict:

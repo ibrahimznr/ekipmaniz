@@ -372,6 +372,8 @@ async def liste_sil(liste_id: str, user: dict = Depends(get_current_user)):
         raise HTTPException(409, "Düzeltme geçmişi olan liste silinemez")
     from routers.metraj_proje import liste_okumalarini_sil
     await liste_okumalarini_sil(liste_id, liste["firma_adi"])
+    from routers.metraj_hesap import hesaplari_sil
+    await hesaplari_sil(liste_id, liste["firma_adi"])
     await db.metraj_kalemleri.delete_many({"liste_id": liste_id, "firma_adi": liste["firma_adi"]})
     await db.metraj_listeleri.delete_one({"id": liste_id, "firma_adi": liste["firma_adi"]})
     return {"ok": True}
