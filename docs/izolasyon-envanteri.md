@@ -1,6 +1,6 @@
 # Firma izolasyonu — uç nokta envanteri
 
-Son güncelleme: 2026-12-10 (metraj "Projeden hesapla" M4 hesap/aktarma uçları eklendi — `tests/test_metraj_hesap.py`; metraj "Projeden hesapla" okuma uçları eklendi — çapraz-firma testleri `tests/test_metraj_proje.py`; metraj proje özeti, Excel/PDF ve Excel'den geri yükleme eklendi; metraj listeleri/kalemleri/düzeltme geçmişi eklendi, eski cetvel yazma uçları kapatıldı; çapraz-firma testleri `tests/test_metraj_liste.py`, `tests/test_isolation_matrix.py`). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
+Son güncelleme: 2026-12-10 (metraj saha takibi uçları eklendi — `tests/test_metraj_saha.py`; metraj "Projeden hesapla" M4 hesap/aktarma uçları eklendi — `tests/test_metraj_hesap.py`; metraj "Projeden hesapla" okuma uçları eklendi — çapraz-firma testleri `tests/test_metraj_proje.py`; metraj proje özeti, Excel/PDF ve Excel'den geri yükleme eklendi; metraj listeleri/kalemleri/düzeltme geçmişi eklendi, eski cetvel yazma uçları kapatıldı; çapraz-firma testleri `tests/test_metraj_liste.py`, `tests/test_isolation_matrix.py`). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
 sınıflandırıldı. Kural seti: CLAUDE.md → "Kalıcı kurallar" madde 1.
 
 Sütunlar:
@@ -311,6 +311,15 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | metraj_hesap | `/api/metraj/proje-hesaplari/{okuma_id}` | PUT | ✔ | ✔ | ✔ | ✅ | – | `metraj_create`; okuma firmasıyla `require_write_firma`; eşleme şablonu aynı firmaya yazılır |
 | metraj_hesap | `/api/metraj/proje-hesaplari/{okuma_id}/cizgi-sec` | POST | ✔ | ✔ | – | ✅ | – | salt okuma; okuma scope'lu |
 | metraj_hesap | `/api/metraj/proje-hesaplari/{okuma_id}/aktar` | POST | ✔ | ✔ | ✔ | ✅ | – | `metraj_create` (onaylı listede `metraj_onay_create`); kalemler liste firmasıyla, güncelleme firma filtreli |
+| metraj_saha | `/api/metraj/saha/secenekler` | GET | ✔ | ✔ | – | ✅ | – | `scoped_proje`; listeler/kalemler `apply_firma_scope` |
+| metraj_saha | `/api/metraj/gelen-malzeme` | POST | ✔ | ✔ | ✔ | ✅ | – | `metraj_create`; `scoped_proje` + proje firmasıyla `require_write_firma`; `mek_sevkiyatlar`'a yazar |
+| metraj_saha | `/api/metraj/gelen-malzeme` | GET | ✔ | ✔ | – | ✅ | – | `scoped_proje`; sevkiyatlar `apply_firma_scope` |
+| metraj_saha | `/api/metraj/gelen-malzeme/{gid}` | DELETE | ✔ | ✔ | ✔ | ✅ | – | yumuşak silme; kayıt scope'lu + `require_write_firma`; güncelleme firma filtreli |
+| metraj_saha | `/api/metraj/gelen-malzeme/{gid}/foto` | POST | ✔ | ✔ | ✔ | ✅ | – | kayıt scope'lu + `require_write_firma`; GridFS `metraj_saha` metadata'sında firma |
+| metraj_saha | `/api/metraj/gelen-malzeme/{gid}/foto/{fid}` | GET | ✔ | ✔ | – | ✅ | – | kayıt scope'lu; dosya kaydın `fotolar` listesinden |
+| metraj_saha | `/api/metraj/saha-karsilastirma` | GET | ✔ | ✔ | – | ✅ | – | `scoped_proje`; listeler, kalemler, sevkiyatlar, imalat `apply_firma_scope` |
+| metraj_saha | `/api/metraj/kalemler/{kalem_id}/benzerler` | GET | ✔ | ✔ | – | ✅ | – | kalem/liste scope'lu; aday listeler `apply_firma_scope` |
+| metraj_saha | `/api/metraj/kalemler/{kalem_id}/benzerlere-uygula` | POST | ✔ | ✔ | ✔ | ✅ | – | yalnız scope'lu adaylar; her kalem M1 `duzelt` (metraj_onay_create, `require_write_firma`) |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}` | DELETE | ✔ | ✔ | ✔ | ✅ | ✔ | yalnız taslak listede, düzeltmesiz kalem |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}/duzelt` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | `metraj_onay_create`; sebep zorunlu; `metraj_duzeltmeleri`'ne yalnız ekleme |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}/geri-al` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | `metraj_onay_create`; geçmişe yeni kayıt |

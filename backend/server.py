@@ -54,6 +54,7 @@ from routers import (
     metraj_liste_router,
     metraj_proje_router,
     metraj_hesap_router,
+    metraj_saha_router,
     gdraft_router,
     duyurular_router,
     qr_router,
@@ -120,6 +121,7 @@ api_router.include_router(arsiv_router)
 api_router.include_router(metraj_liste_router)
 api_router.include_router(metraj_proje_router)
 api_router.include_router(metraj_hesap_router)
+api_router.include_router(metraj_saha_router)
 api_router.include_router(metraj_router)
 api_router.include_router(gdraft_router)
 api_router.include_router(duyurular_router)

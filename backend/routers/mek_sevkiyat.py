@@ -252,7 +252,7 @@ async def update_sevkiyat(sid: str, payload: SevkiyatUpdate, user: dict = Depend
     if "kabul_durumu" in set_doc and set_doc["kabul_durumu"] not in {"Kabul", "Sartli", "Red"}:
         raise HTTPException(400, "Geçersiz kabul durumu")
     # Tarih değişirse belge_kontrolu'nu yeniden hesapla
-    if "tarih" in set_doc:
+    if "tarih" in set_doc and cur.get("onay_kalemi_id"):
         kontrol = await _belge_kontrolu(cur["onay_kalemi_id"], cur["marka_sira"],
                                         set_doc["tarih"], cur.get("firma_adi"))
         set_doc["belge_kontrolu"] = kontrol["status"]
@@ -325,6 +325,12 @@ async def get_foto(sid: str, fid: str, user: dict = Depends(get_current_user)):
     foto = next((f for f in (doc.get("fotolar") or []) if f.get("file_id") == fid), None)
     if not foto:
         raise HTTPException(404, "Fotoğraf bulunamadı")
+    if str(foto["storage_path"]).startswith("gridfs:"):   # metraj saha girişinden yüklenen irsaliye fotoğrafı
+        from services.metraj_saha import foto_oku
+        icerik, mime = await foto_oku(foto["storage_path"])
+        if icerik is None:
+            raise HTTPException(404, "Dosya bulunamadı")
+        return Response(content=icerik, media_type=mime)
     got = get_object(foto["storage_path"])
     if not got:
         raise HTTPException(404, "Dosya storage'da bulunamadı")

@@ -15,26 +15,35 @@ class SevkiyatFoto(BaseModel):
     tur: Optional[str] = None  # irsaliye | etiket | diger
 
 
+class SevkiyatMetraj(BaseModel):
+    """Metraj saha takibi için malzeme/çap/blok (metraj ekranından girilen sevkiyatlarda dolu)."""
+    malzeme: str
+    cap: str = ""
+    blok_tipi: str = ""        # boş = ortak depo
+    ortak_depo: bool = False
+
+
 class MekSevkiyat(BaseModel):
-    """Bir sevkiyat kaydı — onaylı bir kalem+marka için."""
+    """Bir sevkiyat kaydı — onaylı bir kalem+marka için (metraj girişinde onay kalemi isteğe bağlı)."""
     id: str
     proje_id: str
     tarih: str  # ISO date (teslim tarihi)
     irsaliye_no: str
-    onay_kalemi_id: str
+    onay_kalemi_id: Optional[str] = None
     # Marka snapshot'u (onay_kalemi'ndeki sira'ya karşılık gelen marka'nın kopyası)
-    marka_sira: int
+    marka_sira: Optional[int] = None
     marka: Optional[str] = None
     firma_unvani: Optional[str] = None
     miktar: float
     birim: str  # adet, m, m2, m3, kg, ton, lt...
     parti_lot_no: Optional[str] = None
     # Belge kontrolü — teslim tarihinde markanın belgesi geçerli miydi?
-    belge_kontrolu: Optional[str] = None  # "Gecerli" | "Dolmus" | "YokBilinmiyor" | "OnaysizMarka"
+    belge_kontrolu: Optional[str] = None  # "Gecerli" | "Dolmus" | "YokBilinmiyor" | "OnaysizMarka" | "OnayKalemiYok"
     kabul_durumu: str = "Kabul"  # Kabul | Sartli | Red
     teslim_alan: Optional[str] = None
     aciklama: Optional[str] = None
     fotolar: List[SevkiyatFoto] = []
+    metraj: Optional[SevkiyatMetraj] = None
     firma_adi: Optional[str] = None
     is_deleted: bool = False
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
