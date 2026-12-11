@@ -358,7 +358,7 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | portal | `/api/portal/admin/hesaplar` | POST | ✔ | – | – | ✅ | test_portal | yalnız platform admin; hesap bir firmaya bağlı |
 | portal | `/api/portal/admin/hesaplar/{hesap_id}` | PUT | ✔ | – | – | ✅ | test_portal | yalnız platform admin; pasif/şifre değişimi oturumu düşürür |
 | portal | `/api/portal/admin/hesaplar/{hesap_id}` | DELETE | ✔ | – | – | ✅ | test_portal | yalnız platform admin |
-| portal | `/api/portal/giris/{token}` | GET | – | – | – | ✅ | test_portal | anonim; geçerli link token'ı → yalnız firma adı; IP hız sınırı |
+| portal | `/api/portal/giris/{token}` | GET | – | – | – | ✅ | test_portal | anonim; yalnız link geçerli mi (firma adı girişten önce dönmez); IP hız sınırı |
 | portal | `/api/portal/giris/{token}` | POST | – | – | – | ✅ | test_portal | anonim giriş; hesap linkin firmasına ait olmalı; IP hız sınırı; portal token'ı (typ=portal) ana uygulamada geçersiz |
 | portal | `/api/portal/me` | GET | portal | hesabın firması | – | ✅ | test_portal | portal token'ı |
 | portal | `/api/portal/cikis` | POST | portal | – | – | ✅ | test_portal | portal oturumu kapatır |

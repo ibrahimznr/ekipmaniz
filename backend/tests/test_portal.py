@@ -94,7 +94,8 @@ def test_portal_akis_ve_izolasyon(env):
     la = _ok(admin.post(f"{P}/admin/linkler", json={"firma_adi": FA}), "link A")
     assert _ok(admin.post(f"{P}/admin/linkler", json={"firma_adi": FA}), "link A tekrar")["token"] == la["token"]
     lb = _ok(admin.post(f"{P}/admin/linkler", json={"firma_adi": FB}), "link B")
-    assert _ok(anon.get(f"{P}/giris/{la['token']}"), "link bilgisi")["firma_adi"] == FA
+    bilgi = _ok(anon.get(f"{P}/giris/{la['token']}"), "link bilgisi")
+    assert bilgi == {"gecerli": True}   # girişten önce firma adı yok
     assert anon.get(f"{P}/giris/yok-{RUN}").status_code == 404
 
     pw = secrets.token_urlsafe(14)

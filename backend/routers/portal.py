@@ -183,8 +183,9 @@ class GirisGirdi(BaseModel):
 @router.get("/giris/{token}")
 async def giris_bilgisi(token: str, request: Request):
     _hiz(request)
-    link = await _link(token)
-    return {"firma_adi": link["firma_adi"]}
+    await _link(token)
+    # Firma adı girişten önce gösterilmez (link başkasının eline geçse de firma açığa çıkmaz)
+    return {"gecerli": True}
 
 
 @router.post("/giris/{token}")

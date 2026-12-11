@@ -42,7 +42,7 @@ function Baslik({ firma, sag }) {
 
 export default function MusteriPortalPage() {
   const { token } = useParams();
-  const [bilgi, setBilgi] = useState(null);          // {firma_adi} | {hata}
+  const [bilgi, setBilgi] = useState(null);          // {gecerli} | {hata} — firma adı girişten sonra gelir
   const [oturum, setOturum] = useState(() => {
     try { return JSON.parse(localStorage.getItem(anahtar(token)) || 'null'); } catch { return null; }
   });
@@ -132,7 +132,7 @@ export default function MusteriPortalPage() {
   if (!oturum) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-cyan-50/40 to-slate-100">
-        <Baslik firma={bilgi?.firma_adi} />
+        <Baslik />
         <main className="mx-auto max-w-md p-4 pt-8 sm:pt-14">
           <form onSubmit={giris} className="space-y-4 rounded-2xl border bg-white p-5 shadow-sm sm:p-7" data-testid="portal-giris-formu">
             <div className="flex items-start gap-3">
@@ -140,7 +140,7 @@ export default function MusteriPortalPage() {
               <div>
                 <h1 className="text-lg font-bold text-gray-900">Müşteri girişi</h1>
                 <p className="text-sm text-gray-600">
-                  {bilgi ? <>{bilgi.firma_adi} için onaylanmış periyodik kontrol raporlarınızı görüntüleyin.</> : 'Yükleniyor…'}
+                  Onaylanmış periyodik kontrol raporlarınızı görüntülemek için giriş yapın.
                 </p>
               </div>
             </div>
