@@ -70,6 +70,9 @@ class IsEmriGirdi(BaseModel):
     isyeri_adresi: Optional[str] = Field(default=None, max_length=1000)
     sgk_sicil_no: Optional[str] = Field(default=None, max_length=50)
     isg_katip_sozlesme_id: Optional[str] = Field(default=None, max_length=50)
+    # 1.1 Periyodik Kontrol Metodu — iş emrinden bağlanan ekipmanlara yazılır
+    kontrol_standardi: Optional[str] = Field(default=None, max_length=300)
+    kontrol_metodu: Optional[str] = Field(default=None, max_length=4000)
 
 
 class SebepGirdi(BaseModel):
@@ -112,6 +115,17 @@ async def _yeni_no() -> str:
         {"id": f"is_emri_{yil}"}, {"$inc": {"son": 1}}, upsert=True, return_document=True,
     )
     return f"IE-{yil}-{int(s['son']):04d}"
+
+
+METOT_ALANLARI = ("kontrol_standardi", "kontrol_metodu")
+
+
+async def _metodu_yaz(ie: dict, rapor_id: str):
+    """İş emrindeki periyodik kontrol metodunu ekipmana yazar; ekipmanda doldurulmuş alana dokunmaz."""
+    for k in METOT_ALANLARI:
+        if ie.get(k):
+            await db.raporlar.update_one(
+                {"id": rapor_id, "$or": [{k: {"$exists": False}}, {k: None}, {k: ""}]}, {"$set": {k: ie[k]}})
 
 
 async def _rapor_durumu(rapor_id: str, durum: Optional[str], is_emri_id: Optional[str]):
@@ -211,7 +225,8 @@ async def is_emri_olustur(g: IsEmriGirdi, user: dict = Depends(get_current_user)
         "musteri_eposta": (g.musteri_eposta or "").strip() or None,
         "aciklama": (g.aciklama or "").strip() or None,
         **{k: (getattr(g, k) or "").strip() or None
-           for k in ("isyeri_unvani", "isyeri_adresi", "sgk_sicil_no", "isg_katip_sozlesme_id")},
+           for k in ("isyeri_unvani", "isyeri_adresi", "sgk_sicil_no", "isg_katip_sozlesme_id",
+                     "kontrol_standardi", "kontrol_metodu")},
         "personel_id": p["id"], "personel_adi": _ad(p), "durum": "Atandi", "red_sebebi": None,
         "olusturan_id": user.get("id"), "olusturan_adi": _ad(user),
         "paylasim": None, "gonderimler": [], "created_at": _simdi(), "updated_at": _simdi(),
@@ -283,6 +298,7 @@ async def muayene_bagla(is_emri_id: str, g: MuayeneBagla, user: dict = Depends(g
          "created_at": _simdi(), "updated_at": _simdi()}
     await db.periyodik_muayeneler.insert_one(dict(m))
     await _rapor_durumu(rapor["id"], "Taslak", ie["id"])
+    await _metodu_yaz(ie, rapor["id"])
     return m
 
 

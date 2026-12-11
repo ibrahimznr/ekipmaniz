@@ -383,10 +383,10 @@ def build_rapor_story(rapor: Dict[str, Any], medya_dosyalari: List[Dict[str, Any
         ("Kontrol Bitişi", tarih_saat(rapor.get("kontrol_bitis"))),
         ("Rapor Tarihi", tarih_saat(rapor.get("rapor_tarihi"))), ("Rapor No", rapor.get("rapor_no")),
         ("Sonraki Periyodik Kontrol", tarih_saat(rapor.get("sonraki_kontrol_tarihi"))),
-        ("Oluşturan", rapor.get("created_by_username")),
+        ("Kontrol Türü", rapor.get("kontrol_turu")), ("Oluşturan", rapor.get("created_by_username")),
     ])
     baslik("1.1 Periyodik Kontrol Metodu")
-    kv_tablo([("Kontrol Türü", rapor.get("kontrol_turu")), ("Standart / Mevzuat", rapor.get("kontrol_standardi"))])
+    kv_tablo([("Standart / Mevzuat", rapor.get("kontrol_standardi"))])
     if rapor.get("kontrol_metodu"):
         story.append(Spacer(1, 0.1 * cm))
         story.append(Paragraph(e(rapor.get("kontrol_metodu")), styles["normal"]))

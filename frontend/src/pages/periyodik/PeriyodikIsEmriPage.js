@@ -204,6 +204,8 @@ export default function PeriyodikIsEmriPage() {
   const gonderilebilir = ie.muayeneler.filter((m) => ['Taslak', 'Iade'].includes(m.durum));
   const muayeneGir = (h) => setRapor({ acik: true, kayit: null, baslangic: {
     kategori: h?.kategori || '', alt_kategori: h?.alt_kategori || '', ...(ie.sehir ? { sehir: ie.sehir } : {}),
+    ...(ie.kontrol_standardi ? { kontrol_standardi: ie.kontrol_standardi } : {}),
+    ...(ie.kontrol_metodu ? { kontrol_metodu: ie.kontrol_metodu } : {}),
   } });
   const bagla = async (raporId) => {
     await api.post(`/periyodik/is-emirleri/${ie.id}/muayeneler`, { rapor_id: raporId });
@@ -238,6 +240,8 @@ export default function PeriyodikIsEmriPage() {
           <Bilgi etiket="SGK sicil numarası">{ie.sgk_sicil_no}</Bilgi>
           <Bilgi etiket="İSG Katip sözleşme ID">{ie.isg_katip_sozlesme_id}</Bilgi>
           <div className="col-span-2 md:col-span-4"><Bilgi etiket="İşyerinin adresi">{ie.isyeri_adresi}</Bilgi></div>
+          <div className="col-span-2"><Bilgi etiket="Kontrol standardı / mevzuat">{ie.kontrol_standardi}</Bilgi></div>
+          <div className="col-span-2"><Bilgi etiket="Kontrol metodu">{ie.kontrol_metodu}</Bilgi></div>
           <div className="col-span-2 md:col-span-4">
             <div className="text-xs text-gray-500">Muayene hizmetleri</div>
             <ul className="mt-1 flex flex-wrap gap-2">

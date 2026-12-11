@@ -107,6 +107,7 @@ def _is_emri(env):
         "musteri_adi": "Müşteri A", "musteri_eposta": "musteri@example.com",
         "isyeri_unvani": "Örnek İnşaat A.Ş.", "isyeri_adresi": "Örnek Mah. 1. Sok. No:1 Adana",
         "sgk_sicil_no": "1234567890123456789012345", "isg_katip_sozlesme_id": "KTP-0001",
+        "kontrol_standardi": "TS EN 13000", "kontrol_metodu": "Gözle muayene ve yük testi",
         "hizmetler": [{"kategori": "Kaldırma ve İletme Ekipmanları", "alt_kategori": "Krenler / Kule Vinç", "adet": 2}],
     }), "iş emri")
 
@@ -164,7 +165,12 @@ def test_tam_akis(env):
     m1 = _ok(env["per"].post(f"{u}/muayeneler", json={"rapor_id": r1["id"]}), "bağla")
     assert env["per"].post(f"{u}/muayeneler", json={"rapor_id": r1["id"]}).status_code == 409
     r2 = _rapor(env["per"], env["pa"], "Kule vinç 2")
+    # İş emrindeki kontrol metodu boş ekipmana yazılır, dolu olana dokunulmaz
+    _db.raporlar.update_one({"id": r2["id"]}, {"$unset": {"kontrol_standardi": 1, "kontrol_metodu": 1}})
     m2 = _ok(env["per"].post(f"{u}/muayeneler", json={"rapor_id": r2["id"]}), "bağla 2")
+    d2, d1 = (_db.raporlar.find_one({"id": x["id"]}) for x in (r2, r1))
+    assert (d2["kontrol_standardi"], d2["kontrol_metodu"]) == ("TS EN 13000", "Gözle muayene ve yük testi")
+    assert d1["kontrol_standardi"] == FORM["kontrol_standardi"]
     assert _ok(env["per"].get(f"{P}/ozet"), "özet")["onaya_gonderilmeyi_bekleyen"] == 2
     # onaya gönder → rapor kilitlenir
     assert _ok(env["per"].post(f"{P}/muayeneler/onaya-gonder", json={"muayene_ids": [m1["id"], m2["id"]]}),

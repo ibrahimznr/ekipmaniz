@@ -80,7 +80,10 @@ function IsEmriKarti({ ie, onAc }) {
 }
 
 const bosHizmet = () => ({ kategori: '', alt_kategori: '', adet: 1 });
-const ISYERI_BOS = { isyeri_unvani: '', isyeri_adresi: '', sgk_sicil_no: '', isg_katip_sozlesme_id: '' };
+const ISYERI_BOS = {
+  isyeri_unvani: '', isyeri_adresi: '', sgk_sicil_no: '', isg_katip_sozlesme_id: '',
+  kontrol_standardi: '', kontrol_metodu: '', // 1.1 Periyodik Kontrol Metodu → ekipmanlara yazılır
+};
 
 function YeniIsEmri({ acik, onKapat, onOlustu }) {
   const [projeler, setProjeler] = useState([]);
@@ -174,6 +177,21 @@ function YeniIsEmri({ acik, onKapat, onOlustu }) {
               </label>
               <label className="block text-sm font-medium">İSG Katip Sözleşme ID
                 <Input className={GIRDI} value={f.isg_katip_sozlesme_id} maxLength={50} onChange={(e) => setF({ ...f, isg_katip_sozlesme_id: e.target.value })} data-testid="pk-isg-katip" />
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset className="rounded-lg border p-3" data-testid="pk-metot">
+            <legend className="px-1 text-sm font-semibold">Periyodik kontrol metodu</legend>
+            <p className="mb-2 text-xs text-gray-500">Bu iş emrine girilen tüm ekipman formlarına (1.1 bölümü) yazılır.</p>
+            <div className="grid gap-3">
+              <label className="block text-sm font-medium">Uygulanan Standart / Mevzuat
+                <Input className={GIRDI} value={f.kontrol_standardi} maxLength={300} placeholder="Örn: TS EN 12999, İSG Yönetmeliği"
+                  onChange={(e) => setF({ ...f, kontrol_standardi: e.target.value })} data-testid="pk-kontrol-standardi" />
+              </label>
+              <label className="block text-sm font-medium">Metot Açıklaması
+                <Textarea rows={2} value={f.kontrol_metodu} maxLength={4000} placeholder="Örn: Gözle muayene, fonksiyon testi ve yük testi"
+                  onChange={(e) => setF({ ...f, kontrol_metodu: e.target.value })} data-testid="pk-kontrol-metodu" />
               </label>
             </div>
           </fieldset>

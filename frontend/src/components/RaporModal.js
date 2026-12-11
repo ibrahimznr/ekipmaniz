@@ -761,6 +761,15 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
               <Bolum no="" testId="bolum-1-muayene" baslik="Kontrol ve Rapor Bilgileri" aciklama="1. Genel Bilgiler (devam)">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <Alan alan="lokasyon" etiket="Lokasyon" formData={formData} onChange={handleChange} placeholder="Örn: Depo, Şantiye, Kat 2" />
+                  <div className="space-y-2">
+                    <Label htmlFor="kontrol_turu">Kontrol Türü</Label>
+                    <Select value={formData.kontrol_turu} onValueChange={(v) => handleChange('kontrol_turu', v)}>
+                      <SelectTrigger id="kontrol_turu" data-testid="kontrol-turu-select"><SelectValue placeholder="Seçin" /></SelectTrigger>
+                      <SelectContent>
+                        {KONTROL_TURLERI.map((k) => <SelectItem key={k} value={k}>{k}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
                   <Alan alan="sonraki_kontrol_tarihi" etiket="Bir Sonraki Periyodik Kontrol Tarihi" tip="date" formData={formData} onChange={handleChange} />
                   <Alan alan="kontrol_baslangic" etiket="Periyodik Kontrol Başlangıç Tarihi ve Saati" tip="datetime-local" formData={formData} onChange={handleChange} />
                   <div className="space-y-1">
@@ -782,19 +791,8 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
                 </div>
               </Bolum>
 
-              <Bolum no="1.1" baslik="Periyodik Kontrol Metodu">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="kontrol_turu">Kontrol Türü</Label>
-                    <Select value={formData.kontrol_turu} onValueChange={(v) => handleChange('kontrol_turu', v)}>
-                      <SelectTrigger id="kontrol_turu" data-testid="kontrol-turu-select"><SelectValue placeholder="Seçin" /></SelectTrigger>
-                      <SelectContent>
-                        {KONTROL_TURLERI.map((k) => <SelectItem key={k} value={k}>{k}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Alan alan="kontrol_standardi" etiket="Uygulanan Standart / Mevzuat" formData={formData} onChange={handleChange} placeholder="Örn: TS EN 12999, İSG Yönetmeliği" />
-                </div>
+              <Bolum no="1.1" baslik="Periyodik Kontrol Metodu" aciklama="Periyodik kontrol iş emrinden otomatik gelir; iş emri dışındaki kayıtlarda buradan girilebilir.">
+                <Alan alan="kontrol_standardi" etiket="Uygulanan Standart / Mevzuat" formData={formData} onChange={handleChange} placeholder="Örn: TS EN 12999, İSG Yönetmeliği" />
                 <div className="space-y-2">
                   <Label htmlFor="kontrol_metodu">Metot Açıklaması</Label>
                   <Textarea id="kontrol_metodu" rows={2} maxLength={4000} value={formData.kontrol_metodu} onChange={(e) => handleChange('kontrol_metodu', e.target.value)}
