@@ -85,7 +85,8 @@ const Login = () => {
 
       toast.success(t('auth.loginSuccess'));
       // KVKK: yeni yayımlanan zorunlu metin varsa önce onay ekranı
-      navigate(response.data.user?.yasal_bekleyen ? '/onaylar' : '/');
+      // Periyodik kontrol yetkilisi: zorunlu bilgiler eksikse bilgi ekranı
+      navigate(response.data.user?.yasal_bekleyen ? '/onaylar' : response.data.user?.yetkili_bekleyen ? '/yetkili-bilgileri' : '/');
     } catch (error) {
       toast.error(error.response?.data?.detail || t('auth.loginError'));
     } finally {

@@ -43,6 +43,7 @@ import { toast } from 'sonner';
 import { downloadExcel, downloadWithSaveDialog } from '@/utils/fileDownload';
 import { Plus, Trash2, Users, FolderTree, Shield, AlertCircle, FolderKanban, X, Eye, EyeOff, Gauge, ChevronRight, ArrowLeft, Building2, FileText, Save, Download, Upload, FileSpreadsheet, Loader2, Send, Check, Archive, HardDrive, FolderArchive, Database, FileJson, Image, Clock, Ban, Scale, Inbox, UserCog } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
+import YetkiliBilgiAlanlari, { yetkiliDoluMu, yetkiliHatasi, yetkiliYukle } from '@/components/YetkiliBilgiAlanlari';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -93,7 +94,7 @@ const AdminPanel = () => {
   const [editType, setEditType] = useState(''); // 'user', 'kategori', 'proje', or 'kalibrasyon'
 
   // newUser.role: rol seçimi — 'admin' (Platform Yöneticisi) ya da db.roller kaydının id'si (routers/roller.py)
-  const [newUser, setNewUser] = useState({ username: '', email: '', password: '', password_confirm: '', role: 'viewer', firma_adi: '' });
+  const [newUser, setNewUser] = useState({ username: '', email: '', password: '', password_confirm: '', role: 'viewer', firma_adi: '', yetkili_bilgileri: yetkiliYukle(null) });
   const [roller, setRoller] = useState([]);
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
@@ -172,6 +173,10 @@ const AdminPanel = () => {
 
   // Seçim → API alanları: admin iç kodu ya da rol_id
   const rolGovdesi = (secim) => (secim === 'admin' ? { role: 'admin' } : { rol_id: secim });
+  // Periyodik kontrol yetkilisi rolü: Oda sicil / branş / diploma / Bakanlık kayıt no istenir
+  const yetkiliRolSecili = !!roller.find((r) => r.id === newUser.role)?.yetkili_bilgisi_zorunlu;
+  const yetkiliGovdesi = () => (yetkiliRolSecili && yetkiliDoluMu(newUser.yetkili_bilgileri)
+    ? { yetkili_bilgileri: newUser.yetkili_bilgileri } : {});
 
   const fetchUsers = async () => {
     try {
@@ -299,6 +304,11 @@ const AdminPanel = () => {
       toast.error('Firma seçimi zorunludur');
       return;
     }
+    // Yetkili bilgileri ya hiç girilmez (kullanıcı kendisi girer) ya da eksiksiz girilir
+    if (yetkiliRolSecili && yetkiliDoluMu(newUser.yetkili_bilgileri) && yetkiliHatasi(newUser.yetkili_bilgileri)) {
+      toast.error(yetkiliHatasi(newUser.yetkili_bilgileri));
+      return;
+    }
     const newFirma = (newUser.firma_adi || '').trim();
     if (editMode && editingItem && newFirma && newFirma !== (editingItem.firma_adi || '')) {
       setConfirmFirmaChange(true);
@@ -318,6 +328,7 @@ const AdminPanel = () => {
           username: newUser.username,
           email: newUser.email,
           ...rolGovdesi(newUser.role),
+          ...yetkiliGovdesi(),
           firma_adi: firmaAdi
         };
 
@@ -333,8 +344,8 @@ const AdminPanel = () => {
         toast.success('Kullanıcı güncellendi');
       } else {
         // Create new user via admin endpoint
-        const { role: secim, ...digerAlanlar } = newUser;
-        await axios.post(`${API}/users`, { ...digerAlanlar, ...rolGovdesi(secim), firma_adi: firmaAdi }, {
+        const { role: secim, yetkili_bilgileri: _yb, ...digerAlanlar } = newUser;
+        await axios.post(`${API}/users`, { ...digerAlanlar, ...rolGovdesi(secim), ...yetkiliGovdesi(), firma_adi: firmaAdi }, {
           headers: { Authorization: `Bearer ${token}` },
         });
         toast.success('Kullanıcı oluşturuldu');
@@ -817,7 +828,8 @@ const AdminPanel = () => {
         password: '',
         password_confirm: '',
         role: item.role === 'admin' ? 'admin' : (item.rol_id || item.role || 'viewer'),
-        firma_adi: item.firma_adi || ''
+        firma_adi: item.firma_adi || '',
+        yetkili_bilgileri: yetkiliYukle(item.yetkili_bilgileri),
       });
       setShowUserDialog(true);
     } else if (type === 'kategori') {
@@ -862,7 +874,7 @@ const AdminPanel = () => {
 
     if (type === 'user') {
       setShowUserDialog(false);
-      setNewUser({ username: '', email: '', password: '', password_confirm: '', role: varsayilanRolSecimi(), firma_adi: '' });
+      setNewUser({ username: '', email: '', password: '', password_confirm: '', role: varsayilanRolSecimi(), firma_adi: '', yetkili_bilgileri: yetkiliYukle(null) });
       setShowPassword(false);
       setShowPasswordConfirm(false);
     } else if (type === 'kategori') {
@@ -1415,6 +1427,11 @@ const AdminPanel = () => {
                               <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium border ${getRoleBadgeColor(u.role)}`}>
                                 {u.rol_adi || getRoleLabel(u.role)}
                               </span>
+                              {u.yetkili_bekleyen && (
+                                <span className="inline-block px-3 py-1 rounded-full text-xs font-medium border bg-amber-50 text-amber-800 border-amber-200" data-testid="yetkili-bekleniyor">
+                                  Yetkili bilgisi bekleniyor
+                                </span>
+                              )}
                               {hesapDurumu(u) !== 'aktif' && (() => {
                                 const d = HESAP_DURUMLARI.find((x) => x.key === hesapDurumu(u));
                                 return (
@@ -2036,6 +2053,17 @@ const AdminPanel = () => {
                 </SelectContent>
               </Select>
             </div>
+            {yetkiliRolSecili && (
+              <fieldset className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/40 p-3" data-testid="user-yetkili-bilgileri">
+                <legend className="px-1 text-sm font-semibold text-blue-900">Periyodik kontrol yetkilisi bilgileri</legend>
+                <p className="text-xs text-gray-600">
+                  {editingItem?.yetkili_bekleyen
+                    ? 'Kullanıcı bu bilgileri henüz girmedi. Siz girebilir ya da boş bırakıp kullanıcının girmesini bekleyebilirsiniz.'
+                    : 'Şimdi girebilirsiniz. Boş bırakırsanız kullanıcıya bildirim gider ve uygulamayı açtığında bu bilgileri girmesi zorunlu olur.'}
+                </p>
+                <YetkiliBilgiAlanlari deger={newUser.yetkili_bilgileri} onChange={(v) => setNewUser({ ...newUser, yetkili_bilgileri: v })} onek="admin-yb" />
+              </fieldset>
+            )}
             <div className="space-y-2">
               <Label htmlFor="user-firma">
                 Firma {userFirmaRequired && <span className="text-red-600">*</span>}

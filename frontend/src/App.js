@@ -82,6 +82,7 @@ import Duyurular from '@/pages/Duyurular';
 import PublicRaporView from '@/pages/PublicRaporView';
 import YasalMetinPage from '@/pages/YasalMetinPage';
 import YasalOnayPage from '@/pages/YasalOnayPage';
+import YetkiliBilgileriPage from '@/pages/YetkiliBilgileriPage';
 import YasalMetinlerAdminPage from '@/pages/YasalMetinlerAdminPage';
 import KvkkBasvuruPage, { KvkkBasvuruDogrulaPage } from '@/pages/KvkkBasvuruPage';
 import KvkkBasvurulariAdminPage from '@/pages/KvkkBasvurulariAdminPage';
@@ -94,6 +95,10 @@ yasalKapiKur();
 const yasalBekliyor = () => {
   try { return !!JSON.parse(localStorage.getItem('user') || '{}').yasal_bekleyen; } catch { return false; }
 };
+// Periyodik kontrol yetkilisi: rol zorunlu kılıyor ve bilgiler eksikse önce bilgi ekranı
+const yetkiliBekliyor = () => {
+  try { return !!JSON.parse(localStorage.getItem('user') || '{}').yetkili_bekleyen; } catch { return false; }
+};
 const YASAL_KISA = ['kvkk', 'gizlilik', 'kullanim-kosullari'];
 
 const ProtectedRoute = ({ children }) => {
@@ -103,6 +108,9 @@ const ProtectedRoute = ({ children }) => {
   }
   if (yasalBekliyor()) {
     return <Navigate to="/onaylar" replace />;
+  }
+  if (yetkiliBekliyor()) {
+    return <Navigate to="/yetkili-bilgileri" replace />;
   }
   return children;
 };
@@ -121,6 +129,9 @@ const AdminRoute = ({ children }) => {
   }
   if (yasalBekliyor()) {
     return <Navigate to="/onaylar" replace />;
+  }
+  if (yetkiliBekliyor()) {
+    return <Navigate to="/yetkili-bilgileri" replace />;
   }
   
   return children;
@@ -174,6 +185,7 @@ function App() {
             <Route path="/yasal/:yol/surumler" element={<YasalMetinPage gorunum="surumler" />} />
             <Route path="/yasal/:yol/v/:no" element={<YasalMetinPage />} />
             <Route path="/onaylar" element={<YasalOnayPage />} />
+            <Route path="/yetkili-bilgileri" element={<YetkiliBilgileriPage />} />
             <Route path="/kvkk-basvuru" element={<KvkkBasvuruPage />} />
             <Route path="/kvkk-basvuru/dogrula" element={<KvkkBasvuruDogrulaPage />} />
             

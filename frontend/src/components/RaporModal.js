@@ -170,7 +170,14 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
     let u = {};
     try { u = JSON.parse(localStorage.getItem('user') || '{}'); } catch { u = {}; }
     const ad = [u.ad, u.soyad].filter(Boolean).join(' ') || u.username || '';
-    if (ad) setFormData((prev) => (prev.yetkili_adi ? prev : { ...prev, yetkili_adi: ad }));
+    // Periyodik kontrol yetkilisi bilgileri (Yönetim › Roller): branş → unvan, oda sicil no → belge no
+    const yb = u.yetkili_bilgileri || {};
+    setFormData((prev) => ({
+      ...prev,
+      yetkili_adi: prev.yetkili_adi || ad,
+      yetkili_unvan: prev.yetkili_unvan || yb.brans || '',
+      yetkili_belge_no: prev.yetkili_belge_no || (yb.oda_sicil_no ? `Oda sicil: ${yb.oda_sicil_no}${yb.bakanlik_kayit_no ? ` · Bakanlık: ${yb.bakanlik_kayit_no}` : ''}` : ''),
+    }));
   }, [open, rapor]);
 
   // Önceden doldurulan kategorinin ekipman türleri, kategori listesi gelince gösterilir

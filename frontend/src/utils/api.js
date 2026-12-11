@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { toast } from 'sonner';
-import { isYasalHata, yasalKapiyaYonlendir } from '@/utils/yasalKapi';
+import { kapiHatasiniIsle } from '@/utils/yasalKapi';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -30,8 +30,8 @@ api.interceptors.response.use(
     const errorDetail = error.response?.data?.detail;
 
     // KVKK: zorunlu yasal metin onayı bekleniyor → onay ekranı
-    if (isYasalHata(error)) {
-      yasalKapiyaYonlendir();
+    // Periyodik kontrol yetkilisi bilgileri eksik → bilgi ekranı
+    if (kapiHatasiniIsle(error)) {
       return Promise.reject(error);
     }
     

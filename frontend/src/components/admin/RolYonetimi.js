@@ -19,7 +19,7 @@ import api from '@/utils/api';
 // - Rol düzenlenince o roldeki kullanıcıların izinleri yenilenir.
 // - Kullanıcısı olan rol silinirken kullanıcılar seçilen role taşınır.
 
-const bosTaslak = () => ({ id: null, ad: '', aciklama: '', permissions: {}, varsayilan: false });
+const bosTaslak = () => ({ id: null, ad: '', aciklama: '', permissions: {}, varsayilan: false, yetkili_bilgisi_zorunlu: false });
 
 const hataMetni = (err, yedek) => {
   const d = err?.response?.data?.detail;
@@ -116,6 +116,7 @@ export default function RolYonetimi({ onDegisti }) {
       aciklama: (taslak.aciklama || '').trim() || null,
       permissions: taslak.permissions,
       varsayilan: !!taslak.varsayilan,
+      yetkili_bilgisi_zorunlu: !!taslak.yetkili_bilgisi_zorunlu,
     };
     try {
       if (taslak.id) {
@@ -212,6 +213,11 @@ export default function RolYonetimi({ onDegisti }) {
                       <Star className="h-3 w-3" aria-hidden="true" /> Yeni kayıtlarda varsayılan
                     </span>
                   )}
+                  {rol.yetkili_bilgisi_zorunlu && (
+                    <span className="inline-flex items-center text-xs px-2 py-0.5 rounded-full border bg-blue-50 text-blue-800 border-blue-200">
+                      Yetkili bilgisi zorunlu
+                    </span>
+                  )}
                 </div>
                 {rol.aciklama && <p className="text-sm text-gray-600 mt-1 break-words">{rol.aciklama}</p>}
                 <p className="text-xs text-gray-600 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -223,7 +229,7 @@ export default function RolYonetimi({ onDegisti }) {
                 <Button
                   variant="outline" size="sm"
                   className="gap-1.5 max-md:flex-1 max-md:min-h-dokunma"
-                  onClick={() => setTaslak({ id: rol.id, ad: rol.ad, aciklama: rol.aciklama || '', permissions: { ...rol.permissions }, varsayilan: !!rol.varsayilan })}
+                  onClick={() => setTaslak({ id: rol.id, ad: rol.ad, aciklama: rol.aciklama || '', permissions: { ...rol.permissions }, varsayilan: !!rol.varsayilan, yetkili_bilgisi_zorunlu: !!rol.yetkili_bilgisi_zorunlu })}
                   aria-label={`${rol.ad} rolünü düzenle`}
                   data-testid={`rol-duzenle-${rol.id}`}
                 >
@@ -286,6 +292,23 @@ export default function RolYonetimi({ onDegisti }) {
                   {duzenlenen?.varsayilan && (
                     <span className="block text-xs text-gray-600 mt-0.5">Varsayılanı değiştirmek için başka bir rolü varsayılan yapın.</span>
                   )}
+                </Label>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <Checkbox
+                  id="rol-yetkili"
+                  checked={!!taslak.yetkili_bilgisi_zorunlu}
+                  onCheckedChange={(v) => setTaslak({ ...taslak, yetkili_bilgisi_zorunlu: !!v })}
+                  className="mt-0.5"
+                  data-testid="rol-yetkili-zorunlu"
+                />
+                <Label htmlFor="rol-yetkili" className="font-normal leading-snug">
+                  Periyodik kontrol yetkilisi rolü
+                  <span className="block text-xs text-gray-600 mt-0.5">
+                    Bu roldeki kullanıcılar için Oda sicil no, branş, diploma tarihi ve no, Bakanlık kayıt no zorunludur.
+                    Rolü atarken siz girebilirsiniz; girmezseniz kullanıcı ilk açılışta girmek zorunda kalır.
+                  </span>
                 </Label>
               </div>
 

@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { toast } from 'sonner';
-import { isYasalHata, yasalKapiyaYonlendir } from '@/utils/yasalKapi';
+import { kapiHatasiniIsle } from '@/utils/yasalKapi';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -34,8 +34,8 @@ axiosInstance.interceptors.response.use(
     return response;
   },
   (error) => {
-    if (isYasalHata(error)) {
-      yasalKapiyaYonlendir();
+    if (kapiHatasiniIsle(error)) {
+      // KVKK onayı ya da yetkili bilgileri bekleniyor → ilgili ekran
     } else if (error.response) {
       // Server responded with error
       if (error.response.status === 401) {
