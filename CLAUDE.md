@@ -160,8 +160,8 @@ tek-oturum kuralı (`SESSION_EXPIRED_OTHER_DEVICE`) ve hız sınırı (429). Yen
 
 ## İzolasyon envanteri
 
-Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (462 uç nokta).
-Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-11; ✅410 · ⚪52 · ❌0):
+Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (463 uç nokta).
+Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-11; ✅410 · ⚪53 · ❌0):
 
 | Router | Durum | Not |
 |---|---|---|
@@ -184,6 +184,6 @@ Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-11; 
 | yasal (KVKK) | ✅ | public uçlar yalnızca yayındaki/arşiv sürümler; kullanıcı uçları kendi `user_id`'si; yönetim yalnızca platform admin; `user_consents` yalnızca eklenir |
 | kvkk-basvuru, saklama | ✅ | public başvuru e-posta doğrulamalı; kullanıcı kendi başvuruları; yönetim/döküm/silme onayı ve saklama süreleri yalnızca platform admin |
 | auth, ayarlar, kategoriler, static, ziyaretci_mesajlari | ⚪ | firma verisi yok / global ya da admin |
-| roller | ⚪ | global rol tanımları, yalnızca platform admin (`services/roller.py`: iç kod rolden türetilir) |
+| roller | ⚪ | global rol tanımları, yalnızca platform admin (`services/roller.py`: iç kod rolden türetilir); `yetkili_bilgisi_zorunlu` rolünde bilgiler girilmeden 403 `YETKILI_BILGI_GEREKLI` (`services/yetkili.py`) |
 
 Çapraz-firma testleri: `tests/test_isolation_matrix.py` (A/B firması, firmasız kullanıcı, admin, anonim).

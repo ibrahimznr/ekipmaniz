@@ -72,6 +72,9 @@ class UserResponse(BaseModel):
     silme_tarihi: Optional[str] = None
     silme_talebi: Optional[dict] = None
     yasal_bekleyen: bool = False
+    # Periyodik kontrol yetkilisi (services/yetkili.py)
+    yetkili_bilgileri: Optional[dict] = None
+    yetkili_bekleyen: bool = False
 
 class VerifyEmail(BaseModel):
     email: EmailStr

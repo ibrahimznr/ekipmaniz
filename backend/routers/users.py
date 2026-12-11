@@ -10,6 +10,7 @@ from database import db
 from services.firma_names import resolve_user_firma
 from services import user_lifecycle as ul
 from services import roller as rs
+from services import yetkili as yt
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -60,6 +61,8 @@ class AdminUserCreate(BaseModel):
     role: str = "viewer"
     rol_id: Optional[str] = None
     firma_adi: Optional[str] = None
+    # Periyodik kontrol yetkilisi bilgileri (rolde zorunluysa); boşsa kullanıcı ilk girişte doldurur
+    yetkili_bilgileri: Optional[dict] = None
 
 class AdminUserUpdate(BaseModel):
     username: Optional[str] = None
@@ -69,6 +72,21 @@ class AdminUserUpdate(BaseModel):
     role: Optional[str] = None
     rol_id: Optional[str] = None
     firma_adi: Optional[str] = None
+    # Periyodik kontrol yetkilisi bilgileri (rolde zorunluysa); boşsa kullanıcı ilk girişte doldurur
+    yetkili_bilgileri: Optional[dict] = None
+
+def _yetkili_dogrula(bilgi: Optional[dict]) -> Optional[dict]:
+    """Admin'in girdiği yetkili bilgileri: tamamen boşsa None (kullanıcı kendisi girer), kısmen doluysa
+    eksiksiz ve geçerli olmalı (422)."""
+    if not bilgi or not any(str(bilgi.get(k) or "").strip() for k in yt.ALANLAR):
+        return None
+    try:
+        return yt.YetkiliBilgileri(**{k: bilgi.get(k) for k in yt.ALANLAR}).model_dump()
+    except Exception as e:
+        hatalar = getattr(e, "errors", lambda: [])()
+        raise HTTPException(status_code=422, detail=(hatalar[0].get("msg", "").replace("Value error, ", "")
+                                                    if hatalar else "Yetkili bilgileri geçersiz"))
+
 
 @router.get("", response_model=List[UserResponse])
 async def get_users(
@@ -114,6 +132,8 @@ async def get_users(
             hesap_durumu=ul.hesap_durumu(user),
             silme_tarihi=user.get("silme_tarihi"),
             silme_talebi=user.get("silme_talebi"),
+            yetkili_bilgileri=user.get("yetkili_bilgileri"),
+            yetkili_bekleyen=bool(user.get("yetkili_bekleyen")),
         ))
     
     return result
@@ -156,8 +176,13 @@ async def admin_create_user(user_data: AdminUserCreate, current_user: dict = Dep
     
     doc = user.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
+    yb = _yetkili_dogrula(user_data.yetkili_bilgileri)
+    if yb:
+        doc["yetkili_bilgileri"] = {**yb, "guncelleyen": "admin", "updated_at": datetime.now(timezone.utc).isoformat()}
     await db.users.insert_one(doc)
     await _audit("kullanici_olusturuldu", current_user, doc, rol=role, rol_id=user.rol_id, firma_adi=firma_adi)
+    if await yt.bayrak_guncelle(db, user.id):
+        await yt.bildirim_gonder(db, user.id)
     
     return UserResponse(
         id=user.id,
@@ -169,7 +194,9 @@ async def admin_create_user(user_data: AdminUserCreate, current_user: dict = Dep
         permissions=user.permissions,
         firma_adi=firma_adi,
         email_verified=user.email_verified,
-        created_at=user.created_at
+        created_at=user.created_at,
+        yetkili_bilgileri=doc.get("yetkili_bilgileri"),
+        yetkili_bekleyen=bool((await db.users.find_one({"id": user.id}, {"_id": 0, "yetkili_bekleyen": 1}) or {}).get("yetkili_bekleyen"))
     )
 
 @router.put("/{user_id}", response_model=UserResponse)
@@ -228,8 +255,15 @@ async def admin_update_user(user_id: str, user_data: AdminUserUpdate, current_us
             raise HTTPException(status_code=400, detail="Şifre en az 6 karakter olmalıdır")
         update_data["password"] = get_password_hash(user_data.password)
     
+    yb = _yetkili_dogrula(user_data.yetkili_bilgileri)
+    if yb:
+        update_data["yetkili_bilgileri"] = {**yb, "guncelleyen": "admin", "updated_at": datetime.now(timezone.utc).isoformat()}
+
     if update_data:
         await db.users.update_one({"id": user_id}, {"$set": update_data})
+    if (rol_degisti or yb) and await yt.bayrak_guncelle(db, user_id):
+        await yt.bildirim_gonder(db, user_id)
+    if update_data:
         if "firma_adi" in update_data:
             await _audit("kullanici_firma_degisti", current_user, existing_user,
                          eski_firma=old_firma, yeni_firma=new_firma)
@@ -258,7 +292,9 @@ async def admin_update_user(user_id: str, user_data: AdminUserUpdate, current_us
         permissions=updated_user.get("permissions"),
         firma_adi=updated_user.get("firma_adi"),
         email_verified=updated_user.get("email_verified", False),
-        created_at=created
+        created_at=created,
+        yetkili_bilgileri=updated_user.get("yetkili_bilgileri"),
+        yetkili_bekleyen=bool(updated_user.get("yetkili_bekleyen")),
     )
 
 # ======================================================================

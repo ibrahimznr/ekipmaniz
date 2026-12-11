@@ -23,6 +23,7 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | auth | `/api/auth/resend-code` | POST | — | – | – | ✅ |  | public (tasarım gereği) |
 | auth | `/api/auth/login` | POST | — | – | – | ✅ |  | public (tasarım gereği) |
 | auth | `/api/auth/me` | GET | ✔ | – | – | ⚪ |  |  |
+| auth | `/api/auth/me/yetkili-bilgileri` | PUT | ✔ | – | – | ⚪ |  | Kendi periyodik kontrol yetkilisi bilgileri (services/yetkili.py) |
 | auth | `/api/auth/logout` | POST | ✔ | – | – | ⚪ |  |  |
 | auth | `/api/auth/admin/pending-users` | GET | ✔ | – | – | ⚪ |  |  |
 | auth | `/api/auth/admin/pending-users/count` | GET | ✔ | – | – | ⚪ |  |  |

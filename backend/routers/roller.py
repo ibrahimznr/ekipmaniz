@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from database import db
 from routers.auth import get_current_user
+from services import yetkili as yt
 from services import roller as rs
 from services.permissions import PERMISSION_GROUPS
 from routers.users import _audit
@@ -27,6 +28,8 @@ class RolGirdi(BaseModel):
     aciklama: Optional[str] = Field(default=None, max_length=300)
     permissions: dict = Field(default_factory=dict)
     varsayilan: bool = False
+    # Periyodik kontrol yetkilisi: kullanıcıdan Oda sicil/branş/diploma/Bakanlık kayıt no zorunlu
+    yetkili_bilgisi_zorunlu: bool = False
 
 
 async def _ad_kontrol(ad: str, haric_id: Optional[str] = None):
@@ -82,6 +85,7 @@ async def rol_olustur(girdi: RolGirdi, current_user: dict = Depends(get_current_
         "aciklama": (girdi.aciklama or "").strip() or None,
         "permissions": rs.temiz_izinler(girdi.permissions),
         "varsayilan": bool(girdi.varsayilan),
+        "yetkili_bilgisi_zorunlu": bool(girdi.yetkili_bilgisi_zorunlu),
         "created_at": rs._simdi(),
         "updated_at": rs._simdi(),
         "created_by": current_user.get("id"),
@@ -107,6 +111,7 @@ async def rol_guncelle(rol_id: str, girdi: RolGirdi, current_user: dict = Depend
         "aciklama": (girdi.aciklama or "").strip() or None,
         "permissions": rs.temiz_izinler(girdi.permissions),
         "varsayilan": bool(girdi.varsayilan),
+        "yetkili_bilgisi_zorunlu": bool(girdi.yetkili_bilgisi_zorunlu),
         "updated_at": rs._simdi(),
     }
     await db.roller.update_one({"id": rol_id}, {"$set": guncel})
@@ -114,6 +119,8 @@ async def rol_guncelle(rol_id: str, girdi: RolGirdi, current_user: dict = Depend
         await _varsayilani_ayarla(rol_id)
     rol = {**mevcut, **guncel}
     etkilenen = await _kullanicilara_uygula(rol)
+    if bool(mevcut.get("yetkili_bilgisi_zorunlu")) != guncel["yetkili_bilgisi_zorunlu"]:
+        await yt.rol_kullanicilarini_guncelle(db, rol_id)
     await _audit("rol_guncellendi", current_user, {"id": rol_id}, rol_adi=ad, etkilenen_kullanici=etkilenen)
     return {**rol, "etkilenen_kullanici": etkilenen}
 

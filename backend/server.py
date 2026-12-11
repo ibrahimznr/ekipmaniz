@@ -189,6 +189,8 @@ async def startup_db():
     try:
         from services import roller as _roller
         await _roller.varsayilanlari_olustur(db)
+        from services import yetkili as _yetkili
+        await _yetkili.gecis(db)   # "Periyodik Kontrol ... Yetkilisi" rollerine yetkili bilgisi zorunluluğu
     except Exception as e:
         logger.error(f"Rol başlangıç hatası: {e}")
 

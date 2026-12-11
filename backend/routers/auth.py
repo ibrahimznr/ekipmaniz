@@ -14,6 +14,7 @@ from models import User, UserCreate, UserLogin, UserResponse, VerifyEmail, Token
 from database import db
 from services import user_lifecycle as ul
 from services import yasal as ys
+from services import yetkili as yt
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 logger = logging.getLogger(__name__)
@@ -93,6 +94,9 @@ async def get_current_user(request: Request, credentials: Optional[HTTPAuthoriza
     # KVKK: yayımlanmış zorunlu metin onaylanmadan yalnızca onay/çıkış/hesap uçları açık (services/yasal.py)
     if user.get("yasal_bekleyen") and not request.url.path.startswith(ys.KAPI_ACIK_YOLLAR):
         raise HTTPException(status_code=403, detail="YASAL_ONAY_GEREKLI")
+    # Periyodik kontrol yetkilisi: zorunlu bilgiler girilmeden yalnızca aynı açık uçlar (services/yetkili.py)
+    if user.get("yetkili_bekleyen") and not request.url.path.startswith(ys.KAPI_ACIK_YOLLAR):
+        raise HTTPException(status_code=403, detail=yt.KOD)
     
     if "username" not in user:
         user["username"] = user["email"].split("@")[0]
@@ -266,6 +270,7 @@ async def login(user_login: UserLogin):
         )
     
     yasal_bekleyen = await ys.bayrak_guncelle(db, user["id"])
+    yetkili_bekleyen = await yt.bayrak_guncelle(db, user["id"])
 
     # Generate unique session token for single-device enforcement
     session_token = str(uuid.uuid4())
@@ -309,6 +314,8 @@ async def login(user_login: UserLogin):
             permissions=merged_perms,
             created_at=datetime.fromisoformat(user["created_at"]) if isinstance(user["created_at"], str) else user["created_at"],
             yasal_bekleyen=yasal_bekleyen,
+            yetkili_bilgileri=user.get("yetkili_bilgileri"),
+            yetkili_bekleyen=yetkili_bekleyen,
         )
     )
 
@@ -339,7 +346,20 @@ async def get_me(current_user: dict = Depends(get_current_user)):
         permissions=merged_perms,
         created_at=datetime.fromisoformat(current_user["created_at"]) if isinstance(current_user["created_at"], str) else current_user["created_at"],
         yasal_bekleyen=bool(current_user.get("yasal_bekleyen")),
+        yetkili_bilgileri=current_user.get("yetkili_bilgileri"),
+        yetkili_bekleyen=bool(current_user.get("yetkili_bekleyen")),
     )
+
+
+@router.put("/me/yetkili-bilgileri")
+async def yetkili_bilgilerimi_kaydet(girdi: yt.YetkiliBilgileri, current_user: dict = Depends(get_current_user)):
+    """Periyodik kontrol yetkilisinin zorunlu bilgileri (kapı açıkken de çağrılabilir: /api/auth/)."""
+    bilgi = girdi.model_dump()
+    await db.users.update_one({"id": current_user["id"]}, {"$set": {
+        "yetkili_bilgileri": {**bilgi, "guncelleyen": "kendisi", "updated_at": datetime.now(timezone.utc).isoformat()}}})
+    bekleyen = await yt.bayrak_guncelle(db, current_user["id"])
+    await db.notifications.update_many({"recipient_id": current_user["id"], "type": "yetkili_bilgi"}, {"$set": {"is_read": True}})
+    return {"yetkili_bilgileri": bilgi, "yetkili_bekleyen": bekleyen}
 
 @router.post("/logout")
 async def logout(current_user: dict = Depends(get_current_user)):
