@@ -110,10 +110,10 @@ const Login = () => {
       {/* ===== Navbar / Header ===== */}
       <header className="w-full bg-white border-b border-slate-200 shadow-sm sticky top-0 z-40" data-testid="login-navbar">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
-          {/* Sol - Logo + Marka */}
-          <div className="flex items-center gap-3 min-w-0">
-            <LogoBlock className="h-14 w-auto" />
-            <div className="min-w-0">
+          {/* Sol - Logo + Marka: küçülmez; dar masaüstünde (md–lg) yalnız logo, yazı lg ve üstünde */}
+          <div className="flex items-center gap-3 shrink-0">
+            <LogoBlock className="h-12 lg:h-14 w-auto shrink-0" />
+            <div className="min-w-0 md:hidden lg:block">
               <h1 className="text-xl font-bold leading-tight" style={{ color: TEAL }}>
                 Ekipmanİz
               </h1>
@@ -122,15 +122,15 @@ const Login = () => {
           </div>
 
           {/* Sağ - Navbar Login Formu (desktop) */}
-          <div className="hidden md:flex items-center gap-3">
-            <form onSubmit={handleLogin} className="flex items-center gap-2">
+          <div className="hidden md:flex items-center gap-2 lg:gap-3 min-w-0">
+            <form onSubmit={handleLogin} className="flex items-center gap-2 min-w-0">
               <Input
                 type="email"
                 placeholder={t('auth.email')}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="h-10 w-52 lg:w-60 border-slate-300 focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
+                className="h-10 w-36 lg:w-48 xl:w-60 border-slate-300 focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
                 data-testid="email-input"
               />
               <Input
@@ -139,13 +139,13 @@ const Login = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                className="h-10 w-40 lg:w-48 border-slate-300 focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
+                className="h-10 w-28 lg:w-36 xl:w-48 border-slate-300 focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100"
                 data-testid="password-input"
               />
               <Button
                 type="submit"
                 disabled={loading}
-                className="h-10 px-5 font-semibold text-white shadow-md"
+                className="h-10 px-3 lg:px-5 shrink-0 font-semibold text-white shadow-md"
                 style={{ background: 'linear-gradient(135deg, #0e7490 0%, #06b6d4 100%)' }}
                 data-testid="login-button"
               >
@@ -162,7 +162,7 @@ const Login = () => {
             <Button
               variant="outline"
               onClick={() => navigate('/register')}
-              className="h-10 border-cyan-700 text-cyan-800 hover:bg-cyan-50"
+              className="h-10 shrink-0 border-cyan-700 text-cyan-800 hover:bg-cyan-50"
               data-testid="register-link-button"
             >
               {t('auth.register')}
