@@ -7,6 +7,7 @@ import { Copy, Printer, RotateCcw, Shuffle, Trophy, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
+import CekilisSunumu from '@/components/CekilisSunumu';
 
 const ANAHTAR = 'ekipmaniz_anonim_cekilis';
 const GIRDI = 'h-12 text-base md:h-10 md:text-sm';
@@ -37,6 +38,7 @@ export default function AnonimCekilis() {
   const [yedek, setYedek] = useState(String(kayitli?.yedek ?? 0));
   const [metin, setMetin] = useState(kayitli?.metin || '');
   const [sonuc, setSonuc] = useState(kayitli?.sonuc || null);
+  const [bekleyen, setBekleyen] = useState(null);   // kum saati + slayt sürerken çekilen sonuç
 
   useEffect(() => {
     localStorage.setItem(ANAHTAR, JSON.stringify({ ad, asil, yedek, metin, sonuc }));
@@ -61,7 +63,8 @@ export default function AnonimCekilis() {
       return;
     }
     const k = karistir(katilimcilar);
-    setSonuc({ asil: k.slice(0, nAsil), yedek: k.slice(nAsil, nAsil + nYedek), tarih: new Date().toISOString(),
+    setSonuc(null);
+    setBekleyen({ asil: k.slice(0, nAsil), yedek: k.slice(nAsil, nAsil + nYedek), tarih: new Date().toISOString(),
       katilimci: katilimcilar.length });
   };
 
@@ -103,6 +106,11 @@ export default function AnonimCekilis() {
         </div>
       </div>
 
+      {bekleyen && (
+        <CekilisSunumu baslik={ad || 'Çekiliş'}
+          sonuc={{ asil: bekleyen.asil.map((x) => ({ ad: x })), yedek: bekleyen.yedek.map((x) => ({ ad: x })) }}
+          onBitti={() => { setSonuc(bekleyen); setBekleyen(null); }} />
+      )}
       {sonuc && (
         <div className="rounded-xl border border-purple-200 bg-purple-50 p-4 shadow-sm print:border-0 print:bg-white" data-testid="cekilis-sonuc">
           <h3 className="font-bold text-purple-900">{ad || 'Çekiliş'} sonucu</h3>

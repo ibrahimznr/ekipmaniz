@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
 import Layout from '@/components/Layout';
 import ResponsiveTable from '@/components/mobil/ResponsiveTable';
+import CekilisSunumu, { maskele } from '@/components/CekilisSunumu';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -27,6 +28,7 @@ const DrawDetailPage = () => {
   const [contact, setContact] = useState('');
   const [uploading, setUploading] = useState(false);
   const [executing, setExecuting] = useState(false);
+  const [sunum, setSunum] = useState(null);   // null | { sonuc: null | {asil, yedek} } — kum saati + slayt
 
   useEffect(() => {
     loadData();
@@ -142,15 +144,17 @@ const DrawDetailPage = () => {
     }
 
     setExecuting(true);
+    setSunum({ sonuc: null });   // kum saati hemen başlar; sonuç en erken 30 sn sonra gösterilir
     try {
       const token = localStorage.getItem('token');
-      await axios.post(`${API}/draws/${drawId}/execute`, {}, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      toast.success('Çekiliş tamamlandı!');
-      navigate(`/cekilis/${drawId}/sonuclar`);
+      const headers = { Authorization: `Bearer ${token}` };
+      await axios.post(`${API}/draws/${drawId}/execute`, {}, { headers });
+      const r = await axios.get(`${API}/draws/${drawId}/results`, { headers });
+      const kisi = (p) => ({ ad: `${p.first_name} ${p.last_name}`, alt: p.id_no ? `ID: ${maskele(p.id_no)}` : '' });
+      setSunum({ sonuc: { asil: (r.data.winners || []).map(kisi), yedek: (r.data.backups || []).map(kisi) } });
     } catch (error) {
       console.error('Çekiliş hatası:', error);
+      setSunum(null);
       toast.error(error.response?.data?.detail || 'Çekiliş yapılamadı');
     } finally {
       setExecuting(false);
@@ -382,6 +386,10 @@ const DrawDetailPage = () => {
           </CardContent>
         </Card>
       </div>
+      {sunum && (
+        <CekilisSunumu baslik={draw?.name} sonuc={sunum.sonuc}
+          onBitti={() => { toast.success('Çekiliş tamamlandı!'); navigate(`/cekilis/${drawId}/sonuclar`); }} />
+      )}
     </Layout>
   );
 };
