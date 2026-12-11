@@ -28,7 +28,7 @@ import DragDropImageUpload from './DragDropImageUpload';
 import { QRScanInput } from './QRScanInput';
 import {
   Alan, Bolum, KONTROL_TURLERI, KRITER_SONUCLARI, KUSUR_DERECELERI, ListeEditor, ORNEK_KRITERLER,
-  bosSatirlariAt, ekipmanaOzguBos, formBos, formdanYukle,
+  bosSatirlariAt, ekipmanaOzguBos, formBos, formdanYukle, kontrolSuresiHatasi,
 } from './rapor/MuayeneFormu';
 
 // 2.2 Tespit edilen: halat / zincir / kanca / sapan alanları [alan, etiket, örnek, sayısal]
@@ -315,6 +315,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (kontrolSuresiHatasi(formData)) { toast.error(kontrolSuresiHatasi(formData)); return; }
     setLoading(true);
 
     try {
@@ -479,6 +480,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
 
   const handleSaveAndAddNew = async (e) => {
     e.preventDefault();
+    if (kontrolSuresiHatasi(formData)) { toast.error(kontrolSuresiHatasi(formData)); return; }
     setLoading(true);
 
     try {
@@ -756,10 +758,27 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
           {/* ==================== MUAYENE FORMU: 9 ANA BAŞLIK ==================== */}
           {(isHeaderLocked || rapor) && (
             <div className="space-y-4" data-testid="muayene-formu">
-              <Bolum no="" testId="bolum-1-muayene" baslik="Muayene Yeri ve Tarihi" aciklama="1. Genel Bilgiler (devam)">
+              <Bolum no="" testId="bolum-1-muayene" baslik="Kontrol ve Rapor Bilgileri" aciklama="1. Genel Bilgiler (devam)">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <Alan alan="lokasyon" etiket="Lokasyon" formData={formData} onChange={handleChange} placeholder="Örn: Depo, Şantiye, Kat 2" />
-                  <Alan alan="muayene_tarihi" etiket="Muayene Tarihi" tip="date" formData={formData} onChange={handleChange} />
+                  <Alan alan="sonraki_kontrol_tarihi" etiket="Bir Sonraki Periyodik Kontrol Tarihi" tip="date" formData={formData} onChange={handleChange} />
+                  <Alan alan="kontrol_baslangic" etiket="Periyodik Kontrol Başlangıç Tarihi ve Saati" tip="datetime-local" formData={formData} onChange={handleChange} />
+                  <div className="space-y-1">
+                    <Alan alan="kontrol_bitis" etiket="Periyodik Kontrol Bitiş Tarihi ve Saati" tip="datetime-local" formData={formData} onChange={handleChange} />
+                    {kontrolSuresiHatasi(formData) && <p className="text-xs text-red-600" role="alert" data-testid="kontrol-suresi-hata">{kontrolSuresiHatasi(formData)}</p>}
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Rapor Tarihi</Label>
+                    <div className="flex h-10 items-center rounded-md border bg-gray-50 px-3 text-sm text-gray-700" data-testid="rapor-tarihi-gosterge">
+                      {rapor?.rapor_tarihi ? new Date(`${rapor.rapor_tarihi}T00:00:00`).toLocaleDateString('tr-TR') : 'Rapor imzalandığında otomatik yazılır'}
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Rapor No</Label>
+                    <div className="flex h-10 items-center rounded-md border bg-gray-50 px-3 font-mono text-sm text-gray-700" data-testid="rapor-no-gosterge">
+                      {rapor?.rapor_no || 'Kayıtta sistem tarafından otomatik atanır'}
+                    </div>
+                  </div>
                 </div>
               </Bolum>
 
@@ -861,7 +880,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
               </Bolum>
 
               <Bolum no="8." baslik="Sonuç ve Kanaat">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="uygunluk">Uygunluk Durumu</Label>
                     <Select value={formData.uygunluk} onValueChange={(value) => handleChange('uygunluk', value)}>
@@ -873,7 +892,6 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
                     </Select>
                   </div>
                   <Alan alan="gecerlilik_tarihi" etiket="Geçerlilik Tarihi" tip="date" formData={formData} onChange={handleChange} />
-                  <Alan alan="sonraki_kontrol_tarihi" etiket="Sonraki Kontrol Tarihi" tip="date" formData={formData} onChange={handleChange} />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="kanaat">Kanaat</Label>

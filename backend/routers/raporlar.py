@@ -294,6 +294,11 @@ async def update_rapor(
     cakisma_kontrol(rapor, base_updated_at)
 
     update_data = {k: v for k, v in rapor_update.model_dump().items() if v is not None}
+    # Kontrol bitişi başlangıçtan önce olamaz (yalnız biri güncelleniyorsa kayıttakiyle karşılaştır)
+    _bas = update_data.get("kontrol_baslangic", rapor.get("kontrol_baslangic"))
+    _bit = update_data.get("kontrol_bitis", rapor.get("kontrol_bitis"))
+    if _bas and _bit and _bit < _bas:
+        raise HTTPException(status_code=422, detail="Periyodik kontrol bitişi başlangıçtan önce olamaz")
 
     # Rapor başka firmaya/projeye taşınamaz (non-admin): firma her zaman kendi firması,
     # proje değişiyorsa yeni proje de kullanıcının firmasına ait olmalı.

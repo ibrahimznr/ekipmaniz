@@ -161,7 +161,7 @@ async def update_rapor_from_dict(
     # rapor_no asla istemciden alinmaz
     data.pop("rapor_no", None)
     upd = {k: v for k, v in data.items() if k not in ("id", "_id", "created_at", "periyodik_durum",
-                                                      "periyodik_is_emri_id", "periyodik_onay")}
+                                                      "periyodik_is_emri_id", "periyodik_onay", "rapor_tarihi")}
     upd.update(_form_alanlari(data))
     # Başka firmaya / başka firmanın projesine taşınamaz
     if "firma" in upd:

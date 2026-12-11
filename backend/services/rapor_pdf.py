@@ -365,12 +365,25 @@ def build_rapor_story(rapor: Dict[str, Any], medya_dosyalari: List[Dict[str, Any
     def liste(alan):
         return [x for x in (rapor.get(alan) or []) if isinstance(x, dict) and any(str(v or "").strip() for v in x.values())]
 
+    def tarih_saat(v):
+        """'2026-12-11T09:30' → '11.12.2026 09:30'; '2026-12-11' → '11.12.2026'."""
+        v = str(v or "").strip()
+        if not v:
+            return None
+        g, _, s = v.partition("T")
+        p = g.split("-")
+        gun = f"{p[2]}.{p[1]}.{p[0]}" if len(p) == 3 else g
+        return f"{gun} {s[:5]}" if s else gun
+
     baslik("1. Genel Bilgiler")
     kv_tablo([
         ("Firma", rapor.get("firma")), ("Proje", rapor.get("proje_adi")),
         ("Şehir", rapor.get("sehir")), ("Lokasyon", rapor.get("lokasyon")),
-        ("Muayene Tarihi", rapor.get("muayene_tarihi")), ("Rapor No", rapor.get("rapor_no")),
-        ("Durum", rapor.get("durum")), ("Oluşturan", rapor.get("created_by_username")),
+        ("Kontrol Başlangıcı", tarih_saat(rapor.get("kontrol_baslangic") or rapor.get("muayene_tarihi"))),
+        ("Kontrol Bitişi", tarih_saat(rapor.get("kontrol_bitis"))),
+        ("Rapor Tarihi", tarih_saat(rapor.get("rapor_tarihi"))), ("Rapor No", rapor.get("rapor_no")),
+        ("Sonraki Periyodik Kontrol", tarih_saat(rapor.get("sonraki_kontrol_tarihi"))),
+        ("Oluşturan", rapor.get("created_by_username")),
     ])
     baslik("1.1 Periyodik Kontrol Metodu")
     kv_tablo([("Kontrol Türü", rapor.get("kontrol_turu")), ("Standart / Mevzuat", rapor.get("kontrol_standardi"))])
@@ -466,8 +479,8 @@ def build_rapor_story(rapor: Dict[str, Any], medya_dosyalari: List[Dict[str, Any
 
     baslik("8. Sonuç ve Kanaat")
     kv_tablo([
-        ("Uygunluk", rapor.get("uygunluk")), ("Geçerlilik Tarihi", rapor.get("gecerlilik_tarihi")),
-        ("Sonraki Kontrol", rapor.get("sonraki_kontrol_tarihi")), ("Periyot", rapor.get("periyot")),
+        ("Uygunluk", rapor.get("uygunluk")), ("Geçerlilik Tarihi", tarih_saat(rapor.get("gecerlilik_tarihi"))),
+        ("Periyot", rapor.get("periyot")),
     ])
     if rapor.get("kanaat"):
         story.append(Spacer(1, 0.1 * cm))
@@ -475,10 +488,11 @@ def build_rapor_story(rapor: Dict[str, Any], medya_dosyalari: List[Dict[str, Any
 
     baslik("9. Periyodik Kontrolleri Yapmaya Yetkili Kişi Bilgileri ve Onay")
     onay = rapor.get("periyodik_onay") or {}
-    onay_tarihi = (onay.get("onay_tarihi") or "")[:10]
+    onay_tarihi = tarih_saat((onay.get("onay_tarihi") or "")[:10])
     kv_tablo([
         ("Yetkili Kişi", rapor.get("yetkili_adi")), ("Unvan / Meslek", rapor.get("yetkili_unvan")),
-        ("Belge / Sicil No", rapor.get("yetkili_belge_no")), ("Muayene Tarihi", rapor.get("muayene_tarihi")),
+        ("Belge / Sicil No", rapor.get("yetkili_belge_no")),
+        ("Kontrol Tarihi", tarih_saat((rapor.get("kontrol_baslangic") or rapor.get("muayene_tarihi") or "")[:10])),
         ("Onaylayan", onay.get("onaylayan_adi")), ("Onay Tarihi", onay_tarihi),
         ("E-imza", "Entegrasyon bekleniyor" if onay else None), ("İmza", None),
     ])

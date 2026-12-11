@@ -152,6 +152,12 @@ def test_tam_akis(env):
     g = _ok(env["per"].get(f"{API}/raporlar/{r1['id']}"), "rapor oku 2")
     assert g["muayene_kriterleri"] == yeni and g["kusurlar"] == [] and g["test_degerleri"] == FORM["test_degerleri"]
     assert env["per"].put(f"{API}/raporlar/{r1['id']}", json={"kusurlar": [{"derece": "x" * 400}]}).status_code == 422
+    # Kontrol başlangıç/bitiş: bitiş başlangıçtan önce olamaz; rapor_tarihi istemciden yazılamaz
+    _ok(env["per"].put(f"{API}/raporlar/{r1['id']}", json={
+        "kontrol_baslangic": "2026-12-11T09:00", "kontrol_bitis": "2026-12-11T10:30", "rapor_tarihi": "2000-01-01"}), "kontrol süresi")
+    d1 = _db.raporlar.find_one({"id": r1["id"]})
+    assert (d1["kontrol_baslangic"], d1["kontrol_bitis"]) == ("2026-12-11T09:00", "2026-12-11T10:30") and not d1.get("rapor_tarihi")
+    assert env["per"].put(f"{API}/raporlar/{r1['id']}", json={"kontrol_bitis": "2026-12-11T08:00"}).status_code == 422
     assert env["per"].post(f"{u}/muayeneler", json={"rapor_id": r1["id"]}).status_code == 409
     assert env["yon"].post(f"{u}/kabul").status_code == 403
     _ok(env["per"].post(f"{u}/kabul"), "kabul")
@@ -192,6 +198,7 @@ def test_tam_akis(env):
     pdf = env["anon"].get(f"{P}/public/{tok}/pdf/{r1['id']}")
     assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
     assert _db.raporlar.find_one({"id": r1["id"]})["periyodik_onay"]["onaylayan_adi"]
+    assert len(_db.raporlar.find_one({"id": r1["id"]})["rapor_tarihi"]) == 10   # imza (onay) tarihi
     assert env["anon"].get(f"{P}/public/{tok}/pdf/{r2['id']}").status_code == 404
     assert env["anon"].get(f"{P}/public/yanlis-token").status_code == 404
     e = env["yon"].post(f"{u}/eposta", json={})

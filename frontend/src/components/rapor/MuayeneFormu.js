@@ -37,7 +37,7 @@ export const LISTE_ALANLARI = {
 };
 
 const METIN_ALANLARI = [
-  'muayene_tarihi', 'kontrol_turu', 'kontrol_standardi', 'kontrol_metodu', 'uretici', 'kanaat',
+  'muayene_tarihi', 'kontrol_baslangic', 'kontrol_bitis', 'kontrol_turu', 'kontrol_standardi', 'kontrol_metodu', 'uretici', 'kanaat',
   'sonraki_kontrol_tarihi', 'yetkili_adi', 'yetkili_unvan', 'yetkili_belge_no',
 ];
 
@@ -55,9 +55,13 @@ export const formdanYukle = (rapor) => ({
 
 /** "Kaydet ve devam et"te bir sonraki ekipmana taşınmayacak (ekipmana özgü) alanlar. */
 export const ekipmanaOzguBos = () => ({
-  uretici: '', kanaat: '', sonraki_kontrol_tarihi: '',
+  uretici: '', kanaat: '', sonraki_kontrol_tarihi: '', kontrol_baslangic: '', kontrol_bitis: '',
   test_degerleri: [], kusurlar: [],
 });
+
+/** Kontrol bitişi başlangıçtan önceyse hata metni (datetime-local değerleri metin olarak karşılaştırılabilir). */
+export const kontrolSuresiHatasi = (f) => (f.kontrol_baslangic && f.kontrol_bitis && f.kontrol_bitis < f.kontrol_baslangic
+  ? 'Periyodik kontrol bitişi başlangıçtan önce olamaz' : null);
 
 /** Kayıttan önce tamamen boş liste satırlarını at. */
 export const bosSatirlariAt = (data) => {

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, model_validator
 from typing import List, Optional
 from datetime import datetime, timezone
 import uuid
@@ -38,6 +38,8 @@ class Kusur(BaseModel):
 
 class FormAlanlari(BaseModel):
     muayene_tarihi: Optional[str] = Field(**_K)
+    kontrol_baslangic: Optional[str] = Field(**_K)   # YYYY-MM-DDTHH:MM (yerel saat)
+    kontrol_bitis: Optional[str] = Field(**_K)
     kontrol_turu: Optional[str] = Field(**_K)        # İlk / Periyodik / Tekrar
     kontrol_standardi: Optional[str] = Field(**_K)
     kontrol_metodu: Optional[str] = Field(**_U)
@@ -51,6 +53,13 @@ class FormAlanlari(BaseModel):
     yetkili_adi: Optional[str] = Field(**_K)
     yetkili_unvan: Optional[str] = Field(**_K)
     yetkili_belge_no: Optional[str] = Field(**_K)
+
+    @model_validator(mode="after")
+    def _kontrol_suresi(self):
+        b, s = self.kontrol_baslangic, self.kontrol_bitis
+        if b and s and s < b:
+            raise ValueError("Periyodik kontrol bitişi başlangıçtan önce olamaz")
+        return self
 
 
 FORM_ALANLARI = set(FormAlanlari.model_fields)
@@ -80,6 +89,7 @@ class Rapor(FormAlanlari):
     periyodik_is_emri_id: Optional[str] = None
     periyodik_durum: Optional[str] = None
     periyodik_onay: Optional[dict] = None   # {onaylayan_adi, onay_tarihi} — PDF 9. bölüm
+    rapor_tarihi: Optional[str] = None      # raporun imzalandığı tarih (YYYY-MM-DD); yalnız sunucu yazar
     fiziki_qr_linki: Optional[str] = None  # Ekipman üzerindeki fiziki karekodun URL'i
     pdf_qr_boyutu: Optional[str] = "orta"  # kucuk / orta / buyuk
     # Teknik özellikler
