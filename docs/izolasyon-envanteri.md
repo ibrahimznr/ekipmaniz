@@ -1,6 +1,6 @@
 # Firma izolasyonu — uç nokta envanteri
 
-Son güncelleme: 2026-12-10 (metraj saha takibi uçları eklendi — `tests/test_metraj_saha.py`; metraj "Projeden hesapla" M4 hesap/aktarma uçları eklendi — `tests/test_metraj_hesap.py`; metraj "Projeden hesapla" okuma uçları eklendi — çapraz-firma testleri `tests/test_metraj_proje.py`; metraj proje özeti, Excel/PDF ve Excel'den geri yükleme eklendi; metraj listeleri/kalemleri/düzeltme geçmişi eklendi, eski cetvel yazma uçları kapatıldı; çapraz-firma testleri `tests/test_metraj_liste.py`, `tests/test_isolation_matrix.py`). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
+Son güncelleme: 2026-12-11 (ekstralar paylaşım linki ve giriş ekranı uçları eklendi — `tests/test_ekstralar.py`; metraj saha takibi uçları eklendi — `tests/test_metraj_saha.py`; metraj "Projeden hesapla" M4 hesap/aktarma uçları eklendi — `tests/test_metraj_hesap.py`; metraj "Projeden hesapla" okuma uçları eklendi — çapraz-firma testleri `tests/test_metraj_proje.py`; metraj proje özeti, Excel/PDF ve Excel'den geri yükleme eklendi; metraj listeleri/kalemleri/düzeltme geçmişi eklendi, eski cetvel yazma uçları kapatıldı; çapraz-firma testleri `tests/test_metraj_liste.py`, `tests/test_isolation_matrix.py`). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
 sınıflandırıldı. Kural seti: CLAUDE.md → "Kalıcı kurallar" madde 1.
 
 Sütunlar:
@@ -320,6 +320,17 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | metraj_saha | `/api/metraj/saha-karsilastirma` | GET | ✔ | ✔ | – | ✅ | – | `scoped_proje`; listeler, kalemler, sevkiyatlar, imalat `apply_firma_scope` |
 | metraj_saha | `/api/metraj/kalemler/{kalem_id}/benzerler` | GET | ✔ | ✔ | – | ✅ | – | kalem/liste scope'lu; aday listeler `apply_firma_scope` |
 | metraj_saha | `/api/metraj/kalemler/{kalem_id}/benzerlere-uygula` | POST | ✔ | ✔ | ✔ | ✅ | – | yalnız scope'lu adaylar; her kalem M1 `duzelt` (metraj_onay_create, `require_write_firma`) |
+| ekstralar | `/api/ekstralar/paylasimlar` | GET | ✔ | – | – | ✅ | – | yalnızca platform admin; firma verisi yok |
+| ekstralar | `/api/ekstralar/paylasimlar` | POST | ✔ | – | – | ✅ | – | yalnızca platform admin; link kelime havuzu sahibi olarak oluşturanı saklar |
+| ekstralar | `/api/ekstralar/paylasimlar/{uygulama}` | DELETE | ✔ | – | – | ✅ | – | yalnızca platform admin |
+| ekstralar | `/api/ekstralar/giris-ekrani` | PUT | ✔ | – | – | ✅ | – | yalnızca platform admin |
+| ekstralar | `/api/ekstralar/public/giris-ekrani` | GET | – | – | – | ✅ | – | anonim; yalnızca açık uygulama kodları; IP hız sınırı |
+| ekstralar | `/api/ekstralar/public/erisim` | GET | – | – | – | ✅ | – | anonim; geçerli link token'ı ya da giriş ekranında açık uygulama |
+| ekstralar | `/api/ekstralar/public/kelime/kelimeler` | GET | – | – | – | ✅ | – | anonim; yalnız linkin/ayarın kelime sahibi; salt-okunur alanlar (user_id, istatistik yok) |
+| ekstralar | `/api/ekstralar/public/kelime/arama` | GET | – | – | – | ✅ | – | anonim; aynı sahip; salt-okunur |
+| ekstralar | `/api/ekstralar/public/kelime/quiz` | GET | – | – | – | ✅ | – | anonim; doğru cevap gönderilmez |
+| ekstralar | `/api/ekstralar/public/kelime/quiz/kontrol` | POST | – | – | – | ✅ | – | anonim; sahibin istatistiklerine yazmaz |
+| ekstralar | `/api/ekstralar/public/kelime/pratik` | POST | – | – | – | ✅ | – | anonim; veritabanına yazmaz |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}` | DELETE | ✔ | ✔ | ✔ | ✅ | ✔ | yalnız taslak listede, düzeltmesiz kalem |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}/duzelt` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | `metraj_onay_create`; sebep zorunlu; `metraj_duzeltmeleri`'ne yalnız ekleme |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}/geri-al` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | `metraj_onay_create`; geçmişe yeni kayıt |

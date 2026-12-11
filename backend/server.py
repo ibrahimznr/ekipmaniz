@@ -55,6 +55,7 @@ from routers import (
     metraj_proje_router,
     metraj_hesap_router,
     metraj_saha_router,
+    ekstralar_router,
     gdraft_router,
     duyurular_router,
     qr_router,
@@ -122,6 +123,7 @@ api_router.include_router(metraj_liste_router)
 api_router.include_router(metraj_proje_router)
 api_router.include_router(metraj_hesap_router)
 api_router.include_router(metraj_saha_router)
+api_router.include_router(ekstralar_router)
 api_router.include_router(metraj_router)
 api_router.include_router(gdraft_router)
 api_router.include_router(duyurular_router)
@@ -211,6 +213,8 @@ async def startup_db():
         await db.metraj_proje_okumalari.create_index("id", unique=True)
         await db.metraj_proje_okumalari.create_index([("liste_id", 1), ("revizyon_no", -1)])
         await db.metraj_proje_hesaplari.create_index([("okuma_id", 1), ("firma_adi", 1)], unique=True)
+        await db.ekstra_paylasimlar.create_index("token", unique=True)
+        await db.ekstra_paylasimlar.create_index([("uygulama", 1), ("aktif", 1)])
         await db.metraj_proje_hesaplari.create_index([("liste_id", 1), ("revizyon_no", -1)])
         await db.metraj_esleme_sablonlari.create_index([("firma_adi", 1), ("proje_id", 1)], unique=True)
         n = await bekleyenleri_baslat(db)
