@@ -41,7 +41,7 @@ export default function PeriyodikPublicPage() {
             <section className="rounded-xl border bg-white p-4">
               <h1 className="text-lg font-bold text-gray-900">{veri.proje_adi}</h1>
               <p className="text-sm text-gray-600">
-                {[veri.musteri_adi, veri.firma_adi && `Muayene: ${veri.firma_adi}`, veri.tarih && `Tarih: ${tarih(veri.tarih)}`, veri.is_emri_no].filter(Boolean).join(' · ')}
+                {[veri.isyeri_unvani, veri.musteri_adi, veri.firma_adi && `Muayene: ${veri.firma_adi}`, veri.tarih && `Tarih: ${tarih(veri.tarih)}`, veri.is_emri_no].filter(Boolean).join(' · ')}
               </p>
             </section>
             {veri.raporlar.length === 0 ? (

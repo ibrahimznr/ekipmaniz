@@ -65,6 +65,11 @@ class IsEmriGirdi(BaseModel):
     musteri_eposta: Optional[str] = Field(default=None, max_length=200)
     sehir: Optional[str] = Field(default=None, max_length=100)
     aciklama: Optional[str] = Field(default=None, max_length=2000)
+    # İşyeri bilgileri
+    isyeri_unvani: Optional[str] = Field(default=None, max_length=300)
+    isyeri_adresi: Optional[str] = Field(default=None, max_length=1000)
+    sgk_sicil_no: Optional[str] = Field(default=None, max_length=50)
+    isg_katip_sozlesme_id: Optional[str] = Field(default=None, max_length=50)
 
 
 class SebepGirdi(BaseModel):
@@ -188,6 +193,9 @@ async def is_emri_olustur(g: IsEmriGirdi, user: dict = Depends(get_current_user)
         date.fromisoformat(g.tarih)
     except ValueError:
         raise HTTPException(422, "Tarih YYYY-AA-GG biçiminde olmalı")
+    sgk = re.sub(r"[\s.\-]", "", g.sgk_sicil_no or "")
+    if sgk and not sgk.isdigit():
+        raise HTTPException(422, "SGK sicil numarası yalnız rakamlardan oluşmalı")
     if g.musteri_eposta and not EPOSTA_RE.match(g.musteri_eposta.strip()):
         raise HTTPException(422, "Müşteri e-posta adresi geçersiz")
     p = await db.users.find_one({"id": g.personel_id}, {"_id": 0, "id": 1, "ad": 1, "soyad": 1, "username": 1,
@@ -202,6 +210,8 @@ async def is_emri_olustur(g: IsEmriGirdi, user: dict = Depends(get_current_user)
         "musteri_adi": (g.musteri_adi or "").strip() or None,
         "musteri_eposta": (g.musteri_eposta or "").strip() or None,
         "aciklama": (g.aciklama or "").strip() or None,
+        **{k: (getattr(g, k) or "").strip() or None
+           for k in ("isyeri_unvani", "isyeri_adresi", "sgk_sicil_no", "isg_katip_sozlesme_id")},
         "personel_id": p["id"], "personel_adi": _ad(p), "durum": "Atandi", "red_sebebi": None,
         "olusturan_id": user.get("id"), "olusturan_adi": _ad(user),
         "paylasim": None, "gonderimler": [], "created_at": _simdi(), "updated_at": _simdi(),
@@ -467,6 +477,7 @@ async def public_is_emri(token: str, request: Request):
     for r in raporlar:
         r["onay_tarihi"] = onay.get(r["id"])
     return {"is_emri_no": ie["is_emri_no"], "proje_adi": ie.get("proje_adi"), "musteri_adi": ie.get("musteri_adi"),
+            "isyeri_unvani": ie.get("isyeri_unvani"),
             "firma_adi": ie.get("firma_adi"), "tarih": ie.get("tarih"),
             "raporlar": sorted(raporlar, key=lambda r: r.get("rapor_no") or "")}
 

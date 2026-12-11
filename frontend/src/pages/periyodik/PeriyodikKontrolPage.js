@@ -80,18 +80,19 @@ function IsEmriKarti({ ie, onAc }) {
 }
 
 const bosHizmet = () => ({ kategori: '', alt_kategori: '', adet: 1 });
+const ISYERI_BOS = { isyeri_unvani: '', isyeri_adresi: '', sgk_sicil_no: '', isg_katip_sozlesme_id: '' };
 
 function YeniIsEmri({ acik, onKapat, onOlustu }) {
   const [projeler, setProjeler] = useState([]);
   const [kategoriler, setKategoriler] = useState([]);
   const [personel, setPersonel] = useState([]);
-  const [f, setF] = useState({ proje_id: '', tarih: BUGUN(), personel_id: '', musteri_adi: '', musteri_eposta: '', aciklama: '' });
+  const [f, setF] = useState({ proje_id: '', tarih: BUGUN(), personel_id: '', musteri_adi: '', musteri_eposta: '', aciklama: '', ...ISYERI_BOS });
   const [hizmetler, setHizmetler] = useState([bosHizmet()]);
   const [kaydediliyor, setKaydediliyor] = useState(false);
 
   useEffect(() => {
     if (!acik) return;
-    setF({ proje_id: '', tarih: BUGUN(), personel_id: '', musteri_adi: '', musteri_eposta: '', aciklama: '' });
+    setF({ proje_id: '', tarih: BUGUN(), personel_id: '', musteri_adi: '', musteri_eposta: '', aciklama: '', ...ISYERI_BOS });
     setHizmetler([bosHizmet()]);
     cachedGet('/api/projeler').then(({ data }) => setProjeler(Array.isArray(data) ? data : [])).catch(() => {});
     cachedGet('/api/kategoriler').then(({ data }) => setKategoriler(Array.isArray(data) ? data : [])).catch(() => {});
@@ -122,6 +123,7 @@ function YeniIsEmri({ acik, onKapat, onOlustu }) {
       const { data } = await api.post('/periyodik/is-emirleri', {
         ...f, hizmetler: hz,
         musteri_adi: f.musteri_adi || null, musteri_eposta: f.musteri_eposta || null, aciklama: f.aciklama || null,
+        ...Object.fromEntries(Object.keys(ISYERI_BOS).map((k) => [k, f[k].trim() || null])),
       });
       toast.success(`${data.is_emri_no} oluşturuldu ve ${data.personel_adi} kişisine atandı`);
       onOlustu(data);
@@ -157,6 +159,24 @@ function YeniIsEmri({ acik, onKapat, onOlustu }) {
               <Input type="email" className={GIRDI} value={f.musteri_eposta} maxLength={200} onChange={(e) => setF({ ...f, musteri_eposta: e.target.value })} />
             </label>
           </div>
+
+          <fieldset className="rounded-lg border p-3" data-testid="pk-isyeri">
+            <legend className="px-1 text-sm font-semibold">İşyeri bilgileri</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm font-medium sm:col-span-2">İşyeri Unvanı
+                <Input className={GIRDI} value={f.isyeri_unvani} maxLength={300} onChange={(e) => setF({ ...f, isyeri_unvani: e.target.value })} data-testid="pk-isyeri-unvani" />
+              </label>
+              <label className="block text-sm font-medium sm:col-span-2">İşyerinin Adresi
+                <Textarea rows={2} value={f.isyeri_adresi} maxLength={1000} onChange={(e) => setF({ ...f, isyeri_adresi: e.target.value })} data-testid="pk-isyeri-adresi" />
+              </label>
+              <label className="block text-sm font-medium">SGK Sicil Numarası
+                <Input className={GIRDI} inputMode="numeric" value={f.sgk_sicil_no} maxLength={50} onChange={(e) => setF({ ...f, sgk_sicil_no: e.target.value })} data-testid="pk-sgk-sicil" />
+              </label>
+              <label className="block text-sm font-medium">İSG Katip Sözleşme ID
+                <Input className={GIRDI} value={f.isg_katip_sozlesme_id} maxLength={50} onChange={(e) => setF({ ...f, isg_katip_sozlesme_id: e.target.value })} data-testid="pk-isg-katip" />
+              </label>
+            </div>
+          </fieldset>
 
           <fieldset className="rounded-lg border p-3">
             <legend className="px-1 text-sm font-semibold">Muayene hizmetleri (ekipman) *</legend>

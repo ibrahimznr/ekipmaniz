@@ -105,6 +105,8 @@ def _is_emri(env):
     return _ok(env["yon"].post(f"{P}/is-emirleri", json={
         "proje_id": env["pa"], "tarih": "2026-12-15", "personel_id": env["per_id"],
         "musteri_adi": "Müşteri A", "musteri_eposta": "musteri@example.com",
+        "isyeri_unvani": "Örnek İnşaat A.Ş.", "isyeri_adresi": "Örnek Mah. 1. Sok. No:1 Adana",
+        "sgk_sicil_no": "1234567890123456789012345", "isg_katip_sozlesme_id": "KTP-0001",
         "hizmetler": [{"kategori": "Kaldırma ve İletme Ekipmanları", "alt_kategori": "Krenler / Kule Vinç", "adet": 2}],
     }), "iş emri")
 
@@ -123,6 +125,10 @@ def test_yetki_ve_firma_izolasyonu(env):
     assert env["z"].post(f"{P}/is-emirleri", json=govde).status_code in (403, 404)
     ie = _is_emri(env)
     assert ie["firma_adi"] == FA and ie["durum"] == "Atandi" and ie["is_emri_no"].startswith("IE-")
+    d = _ok(env["yon"].get(f"{P}/is-emirleri/{ie['id']}"), "detay")
+    assert (d["isyeri_unvani"], d["sgk_sicil_no"], d["isg_katip_sozlesme_id"]) == (
+        "Örnek İnşaat A.Ş.", "1234567890123456789012345", "KTP-0001")
+    assert env["yon"].post(f"{P}/is-emirleri", json={**govde, "sgk_sicil_no": "12AB"}).status_code == 422
     # diğer firma / firmasız göremez
     assert env["b"].get(f"{P}/is-emirleri/{ie['id']}").status_code == 404
     assert env["z"].get(f"{P}/is-emirleri/{ie['id']}").status_code == 404

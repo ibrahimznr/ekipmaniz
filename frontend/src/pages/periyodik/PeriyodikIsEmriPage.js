@@ -234,6 +234,10 @@ export default function PeriyodikIsEmriPage() {
           <Bilgi etiket="Müşteri">{[ie.musteri_adi, ie.musteri_eposta].filter(Boolean).join(' · ')}</Bilgi>
           <Bilgi etiket="Muayene tarihi">{tarih(ie.tarih)}</Bilgi>
           <Bilgi etiket="Muayene personeli">{ie.personel_adi}</Bilgi>
+          <div className="col-span-2"><Bilgi etiket="İşyeri unvanı">{ie.isyeri_unvani}</Bilgi></div>
+          <Bilgi etiket="SGK sicil numarası">{ie.sgk_sicil_no}</Bilgi>
+          <Bilgi etiket="İSG Katip sözleşme ID">{ie.isg_katip_sozlesme_id}</Bilgi>
+          <div className="col-span-2 md:col-span-4"><Bilgi etiket="İşyerinin adresi">{ie.isyeri_adresi}</Bilgi></div>
           <div className="col-span-2 md:col-span-4">
             <div className="text-xs text-gray-500">Muayene hizmetleri</div>
             <ul className="mt-1 flex flex-wrap gap-2">
