@@ -26,6 +26,22 @@ import { enqueueOp } from '@/services/offlineDB';
 import { refreshPendingCount } from '@/services/syncEngine';
 import DragDropImageUpload from './DragDropImageUpload';
 import { QRScanInput } from './QRScanInput';
+import {
+  Alan, Bolum, KONTROL_TURLERI, KRITER_SONUCLARI, KUSUR_DERECELERI, ListeEditor, ORNEK_KRITERLER,
+  bosSatirlariAt, ekipmanaOzguBos, formBos, formdanYukle,
+} from './rapor/MuayeneFormu';
+
+// 2.2 Tespit edilen: halat / zincir / kanca / sapan alanları [alan, etiket, örnek, sayısal]
+const TESPIT_HALAT = [
+  ['halat_capi', 'Halat Çapı (mm)', '12', true], ['zincir_bakla_capi', 'Zincir Bakla Çapı (mm)', '10', true],
+  ['zincir_bakla_ic_genislik', 'Zincir Bakla İç Genişliği (mm)', '14', true], ['zincir_bakla_ic_uzunluk', 'Zincir Bakla İç Uzunluğu (mm)', '35', true],
+  ['kanca_tipi', 'Kanca Tipi', 'C kanca / S kanca / Emniyet kancası', false], ['kanca_sapi', 'Kanca Sapı (mm)', '25', true],
+  ['kanca_agiz_acikligi', 'Kanca Ağız Açıklığı (mm)', '20', true], ['kanca_capi', 'Kanca Çapı (mm)', '18', true],
+  ['kanca_s_kalinligi', 'Kanca S Kalınlığı (mm)', '8', true], ['kanca_et_kalinligi', 'Kanca Et Kalınlığı (mm)', '10', true],
+  ['zincir_sapan_uzunlugu', 'Zincir Sapan Uzunluğu (mm)', '2000', true], ['zincir_sapan_kapasite', 'Zincir Sapan Kapasite (kg)', '2500', true],
+  ['bez_sapan_uzunlugu', 'Bez Sapan Uzunluğu (mm)', '2500', true], ['bez_sapan_kapasite', 'Bez Sapan Kapasite (kg)', '1000', true],
+  ['bez_sapan_emniyet_faktoru', 'Bez Sapan Emniyet Faktörü', '7:1', false],
+];
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -81,6 +97,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
     bez_sapan_uzunlugu: '',
     bez_sapan_kapasite: '',
     bez_sapan_emniyet_faktoru: '',
+    ...formBos(),
   });
 
   useEffect(() => {
@@ -129,6 +146,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
         bez_sapan_uzunlugu: rapor.bez_sapan_uzunlugu || '',
         bez_sapan_kapasite: rapor.bez_sapan_kapasite || '',
         bez_sapan_emniyet_faktoru: rapor.bez_sapan_emniyet_faktoru || '',
+        ...formdanYukle(rapor),
       });
       
       // Load alt kategoriler if kategori exists
@@ -145,6 +163,15 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
   useEffect(() => {
     if (open && !rapor && baslangic) setFormData((prev) => ({ ...prev, ...baslangic }));
   }, [open, rapor, baslangic]);
+
+  // 9. bölüm: yeni muayenede yetkili kişi varsayılan olarak giriş yapan kullanıcı
+  useEffect(() => {
+    if (!open || rapor) return;
+    let u = {};
+    try { u = JSON.parse(localStorage.getItem('user') || '{}'); } catch { u = {}; }
+    const ad = [u.ad, u.soyad].filter(Boolean).join(' ') || u.username || '';
+    if (ad) setFormData((prev) => (prev.yetkili_adi ? prev : { ...prev, yetkili_adi: ad }));
+  }, [open, rapor]);
 
   // Önceden doldurulan kategorinin ekipman türleri, kategori listesi gelince gösterilir
   useEffect(() => {
@@ -300,7 +327,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
         const result = await offlineAwareRequest({
           method: 'PUT',
           url: `/raporlar/${rapor.id}`,
-          data: { ...formData, id: rapor.id },
+          data: { ...bosSatirlariAt(formData), id: rapor.id },
           entity: 'raporlar',
           action: 'update',
           base_updated_at: rapor.updated_at || null,
@@ -311,7 +338,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
         else toast.success('Rapor güncellendi');
       } else {
         // Create — client-side UUID her zaman
-        const { rapor_no: _rn, ...createPayload } = formData;
+        const { rapor_no: _rn, ...createPayload } = bosSatirlariAt(formData);
         const clientId = (typeof crypto !== 'undefined' && crypto.randomUUID)
           ? crypto.randomUUID() : `local-${Date.now()}`;
         const payload = { ...createPayload, id: clientId, rapor_no: `OFFLINE-${clientId.slice(0, 8)}` };
@@ -419,7 +446,8 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
       zincir_sapan_kapasite: '',
       bez_sapan_uzunlugu: '',
       bez_sapan_kapasite: '',
-      bez_sapan_emniyet_faktoru: ''
+      bez_sapan_emniyet_faktoru: '',
+      ...ekipmanaOzguBos(),
     }));
     setSelectedImages([]);
     setSelectedImageFiles([]);
@@ -457,7 +485,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
       const token = localStorage.getItem('token');
       
       // Create new report
-      const response = await axios.post(`${API}/raporlar`, formData, {
+      const response = await axios.post(`${API}/raporlar`, bosSatirlariAt(formData), {
         headers: { Authorization: `Bearer ${token}` },
       });
       const raporId = response.data.id;
@@ -583,7 +611,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-semibold text-blue-700 flex items-center gap-2">
                 {isHeaderLocked && <span>🔒</span>}
-                Üst Bilgiler (Proje, Firma, Kategori)
+                1. Genel Bilgiler (Proje, Firma, Kategori)
               </h3>
               {isHeaderLocked && (
                 <Button
@@ -725,314 +753,202 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
             <div className="border-t-2 border-dashed border-blue-300 my-6"></div>
           )}
 
-          {/* ==================== EKIPMAN BİLGİLERİ ==================== */}
+          {/* ==================== MUAYENE FORMU: 9 ANA BAŞLIK ==================== */}
           {(isHeaderLocked || rapor) && (
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold text-gray-800">Ekipman Bilgileri</h3>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Ekipman Adı */}
-                <div className="space-y-2">
-                  <Label htmlFor="ekipman_adi">Ekipman Adı *</Label>
-                  <Input
-                        id="ekipman_adi"
-                    value={formData.ekipman_adi}
-                    onChange={(e) => handleChange('ekipman_adi', e.target.value)}
-                    placeholder="Örn: Forklift, Vinç, İskele"
-                    required
-                    data-testid="ekipman-adi-input"
-                  />
+            <div className="space-y-4" data-testid="muayene-formu">
+              <Bolum no="" testId="bolum-1-muayene" baslik="Muayene Yeri ve Tarihi" aciklama="1. Genel Bilgiler (devam)">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <Alan alan="lokasyon" etiket="Lokasyon" formData={formData} onChange={handleChange} placeholder="Örn: Depo, Şantiye, Kat 2" />
+                  <Alan alan="muayene_tarihi" etiket="Muayene Tarihi" tip="date" formData={formData} onChange={handleChange} />
                 </div>
+              </Bolum>
 
-                {/* Lokasyon */}
-                <div className="space-y-2">
-                  <Label htmlFor="lokasyon">Lokasyon</Label>
-                  <Input
-                    id="lokasyon"
-                    value={formData.lokasyon}
-                    onChange={(e) => handleChange('lokasyon', e.target.value)}
-                    placeholder="Örn: Depo, Şantiye, Kat 2"
-                    data-testid="lokasyon-input"
-                  />
+              <Bolum no="1.1" baslik="Periyodik Kontrol Metodu">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="kontrol_turu">Kontrol Türü</Label>
+                    <Select value={formData.kontrol_turu} onValueChange={(v) => handleChange('kontrol_turu', v)}>
+                      <SelectTrigger id="kontrol_turu" data-testid="kontrol-turu-select"><SelectValue placeholder="Seçin" /></SelectTrigger>
+                      <SelectContent>
+                        {KONTROL_TURLERI.map((k) => <SelectItem key={k} value={k}>{k}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Alan alan="kontrol_standardi" etiket="Uygulanan Standart / Mevzuat" formData={formData} onChange={handleChange} placeholder="Örn: TS EN 12999, İSG Yönetmeliği" />
                 </div>
-
-                {/* Marka/Model */}
                 <div className="space-y-2">
-                  <Label htmlFor="marka_model">Marka/Model</Label>
-                  <Input
-                    id="marka_model"
-                    value={formData.marka_model}
-                onChange={(e) => handleChange('marka_model', e.target.value)}
-                data-testid="marka-model-input"
+                  <Label htmlFor="kontrol_metodu">Metot Açıklaması</Label>
+                  <Textarea id="kontrol_metodu" rows={2} maxLength={4000} value={formData.kontrol_metodu} onChange={(e) => handleChange('kontrol_metodu', e.target.value)}
+                    placeholder="Örn: Gözle muayene, fonksiyon testi ve yük testi" data-testid="kontrol-metodu-input" />
+                </div>
+              </Bolum>
+
+              <Bolum no="2." baslik="Ekipman Bilgileri" aciklama={[formData.kategori, formData.alt_kategori].filter(Boolean).join(' › ') || undefined}>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <Alan alan="ekipman_adi" etiket="Ekipman Adı" required formData={formData} onChange={handleChange} placeholder="Örn: Forklift, Vinç, İskele" />
+                  <div className="space-y-2">
+                    <Label htmlFor="periyot">Periyot</Label>
+                    <Select value={formData.periyot} onValueChange={(value) => handleChange('periyot', value)}>
+                      <SelectTrigger id="periyot" data-testid="periyot-select"><SelectValue placeholder="Periyot seçin" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="3 Aylık">3 Aylık</SelectItem>
+                        <SelectItem value="6 Aylık">6 Aylık</SelectItem>
+                        <SelectItem value="12 Aylık">12 Aylık</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </Bolum>
+
+              <Bolum no="2.1" baslik="Ekipman Etiket Bilgileri">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  <Alan alan="marka_model" etiket="Marka/Model" formData={formData} onChange={handleChange} />
+                  <Alan alan="seri_no" etiket="Seri No" formData={formData} onChange={handleChange} />
+                  <Alan alan="uretici" etiket="Üretici" formData={formData} onChange={handleChange} />
+                  <Alan alan="uretim_yili" etiket="Üretim Yılı" inputMode="numeric" formData={formData} onChange={handleChange} placeholder="2020" />
+                  <Alan alan="kapasite" etiket="Kapasite" formData={formData} onChange={handleChange} placeholder="1000 kg, 500 L" />
+                </div>
+              </Bolum>
+
+              <Bolum no="2.2" baslik="Tespit Edilen Bilgiler" aciklama="Muayenede ölçülen boyutlar; halat, zincir, kanca ve sapan bilgileri yalnız ilgili ekipmanlar için.">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
+                  <Alan alan="kaldirma_yuksekligi" etiket="Kaldırma Yüksekliği" formData={formData} onChange={handleChange} placeholder="3 m, 5.5 m" />
+                  <Alan alan="en_mm" etiket="En (mm)" inputMode="numeric" formData={formData} onChange={handleChange} placeholder="1200" />
+                  <Alan alan="boy_mm" etiket="Boy (mm)" inputMode="numeric" formData={formData} onChange={handleChange} placeholder="2000" />
+                  <Alan alan="yukseklik_mm" etiket="Yükseklik (mm)" inputMode="numeric" formData={formData} onChange={handleChange} placeholder="2200" />
+                </div>
+                <details className="rounded-md border border-dashed border-gray-300 p-3" open={TESPIT_HALAT.some(([a]) => formData[a])}>
+                  <summary className="cursor-pointer text-sm font-medium text-gray-700">Halat / zincir / kanca / sapan</summary>
+                  <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
+                    {TESPIT_HALAT.map(([a, etiket, ph, sayisal]) => (
+                      <Alan key={a} alan={a} etiket={etiket} placeholder={ph} inputMode={sayisal ? 'numeric' : undefined} formData={formData} onChange={handleChange} />
+                    ))}
+                  </div>
+                </details>
+              </Bolum>
+
+              <Bolum no="3." baslik="Test Değerleri">
+                <ListeEditor alan="test_degerleri" deger={formData.test_degerleri} onChange={(v) => handleChange('test_degerleri', v)} ekleEtiketi="Test ekle"
+                  sutunlar={[{ alan: 'ad', etiket: 'Test', genis: true }, { alan: 'deger', etiket: 'Değer' }, { alan: 'birim', etiket: 'Birim' },
+                    { alan: 'sonuc', etiket: 'Sonuç', tip: 'secim', secenekler: KRITER_SONUCLARI }]} />
+              </Bolum>
+
+              <Bolum no="4." baslik="Ölçüm Aletleri Bilgileri">
+                <ListeEditor alan="olcum_aletleri" deger={formData.olcum_aletleri} onChange={(v) => handleChange('olcum_aletleri', v)} ekleEtiketi="Ölçüm aleti ekle"
+                  sutunlar={[{ alan: 'alet', etiket: 'Ölçüm aleti', genis: true }, { alan: 'marka_seri', etiket: 'Marka / seri no' },
+                    { alan: 'kalibrasyon_tarihi', etiket: 'Kalibrasyon tarihi', tip: 'tarih' }, { alan: 'gecerlilik_tarihi', etiket: 'Kalibrasyon geçerliliği', tip: 'tarih' }]} />
+              </Bolum>
+
+              <Bolum no="5." baslik="Muayene Kriterleri ve Testler">
+                <ListeEditor alan="muayene_kriterleri" deger={formData.muayene_kriterleri} onChange={(v) => handleChange('muayene_kriterleri', v)} ekleEtiketi="Kriter ekle"
+                  sutunlar={[{ alan: 'kriter', etiket: 'Kriter', genis: true }, { alan: 'sonuc', etiket: 'Sonuç', tip: 'secim', secenekler: KRITER_SONUCLARI }]} />
+                {(formData.muayene_kriterleri || []).length === 0 && (
+                  <Button type="button" variant="ghost" size="sm" className="text-blue-700" data-testid="ornek-kriterler"
+                    onClick={() => handleChange('muayene_kriterleri', ORNEK_KRITERLER.map((kriter) => ({ kriter, sonuc: '' })))}>
+                    Örnek kriter listesini ekle (düzenlenebilir)
+                  </Button>
+                )}
+              </Bolum>
+
+              <Bolum no="6." baslik="Kusur Açıklamaları">
+                <ListeEditor alan="kusurlar" deger={formData.kusurlar} onChange={(v) => handleChange('kusurlar', v)} ekleEtiketi="Kusur ekle" bosMetin="Kusur yok."
+                  sutunlar={[{ alan: 'aciklama', etiket: 'Kusur', genis: true, uzun: true }, { alan: 'derece', etiket: 'Derece', tip: 'secim', secenekler: KUSUR_DERECELERI },
+                    { alan: 'oneri', etiket: 'Öneri', genis: true, uzun: true }]} />
+              </Bolum>
+
+              <Bolum no="7." baslik="Notlar">
+                <Textarea id="aciklama" value={formData.aciklama} onChange={(e) => handleChange('aciklama', e.target.value)} rows={3} data-testid="aciklama-input" aria-label="Notlar" />
+              </Bolum>
+
+              <Bolum no="8." baslik="Sonuç ve Kanaat">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="uygunluk">Uygunluk Durumu</Label>
+                    <Select value={formData.uygunluk} onValueChange={(value) => handleChange('uygunluk', value)}>
+                      <SelectTrigger id="uygunluk" data-testid="uygunluk-select"><SelectValue placeholder="Seçin" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Uygun">Uygun</SelectItem>
+                        <SelectItem value="Uygun Değil">Uygun Değil</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Alan alan="gecerlilik_tarihi" etiket="Geçerlilik Tarihi" tip="date" formData={formData} onChange={handleChange} />
+                  <Alan alan="sonraki_kontrol_tarihi" etiket="Sonraki Kontrol Tarihi" tip="date" formData={formData} onChange={handleChange} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="kanaat">Kanaat</Label>
+                  <Textarea id="kanaat" rows={2} maxLength={4000} value={formData.kanaat} onChange={(e) => handleChange('kanaat', e.target.value)}
+                    placeholder="Örn: Ekipman kullanıma uygundur." data-testid="kanaat-input" />
+                </div>
+              </Bolum>
+
+              <Bolum no="9." baslik="Periyodik Kontrolleri Yapmaya Yetkili Kişi Bilgileri ve Onay">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <Alan alan="yetkili_adi" etiket="Adı Soyadı" formData={formData} onChange={handleChange} />
+                  <Alan alan="yetkili_unvan" etiket="Unvan / Meslek" formData={formData} onChange={handleChange} placeholder="Örn: Makine Mühendisi" />
+                  <Alan alan="yetkili_belge_no" etiket="Belge / Sicil No" formData={formData} onChange={handleChange} />
+                </div>
+                <p className="rounded-md bg-gray-50 p-2 text-xs text-gray-600" data-testid="onay-bilgisi">
+                  {rapor?.periyodik_onay?.onaylayan_adi
+                    ? `Onaylayan: ${rapor.periyodik_onay.onaylayan_adi} · ${new Date(rapor.periyodik_onay.onay_tarihi).toLocaleDateString('tr-TR')} · E-imza: entegrasyon bekleniyor`
+                    : 'Onay, Periyodik Kontrol Raporu Oluştur akışındaki onay aşamasında eklenir; e-imza entegrasyonu yakında.'}
+                </p>
+              </Bolum>
+
+            {/* Fiziki QR / Link */}
+            <div className="border-t pt-4 space-y-3">
+              <QRScanInput
+                value={formData.fiziki_qr_linki}
+                onChange={(v) => handleChange('fiziki_qr_linki', v)}
+                label="Fiziki Rapor QR Kodu / Linki"
+                helperText="Ekipman üzerindeki fiziki karekodu kamera ile okutun, galeriden yükleyin veya manuel yapıştırın. Yalnızca URL kaydedilir."
+                testIdPrefix="rapor-fiziki-qr"
               />
+  
+              {formData.fiziki_qr_linki && (
+                <div
+                  className="p-3 bg-teal-50 border border-teal-200 rounded-md"
+                  data-testid="rapor-pdf-qr-boyut-container"
+                >
+                  <Label className="text-teal-800 mb-2 block text-sm font-medium">
+                    PDF QR Baskı Boyutu
+                  </Label>
+                  <div className="flex flex-wrap gap-3">
+                    {[
+                      { v: 'kucuk', label: 'Küçük', hint: '2.5 × 2.5 cm — El aletleri' },
+                      { v: 'orta', label: 'Orta', hint: '3.5 × 3.5 cm — Standart' },
+                      { v: 'buyuk', label: 'Büyük', hint: '5.0 × 5.0 cm — Vinç / iskele' },
+                    ].map((opt) => (
+                      <label
+                        key={opt.v}
+                        className={`flex-1 min-w-[140px] cursor-pointer rounded-md border-2 p-2 transition-colors ${
+                          formData.pdf_qr_boyutu === opt.v
+                            ? 'border-teal-600 bg-white shadow-sm'
+                            : 'border-teal-200 bg-white/60 hover:border-teal-400'
+                        }`}
+                        data-testid={`rapor-pdf-qr-boyut-${opt.v}`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name="pdf_qr_boyutu"
+                            value={opt.v}
+                            checked={formData.pdf_qr_boyutu === opt.v}
+                            onChange={() => handleChange('pdf_qr_boyutu', opt.v)}
+                            className="accent-teal-600"
+                          />
+                          <span className="font-semibold text-sm text-gray-800">
+                            {opt.label}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-gray-500 mt-1 ml-6">{opt.hint}</p>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-
-            {/* Seri No */}
-            <div className="space-y-2">
-              <Label htmlFor="seri_no">Seri No</Label>
-              <Input
-                id="seri_no"
-                value={formData.seri_no}
-                onChange={(e) => handleChange('seri_no', e.target.value)}
-                data-testid="seri-no-input"
-              />
-            </div>
-
-            {/* Periyot */}
-            <div className="space-y-2">
-              <Label htmlFor="periyot">Periyot</Label>
-              <Select value={formData.periyot} onValueChange={(value) => handleChange('periyot', value)}>
-                <SelectTrigger data-testid="periyot-select">
-                  <SelectValue placeholder="Periyot seçin" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="3 Aylık">3 Aylık</SelectItem>
-                  <SelectItem value="6 Aylık">6 Aylık</SelectItem>
-                  <SelectItem value="12 Aylık">12 Aylık</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Geçerlilik Tarihi */}
-            <div className="space-y-2">
-              <Label htmlFor="gecerlilik_tarihi">Geçerlilik Tarihi</Label>
-              <Input
-                id="gecerlilik_tarihi"
-                type="date"
-                value={formData.gecerlilik_tarihi}
-                onChange={(e) => handleChange('gecerlilik_tarihi', e.target.value)}
-                data-testid="gecerlilik-tarihi-input"
-              />
-            </div>
-
-            {/* Uygunluk */}
-            <div className="space-y-2">
-              <Label htmlFor="uygunluk">Uygunluk Durumu</Label>
-              <Select value={formData.uygunluk} onValueChange={(value) => handleChange('uygunluk', value)}>
-                <SelectTrigger data-testid="uygunluk-select">
-                  <SelectValue placeholder="Seçin" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Uygun">Uygun</SelectItem>
-                  <SelectItem value="Uygun Değil">Uygun Değil</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          {/* Teknik Özellikler */}
-          <div className="border-t pt-4">
-            <div className="mb-3">
-              <Label className="text-sm font-semibold text-gray-700">Teknik Özellikler</Label>
-              <p className="text-xs text-gray-500 mt-0.5">Ekipmanın üretim ve boyut bilgileri (opsiyonel)</p>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="uretim_yili">Üretim Yılı</Label>
-                <Input
-                  id="uretim_yili"
-                  type="text"
-                  inputMode="numeric"
-                  value={formData.uretim_yili}
-                  onChange={(e) => handleChange('uretim_yili', e.target.value)}
-                  placeholder="2020"
-                  data-testid="uretim-yili-input"
-                />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="kapasite">Kapasite</Label>
-                <Input
-                  id="kapasite"
-                  type="text"
-                  value={formData.kapasite}
-                  onChange={(e) => handleChange('kapasite', e.target.value)}
-                  placeholder="1000 kg, 500 L"
-                  data-testid="kapasite-input"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="kaldirma_yuksekligi">Kaldırma Yüksekliği</Label>
-                <Input
-                  id="kaldirma_yuksekligi"
-                  type="text"
-                  value={formData.kaldirma_yuksekligi}
-                  onChange={(e) => handleChange('kaldirma_yuksekligi', e.target.value)}
-                  placeholder="3 m, 5.5 m"
-                  data-testid="kaldirma-yuksekligi-input"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="en_mm">En (mm)</Label>
-                <Input
-                  id="en_mm"
-                  type="text"
-                  inputMode="numeric"
-                  value={formData.en_mm}
-                  onChange={(e) => handleChange('en_mm', e.target.value)}
-                  placeholder="1200"
-                  data-testid="en-mm-input"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="boy_mm">Boy (mm)</Label>
-                <Input
-                  id="boy_mm"
-                  type="text"
-                  inputMode="numeric"
-                  value={formData.boy_mm}
-                  onChange={(e) => handleChange('boy_mm', e.target.value)}
-                  placeholder="2000"
-                  data-testid="boy-mm-input"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="yukseklik_mm">Yükseklik (mm)</Label>
-                <Input
-                  id="yukseklik_mm"
-                  type="text"
-                  inputMode="numeric"
-                  value={formData.yukseklik_mm}
-                  onChange={(e) => handleChange('yukseklik_mm', e.target.value)}
-                  placeholder="2200"
-                  data-testid="yukseklik-mm-input"
-                />
-              </div>
-            </div>
-
-            {/* Halat / Zincir / Kanca / Sapan */}
-            <div className="mt-4 pt-4 border-t border-dashed border-gray-200">
-              <p className="text-xs text-gray-500 mb-3">Halat, zincir, kanca ve sapan bilgileri (opsiyonel — sadece ilgili ekipmanlar için doldurun).</p>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="halat_capi">Halat Çapı (mm)</Label>
-                  <Input id="halat_capi" type="text" inputMode="numeric" value={formData.halat_capi} onChange={(e) => handleChange('halat_capi', e.target.value)} placeholder="12" data-testid="halat-capi-input" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="zincir_bakla_capi">Zincir Bakla Çapı (mm)</Label>
-                  <Input id="zincir_bakla_capi" type="text" inputMode="numeric" value={formData.zincir_bakla_capi} onChange={(e) => handleChange('zincir_bakla_capi', e.target.value)} placeholder="10" data-testid="zincir-bakla-capi-input" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="zincir_bakla_ic_genislik">Zincir Bakla İç Genişliği (mm)</Label>
-                  <Input id="zincir_bakla_ic_genislik" type="text" inputMode="numeric" value={formData.zincir_bakla_ic_genislik} onChange={(e) => handleChange('zincir_bakla_ic_genislik', e.target.value)} placeholder="14" data-testid="zincir-bakla-ic-genislik-input" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="zincir_bakla_ic_uzunluk">Zincir Bakla İç Uzunluğu (mm)</Label>
-                  <Input id="zincir_bakla_ic_uzunluk" type="text" inputMode="numeric" value={formData.zincir_bakla_ic_uzunluk} onChange={(e) => handleChange('zincir_bakla_ic_uzunluk', e.target.value)} placeholder="35" data-testid="zincir-bakla-ic-uzunluk-input" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="kanca_tipi">Kanca Tipi</Label>
-                  <Input id="kanca_tipi" type="text" value={formData.kanca_tipi} onChange={(e) => handleChange('kanca_tipi', e.target.value)} placeholder="C kanca / S kanca / Emniyet kancası" data-testid="kanca-tipi-input" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="kanca_sapi">Kanca Sapı (mm)</Label>
-                  <Input id="kanca_sapi" type="text" inputMode="numeric" value={formData.kanca_sapi} onChange={(e) => handleChange('kanca_sapi', e.target.value)} placeholder="25" data-testid="kanca-sapi-input" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="kanca_agiz_acikligi">Kanca Ağız Açıklığı (mm)</Label>
-                  <Input id="kanca_agiz_acikligi" type="text" inputMode="numeric" value={formData.kanca_agiz_acikligi} onChange={(e) => handleChange('kanca_agiz_acikligi', e.target.value)} placeholder="20" data-testid="kanca-agiz-acikligi-input" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="kanca_capi">Kanca Çapı (mm)</Label>
-                  <Input id="kanca_capi" type="text" inputMode="numeric" value={formData.kanca_capi} onChange={(e) => handleChange('kanca_capi', e.target.value)} placeholder="18" data-testid="kanca-capi-input" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="kanca_s_kalinligi">Kanca S Kalınlığı (mm)</Label>
-                  <Input id="kanca_s_kalinligi" type="text" inputMode="numeric" value={formData.kanca_s_kalinligi} onChange={(e) => handleChange('kanca_s_kalinligi', e.target.value)} placeholder="8" data-testid="kanca-s-kalinligi-input" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="kanca_et_kalinligi">Kanca Et Kalınlığı (mm)</Label>
-                  <Input id="kanca_et_kalinligi" type="text" inputMode="numeric" value={formData.kanca_et_kalinligi} onChange={(e) => handleChange('kanca_et_kalinligi', e.target.value)} placeholder="10" data-testid="kanca-et-kalinligi-input" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="zincir_sapan_uzunlugu">Zincir Sapan Uzunluğu (mm)</Label>
-                  <Input id="zincir_sapan_uzunlugu" type="text" inputMode="numeric" value={formData.zincir_sapan_uzunlugu} onChange={(e) => handleChange('zincir_sapan_uzunlugu', e.target.value)} placeholder="2000" data-testid="zincir-sapan-uzunlugu-input" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="zincir_sapan_kapasite">Zincir Sapan Kapasite (kg)</Label>
-                  <Input id="zincir_sapan_kapasite" type="text" inputMode="numeric" value={formData.zincir_sapan_kapasite} onChange={(e) => handleChange('zincir_sapan_kapasite', e.target.value)} placeholder="2500" data-testid="zincir-sapan-kapasite-input" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="bez_sapan_uzunlugu">Bez Sapan Uzunluğu (mm)</Label>
-                  <Input id="bez_sapan_uzunlugu" type="text" inputMode="numeric" value={formData.bez_sapan_uzunlugu} onChange={(e) => handleChange('bez_sapan_uzunlugu', e.target.value)} placeholder="2500" data-testid="bez-sapan-uzunlugu-input" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="bez_sapan_kapasite">Bez Sapan Kapasite (kg)</Label>
-                  <Input id="bez_sapan_kapasite" type="text" inputMode="numeric" value={formData.bez_sapan_kapasite} onChange={(e) => handleChange('bez_sapan_kapasite', e.target.value)} placeholder="1000" data-testid="bez-sapan-kapasite-input" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="bez_sapan_emniyet_faktoru">Bez Sapan Emniyet Faktörü</Label>
-                  <Input id="bez_sapan_emniyet_faktoru" type="text" value={formData.bez_sapan_emniyet_faktoru} onChange={(e) => handleChange('bez_sapan_emniyet_faktoru', e.target.value)} placeholder="7:1" data-testid="bez-sapan-emniyet-faktoru-input" />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Açıklama */}
-          <div className="space-y-2">
-            <Label htmlFor="aciklama">Açıklama</Label>
-            <Textarea
-              id="aciklama"
-              value={formData.aciklama}
-              onChange={(e) => handleChange('aciklama', e.target.value)}
-              rows={3}
-              data-testid="aciklama-input"
-            />
-          </div>
-
-          {/* Fiziki QR / Link */}
-          <div className="border-t pt-4 space-y-3">
-            <QRScanInput
-              value={formData.fiziki_qr_linki}
-              onChange={(v) => handleChange('fiziki_qr_linki', v)}
-              label="Fiziki Rapor QR Kodu / Linki"
-              helperText="Ekipman üzerindeki fiziki karekodu kamera ile okutun, galeriden yükleyin veya manuel yapıştırın. Yalnızca URL kaydedilir."
-              testIdPrefix="rapor-fiziki-qr"
-            />
-
-            {formData.fiziki_qr_linki && (
-              <div
-                className="p-3 bg-teal-50 border border-teal-200 rounded-md"
-                data-testid="rapor-pdf-qr-boyut-container"
-              >
-                <Label className="text-teal-800 mb-2 block text-sm font-medium">
-                  PDF QR Baskı Boyutu
-                </Label>
-                <div className="flex flex-wrap gap-3">
-                  {[
-                    { v: 'kucuk', label: 'Küçük', hint: '2.5 × 2.5 cm — El aletleri' },
-                    { v: 'orta', label: 'Orta', hint: '3.5 × 3.5 cm — Standart' },
-                    { v: 'buyuk', label: 'Büyük', hint: '5.0 × 5.0 cm — Vinç / iskele' },
-                  ].map((opt) => (
-                    <label
-                      key={opt.v}
-                      className={`flex-1 min-w-[140px] cursor-pointer rounded-md border-2 p-2 transition-colors ${
-                        formData.pdf_qr_boyutu === opt.v
-                          ? 'border-teal-600 bg-white shadow-sm'
-                          : 'border-teal-200 bg-white/60 hover:border-teal-400'
-                      }`}
-                      data-testid={`rapor-pdf-qr-boyut-${opt.v}`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          name="pdf_qr_boyutu"
-                          value={opt.v}
-                          checked={formData.pdf_qr_boyutu === opt.v}
-                          onChange={() => handleChange('pdf_qr_boyutu', opt.v)}
-                          className="accent-teal-600"
-                        />
-                        <span className="font-semibold text-sm text-gray-800">
-                          {opt.label}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-gray-500 mt-1 ml-6">{opt.hint}</p>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-            </div>
           )}
 
           {/* Medya Dosyaları - Only when header is locked */}
