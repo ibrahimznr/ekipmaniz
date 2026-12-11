@@ -83,6 +83,7 @@ import PublicRaporView from '@/pages/PublicRaporView';
 import YasalMetinPage from '@/pages/YasalMetinPage';
 import YasalOnayPage from '@/pages/YasalOnayPage';
 import YetkiliBilgileriPage from '@/pages/YetkiliBilgileriPage';
+import MusteriPortalPage from '@/pages/portal/MusteriPortalPage';
 import YasalMetinlerAdminPage from '@/pages/YasalMetinlerAdminPage';
 import KvkkBasvuruPage, { KvkkBasvuruDogrulaPage } from '@/pages/KvkkBasvuruPage';
 import KvkkBasvurulariAdminPage from '@/pages/KvkkBasvurulariAdminPage';
@@ -197,6 +198,8 @@ function App() {
             <Route path="/ekstra/:uygulama" element={<EkstraPublicPage />} />
             {/* Periyodik kontrol: müşteriye gönderilen, giriş gerektirmeyen rapor linki */}
             <Route path="/pk/:token" element={<PeriyodikPublicPage />} />
+            {/* Müşteri (firma) portalı: ana uygulamadan ayrı giriş (routers/portal.py) */}
+            <Route path="/portal/:token" element={<MusteriPortalPage />} />
             <Route path="/" element={<DashboardRoute />} />
             <Route
               path="/raporlar"

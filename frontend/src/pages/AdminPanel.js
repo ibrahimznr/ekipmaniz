@@ -37,6 +37,7 @@ import Layout from '@/components/Layout';
 import FirmaSelect from '@/components/admin/FirmaSelect';
 import KullaniciIslemDialog from '@/components/admin/KullaniciIslemDialog';
 import RolYonetimi from '@/components/admin/RolYonetimi';
+import MusteriPortali from '@/components/admin/MusteriPortali';
 import KvkkOnaylariDialog from '@/components/yasal/KvkkOnaylariDialog';
 import api from '@/utils/api';
 import { toast } from 'sonner';
@@ -1101,6 +1102,7 @@ const AdminPanel = () => {
                 {activeSection ? (
                   activeSection === 'users' ? 'Kullanıcı Yönetimi' :
                   activeSection === 'roller' ? 'Rol Yönetimi' :
+                  activeSection === 'portal' ? 'Müşteri Portalı' :
                     activeSection === 'kategoriler' ? 'Kategori Yönetimi' :
                       activeSection === 'projeler' ? 'Proje Yönetimi' :
                         activeSection === 'bilesen-adlari' ? 'İskele Bileşen Adları Yönetimi' :
@@ -1128,6 +1130,28 @@ const AdminPanel = () => {
                     <div>
                       <h3 className="font-semibold text-gray-800 text-lg">Kullanıcılar</h3>
                       <p className="text-sm text-gray-500">{users.length} kullanıcı</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-5 w-5 text-gray-400" />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Müşteri Portalı Card */}
+            <Card
+              className="cursor-pointer hover:shadow-lg transition-all duration-200 border-l-4 border-l-cyan-600 hover:border-l-cyan-700"
+              onClick={() => setActiveSection('portal')}
+              data-testid="admin-portal-kart"
+            >
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-600 to-teal-600 flex items-center justify-center shadow-md">
+                      <Building2 className="h-6 w-6 text-white" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-gray-800 text-lg">Müşteri Portalı</h3>
+                      <p className="text-sm text-gray-500">Firma linkleri ve hesapları</p>
                     </div>
                   </div>
                   <ChevronRight className="h-5 w-5 text-gray-400" />
@@ -1329,6 +1353,11 @@ const AdminPanel = () => {
               </CardContent>
             </Card>
           </div>
+        )}
+
+        {/* Müşteri Portalı Section */}
+        {activeSection === 'portal' && (
+          <MusteriPortali />
         )}
 
         {/* Roller Section */}
