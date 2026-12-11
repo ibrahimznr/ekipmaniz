@@ -3,13 +3,14 @@
  * SyncEngine subscribe() ile canlı takip eder.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { WifiOff, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { subscribe, triggerSync } from '@/services/syncEngine';
 
 const OfflineBanner = () => {
   const [state, setState] = useState({ online: true, syncing: false, pendingCount: 0, lastError: null });
   const [justSynced, setJustSynced] = useState(false);
+  const kutu = useRef(null);
 
   useEffect(() => {
     let prevSyncing = false;
@@ -25,15 +26,26 @@ const OfflineBanner = () => {
     return unsub;
   }, []);
 
-  // Hiçbir şey gösterme durumları: online + pending 0 + sync değil + justSynced değil
-  if (state.online && !state.syncing && state.pendingCount === 0 && !justSynced && !state.lastError) {
-    return null;
-  }
+  // Hiçbir şey gösterme durumları: online + pending 0 + sync değil + justSynced değil;
+  // Login/register sayfalarında da gizli — kullanıcı henüz yok
+  const gizli = (state.online && !state.syncing && state.pendingCount === 0 && !justSynced && !state.lastError)
+    || (typeof window !== 'undefined' && !localStorage.getItem('token'));
 
-  // Login/register sayfalarında banner'ı gizle — kullanıcı henüz yok
-  if (typeof window !== 'undefined' && !localStorage.getItem('token')) {
-    return null;
-  }
+  // Çubuk görünürken yüksekliğini --cevrimdisi-yuk'a yaz: sayfa (body, sabit başlıklar, kenar çubuğu)
+  // bu kadar aşağı itilir; çubuk içeriğin üstüne binmez (index.css)
+  useLayoutEffect(() => {
+    const kok = document.documentElement;
+    const el = kutu.current;
+    if (gizli || !el) { kok.style.setProperty('--cevrimdisi-yuk', '0px'); return undefined; }
+    const yaz = () => kok.style.setProperty('--cevrimdisi-yuk', `${el.offsetHeight}px`);
+    yaz();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(yaz) : null;
+    ro?.observe(el);
+    window.addEventListener('resize', yaz);
+    return () => { ro?.disconnect(); window.removeEventListener('resize', yaz); kok.style.setProperty('--cevrimdisi-yuk', '0px'); };
+  }, [gizli]);
+
+  if (gizli) return null;
 
   let bg, icon, message, action;
   if (!state.online) {
@@ -102,6 +114,7 @@ const OfflineBanner = () => {
 
   return (
     <div
+      ref={kutu}
       className={`fixed top-0 left-0 right-0 z-[60] ${bg} text-white text-sm shadow-md`}
       data-testid="offline-banner"
     >

@@ -401,7 +401,7 @@ const Layout = ({ children }) => {
 
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden md:flex flex-col bg-white shadow-xl border-r border-gray-200 fixed left-0 top-0 h-full z-40 transition-all duration-300 ${sidebarOpen ? 'w-64' : 'w-20'
+        className={`hidden md:flex flex-col bg-white shadow-xl border-r border-gray-200 fixed left-0 top-[var(--cevrimdisi-yuk)] bottom-0 z-40 transition-all duration-300 ${sidebarOpen ? 'w-64' : 'w-20'
           }`}
       >
         {/* Logo Section - YouTube style: hamburger + logo + name (stable DOM structure) */}
@@ -698,7 +698,7 @@ const Layout = ({ children }) => {
       </aside>
 
       {/* Mobile Header */}
-      <header className="md:hidden bg-white shadow-md border-b border-gray-200 fixed top-0 left-0 right-0 z-50 pt-safe-ust">
+      <header className="md:hidden bg-white shadow-md border-b border-gray-200 fixed top-[var(--cevrimdisi-yuk)] left-0 right-0 z-50 pt-safe-ust">
         <div className="flex items-center h-14 pl-2 pr-1 gap-1">
           <button
             type="button"
@@ -765,7 +765,7 @@ const Layout = ({ children }) => {
 
         {/* Mobil yan menü: üst çubuğun altından ekranın dibine kadar, kendi içinde kayar */}
         {mobileMenuOpen && (
-          <div className="fixed left-0 right-0 bottom-0 top-[calc(3.5rem+var(--safe-ust))] overflow-y-auto overscroll-contain bg-white border-t border-gray-100 shadow-lg pb-safe-alt" data-testid="mobile-menu-panel">
+          <div className="fixed left-0 right-0 bottom-0 top-[calc(3.5rem+var(--safe-ust)+var(--cevrimdisi-yuk))] overflow-y-auto overscroll-contain bg-white border-t border-gray-100 shadow-lg pb-safe-alt" data-testid="mobile-menu-panel">
             <div className="px-3 py-3 space-y-1">
               {/* User Info */}
               <div className="flex items-center gap-3 px-3 py-2 mb-2 bg-gray-50 rounded-lg">
@@ -957,7 +957,7 @@ const Layout = ({ children }) => {
       <main className={`flex-1 min-w-0 transition-all duration-300 main-mobile-bottom-safe ${sidebarOpen ? 'md:ml-64' : 'md:ml-20'} mt-[calc(3.5rem+var(--safe-ust))] md:mt-0`}>
         
         {/* Desktop Sticky Header */}
-        <header className={`hidden md:flex sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-gray-200 shadow-sm h-14 items-center justify-between px-6`}>
+        <header className={`hidden md:flex sticky top-[var(--cevrimdisi-yuk)] z-30 bg-white/95 backdrop-blur-sm border-b border-gray-200 shadow-sm h-14 items-center justify-between px-6`}>
           {/* Left side - Date and Time */}
           <div className="flex items-center gap-3 text-gray-600">
             <Calendar className="h-4 w-4 text-blue-600" />

@@ -182,6 +182,27 @@ code {
     --alt-menu-yuk: 64px;
     --alt-menu-toplam: calc(var(--alt-menu-yuk) + var(--safe-alt));
     --klavye-yuk: 0px;
+    /* Çevrimdışı/senkron bildirim çubuğunun yüksekliği (OfflineBanner yazar); sayfa bu kadar aşağı itilir */
+    --cevrimdisi-yuk: 0px;
+}
+
+body {
+    padding-top: var(--cevrimdisi-yuk);
+}
+
+/* Diyaloglar: içerik ekrandan uzun/geniş olursa diyalog kendi içinde iki yönde kayar.
+   :where → sıfır özgüllük; diyaloğa verilen max-h-* / overflow-* sınıfları bunu ezer. */
+:where([data-uzun-icerik]) {
+    max-height: calc(100dvh - 2rem - var(--cevrimdisi-yuk));
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+@media (min-width: 768px) {
+    :where([data-alt-sayfa]) {
+        max-height: calc(100dvh - 2rem - var(--cevrimdisi-yuk));
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
 }
 
 html.klavye-acik {
