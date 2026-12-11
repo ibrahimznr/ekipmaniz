@@ -150,10 +150,10 @@ const WordList = ({ words, onDelete, onEdit }) => {
                                     )}
                                     <div className="flex items-center gap-4 text-xs text-gray-500">
                                         <span>📅 {formatDate(word.added_date)}</span>
-                                        <span>🔄 {word.review_count} tekrar</span>
+                                        {word.review_count != null && <span>🔄 {word.review_count} tekrar</span>}
                                     </div>
                                 </div>
-                                <div className="flex gap-2">
+                                {onDelete && <div className="flex gap-2">
                                     <button
                                         onClick={() => handleEditClick(word)}
                                         className="p-2 text-blue-600 hover:bg-blue-50 rounded-md transition"
@@ -168,7 +168,7 @@ const WordList = ({ words, onDelete, onEdit }) => {
                                     >
                                         <Trash2 className="h-4 w-4" />
                                     </button>
-                                </div>
+                                </div>}
                             </div>
                         </>
                     )}

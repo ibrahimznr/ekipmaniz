@@ -105,7 +105,7 @@ const WordSearch = ({ onSearch }) => {
                                     )}
                                     <div className="flex items-center gap-4 text-sm text-green-700">
                                         <span>📅 {formatDate(result.exact_match.added_date)}</span>
-                                        <span>🔄 {result.exact_match.review_count} tekrar</span>
+                                        {result.exact_match.review_count != null && <span>🔄 {result.exact_match.review_count} tekrar</span>}
                                     </div>
                                 </div>
                             </div>

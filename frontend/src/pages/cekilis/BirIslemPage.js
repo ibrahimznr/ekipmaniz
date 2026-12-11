@@ -76,7 +76,8 @@ async function genSolvableQuestion() {
 }
 
 // ---------------- Bileşen ----------------
-export default function BirIslemPage() {
+// onGeri: "Geri" düğmesinin davranışı (anonim linkte giriş ekranına döner); varsayılan tarayıcı geçmişi
+export default function BirIslemPage({ onGeri }) {
   const nav = useNavigate();
   const [phase, setPhase] = useState('hazir');  // hazir | hazırlaniyor | oynaniyor | kazandi | sure_doldu
   const [question, setQuestion] = useState(null); // { nums, target, solution }
@@ -263,7 +264,7 @@ export default function BirIslemPage() {
 
       <header className="bg-white/80 backdrop-blur border-b sticky top-0 z-20">
         <div className="max-w-3xl mx-auto px-3 py-2 flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={() => nav(-1)} data-testid="bi-back">
+          <Button variant="ghost" size="sm" onClick={onGeri || (() => nav(-1))} data-testid="bi-back">
             <ArrowLeft className="h-4 w-4 mr-1" />Geri
           </Button>
           <h1 className="font-bold text-base flex items-center gap-2">

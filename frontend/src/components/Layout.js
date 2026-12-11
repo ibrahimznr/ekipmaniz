@@ -539,7 +539,7 @@ const Layout = ({ children }) => {
             <button
               onClick={() => setCekilisOpen(!cekilisOpen)}
               className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition-all duration-200 ${
-                location.pathname.startsWith('/cekilis') || location.pathname === '/kelime-havuzu' || location.pathname === '/zeka-oyunu' || location.pathname === '/bir-islem'
+                location.pathname.startsWith('/cekilis') || location.pathname === '/kelime-havuzu' || location.pathname === '/zeka-oyunu' || location.pathname === '/bir-islem' || location.pathname === '/ekstralar/paylasim'
                   ? 'bg-gradient-to-r from-purple-600 to-purple-700 text-white shadow-md'
                   : 'text-gray-700 hover:bg-gray-100'
               } ${!sidebarOpen ? 'justify-center' : ''}`}
@@ -547,7 +547,7 @@ const Layout = ({ children }) => {
               data-testid="nav-cekilis"
             >
               <Trophy className={`h-5 w-5 flex-shrink-0 ${
-                location.pathname.startsWith('/cekilis') || location.pathname === '/kelime-havuzu' || location.pathname === '/zeka-oyunu' || location.pathname === '/bir-islem'
+                location.pathname.startsWith('/cekilis') || location.pathname === '/kelime-havuzu' || location.pathname === '/zeka-oyunu' || location.pathname === '/bir-islem' || location.pathname === '/ekstralar/paylasim'
                   ? 'text-white' : 'text-purple-500'
               }`} />
               {sidebarOpen && (
@@ -608,6 +608,18 @@ const Layout = ({ children }) => {
                 >
                   <Calculator className="h-4 w-4 flex-shrink-0" />
                   <span className="text-sm">Bir İşlem</span>
+                </button>
+                <button
+                  onClick={() => navigate('/ekstralar/paylasim')}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all duration-200 ${
+                    location.pathname === '/ekstralar/paylasim'
+                      ? 'bg-purple-100 text-purple-700'
+                      : 'text-gray-600 hover:bg-gray-100'
+                  }`}
+                  data-testid="nav-ekstra-paylasim"
+                >
+                  <Share2 className="h-4 w-4 flex-shrink-0" />
+                  <span className="text-sm">Paylaşım ve giriş ekranı</span>
                 </button>
               </div>
             )}
@@ -845,6 +857,19 @@ const Layout = ({ children }) => {
                 >
                   <Calculator className="h-5 w-5 mr-3" />
                   Bir İşlem
+                </Button>
+                <Button
+                  variant={location.pathname === '/ekstralar/paylasim' ? 'default' : 'ghost'}
+                  onClick={() => {
+                    navigate('/ekstralar/paylasim');
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`w-full justify-start h-12 ${location.pathname === '/ekstralar/paylasim'
+                    ? 'bg-gradient-to-r from-purple-600 to-purple-700 text-white'
+                    : 'text-gray-700 hover:bg-gray-100'}`}
+                >
+                  <Share2 className="h-5 w-5 mr-3" />
+                  Paylaşım ve giriş ekranı
                 </Button>
               </div>
               )}

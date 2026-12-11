@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { Megaphone, User, Calendar, LogIn, Loader2 } from 'lucide-react';
 import LanguageSelector from '@/components/LanguageSelector';
 import VisitorContactForm from '@/components/VisitorContactForm';
+import GirisEkstralari from '@/components/GirisEkstralari';
 import LinkPreview from '@/components/LinkPreview';
 import SocialLinksBar from '@/components/SocialLinksBar';
 
@@ -324,6 +325,9 @@ const Login = () => {
       </main>
 
       {/* ===== Visitor Contact Form ===== */}
+      {/* ===== Giriş yapmadan kullanılabilen ekstralar (admin seçer) ===== */}
+      <GirisEkstralari />
+
       <VisitorContactForm />
 
       {/* ===== Social Media Links ===== */}

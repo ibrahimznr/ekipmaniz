@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import Layout from '@/components/Layout';
 
-const MindReaderGame = () => {
+// kabuk: sayfayı saran yerleşim (varsayılan uygulama menüsü; anonim linkte sade kabuk)
+const MindReaderGame = ({ kabuk: Kabuk = Layout }) => {
   const [step, setStep] = useState(0);
   const [durum1, setDurum1] = useState(null);
   const [durum2, setDurum2] = useState(null);
@@ -42,7 +43,7 @@ const MindReaderGame = () => {
   };
 
   return (
-    <Layout>
+    <Kabuk>
       <div className="max-w-2xl mx-auto space-y-6">
         <Card className="shadow-lg">
           <CardHeader className="bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-t-lg">
@@ -257,7 +258,7 @@ const MindReaderGame = () => {
           </CardContent>
         </Card>
       </div>
-    </Layout>
+    </Kabuk>
   );
 };
 

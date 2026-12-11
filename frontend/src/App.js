@@ -60,6 +60,8 @@ import DrawResultsPage from '@/pages/cekilis/DrawResultsPage';
 import VocabularyPage from '@/pages/cekilis/VocabularyPage';
 import MindReaderGame from '@/pages/cekilis/MindReaderGame';
 import BirIslemPage from '@/pages/cekilis/BirIslemPage';
+import EkstraPublicPage from '@/pages/ekstra/EkstraPublicPage';
+import EkstraPaylasimPage from '@/pages/ekstra/EkstraPaylasimPage';
 
 // Metraj
 import MetrajListeleriPage from '@/pages/MetrajListeleriPage';
@@ -175,6 +177,9 @@ function App() {
             {/* Auth Routes */}
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            {/* Ekstralar — giriş yapmadan: paylaşım linki ya da giriş ekranında açık uygulama */}
+            <Route path="/e/:token" element={<EkstraPublicPage />} />
+            <Route path="/ekstra/:uygulama" element={<EkstraPublicPage />} />
             <Route path="/" element={<DashboardRoute />} />
             <Route
               path="/raporlar"
@@ -388,6 +393,14 @@ function App() {
               element={
                 <AdminRoute>
                   <MindReaderGame />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/ekstralar/paylasim"
+              element={
+                <AdminRoute>
+                  <EkstraPaylasimPage />
                 </AdminRoute>
               }
             />
