@@ -347,6 +347,8 @@ async def onayla(muayene_id: str, user: dict = Depends(get_current_user)):
                  "onay_tarihi": zaman, "imza_durumu": "Entegrasyon bekleniyor", "updated_at": zaman},
         "$push": {"gecmis": {"olay": "onaylandi", "kim": _ad(user), "tarih": zaman}}})
     await _rapor_durumu(m["rapor_id"], "Onaylandi", m["is_emri_id"])
+    await db.raporlar.update_one({"id": m["rapor_id"]}, {"$set": {
+        "periyodik_onay": {"onaylayan_adi": _ad(user), "onay_tarihi": zaman}}})
     return {"ok": True}
 
 
@@ -358,6 +360,7 @@ async def iade(muayene_id: str, g: SebepGirdi, user: dict = Depends(get_current_
         "$set": {"durum": "Iade", "iade_sebebi": g.sebep.strip(), "updated_at": zaman},
         "$push": {"gecmis": {"olay": "iade", "kim": _ad(user), "tarih": zaman, "sebep": g.sebep.strip()}}})
     await _rapor_durumu(m["rapor_id"], "Iade", m["is_emri_id"])
+    await db.raporlar.update_one({"id": m["rapor_id"]}, {"$set": {"periyodik_onay": None}})
     return {"ok": True}
 
 

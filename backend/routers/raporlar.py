@@ -15,6 +15,7 @@ import qrcode
 from qrcode.constants import ERROR_CORRECT_M
 
 from models import Rapor, RaporCreate, RaporUpdate
+from models.rapor import FORM_ALANLARI
 from routers.auth import get_current_user
 from database import db
 from services.permissions import apply_firma_scope, require_write_firma, scoped_proje
@@ -205,6 +206,7 @@ async def create_rapor(rapor_create: RaporCreate, current_user: dict = Depends(g
         bez_sapan_uzunlugu=rapor_create.bez_sapan_uzunlugu,
         bez_sapan_kapasite=rapor_create.bez_sapan_kapasite,
         bez_sapan_emniyet_faktoru=rapor_create.bez_sapan_emniyet_faktoru,
+        **rapor_create.model_dump(include=FORM_ALANLARI),
     )
     
     doc = rapor.model_dump()

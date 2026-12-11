@@ -109,6 +109,10 @@ def _register_unicode_font() -> Tuple[str, str]:
                        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
         ("FreeSans", "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
                      "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"),
+        # Windows (yerel geliştirme) ve depodaki font (kalın yoksa normal kullanılır)
+        ("Arial", "C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/arialbd.ttf"),
+        ("LiberationRepo", str(Path(__file__).resolve().parents[2] / "frontend" / "public" / "fonts" / "LiberationSans.ttf"),
+                           str(Path(__file__).resolve().parents[2] / "frontend" / "public" / "fonts" / "LiberationSans-Bold.ttf")),
     ]
     for fam, reg, bold in candidates:
         try:
@@ -276,13 +280,14 @@ def build_rapor_story(rapor: Dict[str, Any], medya_dosyalari: List[Dict[str, Any
     story: List = []
 
     # Başlık
-    rapor_no = _fmt(rapor.get("rapor_no"))
-    ekipman = _fmt(rapor.get("ekipman_adi"))
+    from xml.sax.saxutils import escape as _baslik_esc
+    rapor_no = _baslik_esc(_fmt(rapor.get("rapor_no")))
+    ekipman = _baslik_esc(_fmt(rapor.get("ekipman_adi")))
     story.append(Paragraph(f"Rapor No: {rapor_no}", styles["title"]))
     story.append(Paragraph(ekipman, styles["subtitle"]))
 
     # Uygunluk rozeti
-    uygunluk = _fmt(rapor.get("uygunluk"))
+    uygunluk = _baslik_esc(_fmt(rapor.get("uygunluk")))
     badge_color = _uygunluk_color(rapor.get("uygunluk"))
     badge = Table(
         [[Paragraph(f'<font color="white"><b>{uygunluk}</b></font>', styles["normal"])]],
@@ -299,59 +304,107 @@ def build_rapor_story(rapor: Dict[str, Any], medya_dosyalari: List[Dict[str, Any
     story.append(badge)
     story.append(Spacer(1, 0.4 * cm))
 
-    # Kurumsal bilgi tablosu (2 sütun key/value)
-    story.append(Paragraph("Rapor Bilgileri", styles["h2"]))
+    # ===== Muayene formu: 9 ana başlık =====
+    from xml.sax.saxutils import escape as _esc
+
+    def e(v) -> str:
+        return _esc(_fmt(v)).replace("\n", "<br/>")
 
     def kv(k: str, v):
-        return [
-            Paragraph(f"<b>{k}</b>", styles["normal"]),
-            Paragraph(_fmt(v), styles["normal"]),
+        return [Paragraph(f"<b>{k}</b>", styles["normal"]), Paragraph(e(v), styles["normal"])]
+
+    def baslik(metin: str):
+        story.append(Spacer(1, 0.25 * cm))
+        story.append(Paragraph(metin, styles["h2"]))
+
+    def bos():
+        story.append(Paragraph("<font color='#64748b'>Kayıt yok.</font>", styles["normal"]))
+
+    def kv_tablo(satirlar):
+        """[(etiket, değer), ...] → 4 sütunlu (2 çift) tablo."""
+        hucreler = [kv(k, v) for k, v in satirlar]
+        if len(hucreler) % 2:
+            hucreler.append([Paragraph("", styles["normal"]), Paragraph("", styles["normal"])])
+        rows = [hucreler[i] + hucreler[i + 1] for i in range(0, len(hucreler), 2)]
+        t = Table(rows, colWidths=[3.5 * cm, 5.0 * cm, 3.5 * cm, 5.0 * cm])
+        t.setStyle(TableStyle([
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
+            ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f1f5f9")),
+            ("BACKGROUND", (2, 0), (2, -1), colors.HexColor("#f1f5f9")),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ("LEFTPADDING", (0, 0), (-1, -1), 6), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ]))
+        story.append(t)
+
+    def liste_tablo(basliklar, genislikler, satirlar, renk_sutun=None):
+        """Başlık satırlı liste tablosu; renk_sutun verilirse o sütun uygunluğa göre renklenir."""
+        if not satirlar:
+            bos()
+            return
+        veri = [[Paragraph(f"<b>{h}</b>", styles["normal"]) for h in basliklar]]
+        stil = [
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e2e8f0")),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ("LEFTPADDING", (0, 0), (-1, -1), 5), ("RIGHTPADDING", (0, 0), (-1, -1), 5),
         ]
+        for satir in satirlar:
+            hucreler = []
+            for j, x in enumerate(satir):
+                metin = e(x)
+                if j == renk_sutun and x in ("Uygun", "Uygun Değil"):
+                    metin = f"<font color='{_uygunluk_color(x).hexval().replace('0x', '#')}'><b>{metin}</b></font>"
+                hucreler.append(Paragraph(metin, styles["normal"]))
+            veri.append(hucreler)
+        t = Table(veri, colWidths=[w * cm for w in genislikler], repeatRows=1)
+        t.setStyle(TableStyle(stil))
+        story.append(t)
 
-    rows_left = [
-        kv("Firma", rapor.get("firma")),
-        kv("Ekipman", rapor.get("ekipman_adi")),
-        kv("Kategori", rapor.get("kategori")),
-        kv("Alt Kategori", rapor.get("alt_kategori")),
-        kv("Marka / Model", rapor.get("marka_model")),
-        kv("Seri No", rapor.get("seri_no")),
-        kv("Lokasyon", rapor.get("lokasyon")),
-    ]
-    rows_right = [
-        kv("Proje", rapor.get("proje_adi")),
-        kv("Şehir", rapor.get("sehir")),
-        kv("Periyot", rapor.get("periyot")),
-        kv("Geçerlilik Tarihi", rapor.get("gecerlilik_tarihi")),
-        kv("Uygunluk", rapor.get("uygunluk")),
-        kv("Durum", rapor.get("durum")),
-        kv("Oluşturan", rapor.get("created_by_username")),
-    ]
+    def liste(alan):
+        return [x for x in (rapor.get(alan) or []) if isinstance(x, dict) and any(str(v or "").strip() for v in x.values())]
 
-    # Yan yana iki tablo yerine tek tabloda 4 sütun
-    max_rows = max(len(rows_left), len(rows_right))
-    combined_rows = []
-    for i in range(max_rows):
-        left = rows_left[i] if i < len(rows_left) else [Paragraph("", styles["normal"]),
-                                                        Paragraph("", styles["normal"])]
-        right = rows_right[i] if i < len(rows_right) else [Paragraph("", styles["normal"]),
-                                                            Paragraph("", styles["normal"])]
-        combined_rows.append(left + right)
+    baslik("1. Genel Bilgiler")
+    kv_tablo([
+        ("Firma", rapor.get("firma")), ("Proje", rapor.get("proje_adi")),
+        ("Şehir", rapor.get("sehir")), ("Lokasyon", rapor.get("lokasyon")),
+        ("Muayene Tarihi", rapor.get("muayene_tarihi")), ("Rapor No", rapor.get("rapor_no")),
+        ("Durum", rapor.get("durum")), ("Oluşturan", rapor.get("created_by_username")),
+    ])
+    baslik("1.1 Periyodik Kontrol Metodu")
+    kv_tablo([("Kontrol Türü", rapor.get("kontrol_turu")), ("Standart / Mevzuat", rapor.get("kontrol_standardi"))])
+    if rapor.get("kontrol_metodu"):
+        story.append(Spacer(1, 0.1 * cm))
+        story.append(Paragraph(e(rapor.get("kontrol_metodu")), styles["normal"]))
 
-    info_table = Table(
-        combined_rows,
-        colWidths=[3.5 * cm, 5.0 * cm, 3.5 * cm, 5.0 * cm],
-    )
-    info_table.setStyle(TableStyle([
-        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
-        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f1f5f9")),
-        ("BACKGROUND", (2, 0), (2, -1), colors.HexColor("#f1f5f9")),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING", (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-        ("LEFTPADDING", (0, 0), (-1, -1), 6),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-    ]))
-    story.append(info_table)
+    baslik("2. Ekipman Bilgileri")
+    kv_tablo([
+        ("Ekipman", rapor.get("ekipman_adi")), ("Kategori", rapor.get("kategori")),
+        ("Ekipman Türü", rapor.get("alt_kategori")), ("Periyot", rapor.get("periyot")),
+    ])
+    baslik("2.1 Ekipman Etiket Bilgileri")
+    kv_tablo([
+        ("Marka / Model", rapor.get("marka_model")), ("Seri No", rapor.get("seri_no")),
+        ("Üretici", rapor.get("uretici")), ("Üretim Yılı", rapor.get("uretim_yili")),
+        ("Kapasite", rapor.get("kapasite")),
+    ])
+    baslik("2.2 Tespit Edilen Bilgiler")
+    tespit = [(etiket, rapor.get(alan)) for alan, etiket in (
+        ("kaldirma_yuksekligi", "Kaldırma Yüksekliği"), ("en_mm", "En (mm)"), ("boy_mm", "Boy (mm)"),
+        ("yukseklik_mm", "Yükseklik (mm)"), ("halat_capi", "Halat Çapı (mm)"),
+        ("zincir_bakla_capi", "Zincir Bakla Çapı (mm)"), ("zincir_bakla_ic_genislik", "Zincir Bakla İç Genişliği (mm)"),
+        ("zincir_bakla_ic_uzunluk", "Zincir Bakla İç Uzunluğu (mm)"), ("kanca_tipi", "Kanca Tipi"),
+        ("kanca_sapi", "Kanca Sapı (mm)"), ("kanca_agiz_acikligi", "Kanca Ağız Açıklığı (mm)"),
+        ("kanca_capi", "Kanca Çapı (mm)"), ("kanca_s_kalinligi", "Kanca S Kalınlığı (mm)"),
+        ("kanca_et_kalinligi", "Kanca Et Kalınlığı (mm)"), ("zincir_sapan_uzunlugu", "Zincir Sapan Uzunluğu (mm)"),
+        ("zincir_sapan_kapasite", "Zincir Sapan Kapasite (kg)"), ("bez_sapan_uzunlugu", "Bez Sapan Uzunluğu (mm)"),
+        ("bez_sapan_kapasite", "Bez Sapan Kapasite (kg)"), ("bez_sapan_emniyet_faktoru", "Bez Sapan Emniyet Faktörü"),
+    ) if str(rapor.get(alan) or "").strip()]
+    if tespit:
+        kv_tablo(tespit)
+    else:
+        bos()
 
     # Fiziki QR Linki (varsa) → QR kod göm
     fiziki_link = (rapor.get("fiziki_qr_linki") or "").strip()
@@ -387,12 +440,48 @@ def build_rapor_story(rapor: Dict[str, Any], medya_dosyalari: List[Dict[str, Any
             ]))
             story.append(KeepTogether([qr_row]))
 
-    # Açıklama
-    aciklama = rapor.get("aciklama")
-    if aciklama:
-        story.append(Spacer(1, 0.3 * cm))
-        story.append(Paragraph("Açıklama", styles["h2"]))
-        story.append(Paragraph(str(aciklama).replace("\n", "<br/>"), styles["normal"]))
+
+    baslik("3. Test Değerleri")
+    liste_tablo(["Test", "Değer", "Birim", "Sonuç"], [6.5, 3.5, 2.5, 4.5],
+                [[x.get("ad"), x.get("deger"), x.get("birim"), x.get("sonuc")] for x in liste("test_degerleri")], 3)
+
+    baslik("4. Ölçüm Aletleri Bilgileri")
+    liste_tablo(["Ölçüm Aleti", "Marka / Seri No", "Kalibrasyon Tarihi", "Kalibrasyon Geçerliliği"], [5, 5, 3.5, 3.5],
+                [[x.get("alet"), x.get("marka_seri"), x.get("kalibrasyon_tarihi"), x.get("gecerlilik_tarihi")]
+                 for x in liste("olcum_aletleri")])
+
+    baslik("5. Muayene Kriterleri ve Testler")
+    liste_tablo(["No", "Kriter", "Sonuç"], [1.2, 12.3, 3.5],
+                [[str(i), x.get("kriter"), x.get("sonuc")] for i, x in enumerate(liste("muayene_kriterleri"), 1)], 2)
+
+    baslik("6. Kusur Açıklamaları")
+    liste_tablo(["No", "Kusur", "Derece", "Öneri"], [1.2, 7.3, 2.5, 6.0],
+                [[str(i), x.get("aciklama"), x.get("derece"), x.get("oneri")] for i, x in enumerate(liste("kusurlar"), 1)])
+
+    baslik("7. Notlar")
+    if rapor.get("aciklama"):
+        story.append(Paragraph(e(rapor.get("aciklama")), styles["normal"]))
+    else:
+        bos()
+
+    baslik("8. Sonuç ve Kanaat")
+    kv_tablo([
+        ("Uygunluk", rapor.get("uygunluk")), ("Geçerlilik Tarihi", rapor.get("gecerlilik_tarihi")),
+        ("Sonraki Kontrol", rapor.get("sonraki_kontrol_tarihi")), ("Periyot", rapor.get("periyot")),
+    ])
+    if rapor.get("kanaat"):
+        story.append(Spacer(1, 0.1 * cm))
+        story.append(Paragraph(e(rapor.get("kanaat")), styles["normal"]))
+
+    baslik("9. Periyodik Kontrolleri Yapmaya Yetkili Kişi Bilgileri ve Onay")
+    onay = rapor.get("periyodik_onay") or {}
+    onay_tarihi = (onay.get("onay_tarihi") or "")[:10]
+    kv_tablo([
+        ("Yetkili Kişi", rapor.get("yetkili_adi")), ("Unvan / Meslek", rapor.get("yetkili_unvan")),
+        ("Belge / Sicil No", rapor.get("yetkili_belge_no")), ("Muayene Tarihi", rapor.get("muayene_tarihi")),
+        ("Onaylayan", onay.get("onaylayan_adi")), ("Onay Tarihi", onay_tarihi),
+        ("E-imza", "Entegrasyon bekleniyor" if onay else None), ("İmza", None),
+    ])
 
     # Medyalar — mümkün olduğunca aynı sayfaya sığdır (grid + ölçekleme)
     if medya_dosyalari:

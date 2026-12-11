@@ -27,6 +27,19 @@ except Exception:
     _SEHIRLER = []
 
 
+def _form_alanlari(data: Dict[str, Any]) -> Dict[str, Any]:
+    """Muayene formu 9 başlık alanları (models.rapor.FormAlanlari ile doğrulanır)."""
+    from pydantic import ValidationError
+    from models.rapor import FORM_ALANLARI, FormAlanlari
+    gelen = {k: data[k] for k in FORM_ALANLARI if k in data}
+    if not gelen:
+        return {}
+    try:
+        return FormAlanlari(**gelen).model_dump(include=set(gelen))
+    except ValidationError:
+        raise ServiceError("invalid", "Muayene formu alanları geçersiz")
+
+
 def _write_firma(user: dict, requested=None) -> Optional[str]:
     """require_write_firma'nın ServiceError karşılığı (firmasız non-admin → forbidden)."""
     try:
@@ -115,6 +128,7 @@ async def create_rapor_from_dict(data: Dict[str, Any], user: dict) -> Dict[str, 
     ):
         if key in data:
             doc[key] = data[key]
+    doc.update(_form_alanlari(data))
 
     await db.raporlar.insert_one(doc)
     doc.pop("_id", None)
@@ -146,7 +160,9 @@ async def update_rapor_from_dict(
 
     # rapor_no asla istemciden alinmaz
     data.pop("rapor_no", None)
-    upd = {k: v for k, v in data.items() if k not in ("id", "_id", "created_at")}
+    upd = {k: v for k, v in data.items() if k not in ("id", "_id", "created_at", "periyodik_durum",
+                                                      "periyodik_is_emri_id", "periyodik_onay")}
+    upd.update(_form_alanlari(data))
     # Başka firmaya / başka firmanın projesine taşınamaz
     if "firma" in upd:
         upd["firma"] = _write_firma(user, upd["firma"])

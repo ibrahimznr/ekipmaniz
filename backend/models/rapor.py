@@ -1,9 +1,62 @@
 from pydantic import BaseModel, Field, ConfigDict
-from typing import Optional
+from typing import List, Optional
 from datetime import datetime, timezone
 import uuid
 
-class Rapor(BaseModel):
+# ---- Muayene formu 9 başlık: yeni alanlar (eski kayıtlarda yok → None) ----
+# 1 Genel Bilgiler / 1.1 Periyodik Kontrol Metodu / 2 Ekipman / 2.1 Etiket / 2.2 Tespit Edilen /
+# 3 Test Değerleri / 4 Ölçüm Aletleri / 5 Muayene Kriterleri / 6 Kusurlar / 7 Notlar (aciklama) /
+# 8 Sonuç ve Kanaat / 9 Yetkili Kişi ve Onay
+_K = dict(default=None, max_length=300)
+_U = dict(default=None, max_length=4000)
+
+
+class TestDegeri(BaseModel):
+    ad: Optional[str] = Field(**_K)
+    deger: Optional[str] = Field(**_K)
+    birim: Optional[str] = Field(**_K)
+    sonuc: Optional[str] = Field(**_K)
+
+
+class OlcumAleti(BaseModel):
+    alet: Optional[str] = Field(**_K)
+    marka_seri: Optional[str] = Field(**_K)
+    kalibrasyon_tarihi: Optional[str] = Field(**_K)
+    gecerlilik_tarihi: Optional[str] = Field(**_K)
+
+
+class MuayeneKriteri(BaseModel):
+    kriter: Optional[str] = Field(**_K)
+    sonuc: Optional[str] = Field(**_K)   # Uygun / Uygun Değil / Uygulanamaz
+
+
+class Kusur(BaseModel):
+    aciklama: Optional[str] = Field(default=None, max_length=1000)
+    derece: Optional[str] = Field(**_K)  # Hafif / Ağır
+    oneri: Optional[str] = Field(default=None, max_length=1000)
+
+
+class FormAlanlari(BaseModel):
+    muayene_tarihi: Optional[str] = Field(**_K)
+    kontrol_turu: Optional[str] = Field(**_K)        # İlk / Periyodik / Tekrar
+    kontrol_standardi: Optional[str] = Field(**_K)
+    kontrol_metodu: Optional[str] = Field(**_U)
+    uretici: Optional[str] = Field(**_K)
+    test_degerleri: Optional[List[TestDegeri]] = Field(default=None, max_length=100)
+    olcum_aletleri: Optional[List[OlcumAleti]] = Field(default=None, max_length=50)
+    muayene_kriterleri: Optional[List[MuayeneKriteri]] = Field(default=None, max_length=200)
+    kusurlar: Optional[List[Kusur]] = Field(default=None, max_length=100)
+    kanaat: Optional[str] = Field(**_U)
+    sonraki_kontrol_tarihi: Optional[str] = Field(**_K)
+    yetkili_adi: Optional[str] = Field(**_K)
+    yetkili_unvan: Optional[str] = Field(**_K)
+    yetkili_belge_no: Optional[str] = Field(**_K)
+
+
+FORM_ALANLARI = set(FormAlanlari.model_fields)
+
+
+class Rapor(FormAlanlari):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     rapor_no: str
@@ -26,6 +79,7 @@ class Rapor(BaseModel):
     # Periyodik kontrol iş emri bağlantısı (routers/periyodik.py yazar): Taslak/Iade/OnayBekliyor/Onaylandi
     periyodik_is_emri_id: Optional[str] = None
     periyodik_durum: Optional[str] = None
+    periyodik_onay: Optional[dict] = None   # {onaylayan_adi, onay_tarihi} — PDF 9. bölüm
     fiziki_qr_linki: Optional[str] = None  # Ekipman üzerindeki fiziki karekodun URL'i
     pdf_qr_boyutu: Optional[str] = "orta"  # kucuk / orta / buyuk
     # Teknik özellikler
@@ -56,7 +110,7 @@ class Rapor(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class RaporCreate(BaseModel):
+class RaporCreate(FormAlanlari):
     proje_id: str
     sehir: str
     ekipman_adi: str
@@ -94,7 +148,7 @@ class RaporCreate(BaseModel):
     bez_sapan_kapasite: Optional[str] = None
     bez_sapan_emniyet_faktoru: Optional[str] = None
 
-class RaporUpdate(BaseModel):
+class RaporUpdate(FormAlanlari):
     rapor_no: Optional[str] = None
     proje_id: Optional[str] = None
     sehir: Optional[str] = None

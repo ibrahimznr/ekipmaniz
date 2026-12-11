@@ -51,10 +51,23 @@ def _kullanici(anahtar, firma, izinler):
     return uid, s
 
 
+FORM = {
+    "muayene_tarihi": "2026-12-15", "kontrol_turu": "Periyodik", "kontrol_standardi": "TS EN 12999",
+    "kontrol_metodu": "Gözle muayene & yük testi <x>", "uretici": "Üretici A.Ş.",
+    "test_degerleri": [{"ad": "Statik yük testi", "deger": "1,25", "birim": "× SWL", "sonuc": "Uygun"}],
+    "olcum_aletleri": [{"alet": "Dinamometre", "marka_seri": "DN-1", "kalibrasyon_tarihi": "2026-01-10",
+                        "gecerlilik_tarihi": "2027-01-10"}],
+    "muayene_kriterleri": [{"kriter": "Fren sistemi", "sonuc": "Uygun"}, {"kriter": "Halat", "sonuc": "Uygun Değil"}],
+    "kusurlar": [{"aciklama": "Halatta tel kopukluğu", "derece": "Ağır", "oneri": "Halatı değiştirin"}],
+    "kanaat": "Kusur giderildikten sonra kullanılabilir.", "sonraki_kontrol_tarihi": "2027-12-15",
+    "yetkili_adi": "Test Mühendis", "yetkili_unvan": "Makine Mühendisi", "yetkili_belge_no": "MMO-0000",
+}
+
+
 def _rapor(s, proje_id, ad):
     return _ok(s.post(f"{API}/raporlar", json={
         "proje_id": proje_id, "sehir": "Adana", "ekipman_adi": ad, "kategori": "Kaldırma ve İletme Ekipmanları",
-        "alt_kategori": "Krenler / Kule Vinç", "firma": FA, "uygunluk": "Uygun"}), "rapor")
+        "alt_kategori": "Krenler / Kule Vinç", "firma": FA, "uygunluk": "Uygun", **FORM}), "rapor")
 
 
 @pytest.fixture(scope="module")
@@ -125,6 +138,14 @@ def test_tam_akis(env):
     assert _ok(env["per"].get(f"{P}/ozet"), "özet")["gorev_kabulu_bekleyen"] >= 1
     # kabul: yalnız atanmış personel; kabulden önce muayene bağlanamaz
     r1 = _rapor(env["per"], env["pa"], "Kule vinç 1")
+    # muayene formu 9 başlık alanları saklanır ve güncellenir
+    g = _ok(env["per"].get(f"{API}/raporlar/{r1['id']}"), "rapor oku")
+    assert all(g[k] == v for k, v in FORM.items()), {k: g.get(k) for k in FORM}
+    yeni = [{"kriter": "Fren sistemi", "sonuc": "Uygun"}]
+    _ok(env["per"].put(f"{API}/raporlar/{r1['id']}", json={"muayene_kriterleri": yeni, "kusurlar": []}), "form güncelle")
+    g = _ok(env["per"].get(f"{API}/raporlar/{r1['id']}"), "rapor oku 2")
+    assert g["muayene_kriterleri"] == yeni and g["kusurlar"] == [] and g["test_degerleri"] == FORM["test_degerleri"]
+    assert env["per"].put(f"{API}/raporlar/{r1['id']}", json={"kusurlar": [{"derece": "x" * 400}]}).status_code == 422
     assert env["per"].post(f"{u}/muayeneler", json={"rapor_id": r1["id"]}).status_code == 409
     assert env["yon"].post(f"{u}/kabul").status_code == 403
     _ok(env["per"].post(f"{u}/kabul"), "kabul")
@@ -164,6 +185,7 @@ def test_tam_akis(env):
     assert [r["id"] for r in pub["raporlar"]] == [r1["id"]]
     pdf = env["anon"].get(f"{P}/public/{tok}/pdf/{r1['id']}")
     assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
+    assert _db.raporlar.find_one({"id": r1["id"]})["periyodik_onay"]["onaylayan_adi"]
     assert env["anon"].get(f"{P}/public/{tok}/pdf/{r2['id']}").status_code == 404
     assert env["anon"].get(f"{P}/public/yanlis-token").status_code == 404
     e = env["yon"].post(f"{u}/eposta", json={})
