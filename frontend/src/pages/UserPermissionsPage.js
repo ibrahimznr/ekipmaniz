@@ -30,6 +30,8 @@ const PERMISSION_GROUPS = [
   { title: 'Mek. Daire Malzeme', view: 'mek_malzeme_view', create: 'mek_malzeme_create'},
   { title: 'Mek. Sevkiyat/Numune', view: 'mek_sevkiyat_view', create: 'mek_sevkiyat_create'},
   { title: 'Mek. DXF Metraj ve Konum', view: 'mek_dxf_view', create: 'mek_dxf_create'},
+  { title: 'Periyodik Kontrol İş Emri', view: 'periyodik_view', create: 'periyodik_create' },
+  { title: 'Periyodik Kontrol Muayene Onayı', view: 'periyodik_onay_view', create: 'periyodik_onay_create' },
 ];
 
 export default function UserPermissionsPage() {

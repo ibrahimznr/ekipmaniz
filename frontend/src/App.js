@@ -68,6 +68,9 @@ import MetrajListeleriPage from '@/pages/MetrajListeleriPage';
 import MetrajListeDetayPage from '@/pages/MetrajListeDetayPage';
 import MetrajOzetPage from '@/pages/MetrajOzetPage';
 import MetrajSahaPage from '@/pages/MetrajSahaPage';
+import PeriyodikKontrolPage from '@/pages/periyodik/PeriyodikKontrolPage';
+import PeriyodikIsEmriPage from '@/pages/periyodik/PeriyodikIsEmriPage';
+import PeriyodikPublicPage from '@/pages/periyodik/PeriyodikPublicPage';
 import MetrajProjePage from '@/pages/MetrajProjePage';
 import MetrajHesapPage from '@/pages/MetrajHesapPage';
 
@@ -180,6 +183,8 @@ function App() {
             {/* Ekstralar — giriş yapmadan: paylaşım linki ya da giriş ekranında açık uygulama */}
             <Route path="/e/:token" element={<EkstraPublicPage />} />
             <Route path="/ekstra/:uygulama" element={<EkstraPublicPage />} />
+            {/* Periyodik kontrol: müşteriye gönderilen, giriş gerektirmeyen rapor linki */}
+            <Route path="/pk/:token" element={<PeriyodikPublicPage />} />
             <Route path="/" element={<DashboardRoute />} />
             <Route
               path="/raporlar"
@@ -418,6 +423,22 @@ function App() {
               element={
                 <ProtectedRoute>
                   <MetrajListeleriPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/periyodik"
+              element={
+                <ProtectedRoute>
+                  <PeriyodikKontrolPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/periyodik/:id"
+              element={
+                <ProtectedRoute>
+                  <PeriyodikIsEmriPage />
                 </ProtectedRoute>
               }
             />

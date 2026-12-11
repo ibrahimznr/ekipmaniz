@@ -19,7 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LayoutDashboard, FileText, Shield, ShieldCheck, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, UserCheck, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil, Megaphone, Share2, Image as ImageIcon, HardDrive, Package, Layers, Factory, MapPin, AlertCircle, Gauge } from 'lucide-react';
+import { LayoutDashboard, FileText, Shield, ShieldCheck, LogOut, Menu, X, Building2, User, Plus, ChevronLeft, ChevronRight, Settings, Truck, Trophy, BookOpen, Brain, ChevronDown, Bell, Calendar, Clock, UserCircle, UserCheck, MessageSquare, Send, Check, CheckCheck, Trash2, Loader2, Mail, Calculator, Pencil, Megaphone, Share2, Image as ImageIcon, HardDrive, Package, Layers, Factory, MapPin, AlertCircle, Gauge, ClipboardCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '@/utils/api';
 import axios from 'axios';
@@ -312,6 +312,11 @@ const Layout = ({ children }) => {
   // Raporlar for everyone (UI: "Ekipmanlar")
   navItems.push({ path: '/raporlar', label: t('nav.reports'), shortLabel: 'Ekipmanlar', icon: FileText });
 
+  // Periyodik kontrol: iş emri → muayene → onay → gönderim (muayene personeli de inspector rolündedir)
+  if (panoErisimi(user)) {
+    navItems.push({ path: '/periyodik', label: 'Periyodik Kontrol Raporu Oluştur', shortLabel: 'Periyodik', icon: ClipboardCheck });
+  }
+
   // Cephe İskeleleri, İskele Bileşenleri, Makineler → artık Ekipmanlar sayfasının alt-dashboard'ında.
   // Mekanik Tesisat modülleri (Bloklar, Paftalar, İmalat, Vaziyet, Uygunsuzluk, Testler, Raporlar)
   // artık Ana Sayfa'da "Saha & Proje Birarada" yatay barında görünüyor; sidebar sade tutuluyor.
@@ -319,7 +324,7 @@ const Layout = ({ children }) => {
   // Admin modülleri Ayarlar sayfasında toplandı; sidebar sade tutuluyor.
   // Yönetim Paneli üst barda zaten mevcut. Geri Dönüşüm Kutusu Ana Sayfa alt köşesinde ikon olarak.
 
-  const isActive = (path) => location.pathname === path;
+  const isActive = (path) => location.pathname === path || (path === '/periyodik' && location.pathname.startsWith('/periyodik/'));
 
   // Close mobile menu when route changes
   React.useEffect(() => {

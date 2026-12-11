@@ -60,6 +60,8 @@ def _rapor(s, proje_id, ad):
 @pytest.fixture(scope="module")
 def env():
     proje_a, proje_b = str(uuid.uuid4()), str(uuid.uuid4())
+    sayac_id = f"is_emri_{datetime.now(timezone.utc).year}"
+    eski_sayac = _db.periyodik_sayac.find_one({"id": sayac_id})
     _db.projeler.insert_many([
         {"id": proje_a, "proje_adi": f"PK Proje A {RUN}", "firma_adi": FA, "created_at": _now()},
         {"id": proje_b, "proje_adi": f"PK Proje B {RUN}", "firma_adi": FB, "created_at": _now()},
@@ -79,6 +81,11 @@ def env():
     _db.projeler.delete_many({"id": {"$in": [proje_a, proje_b]}})
     _db.users.delete_many({"id": {"$in": ids}})
     _db.user_sessions.delete_many({"user_id": {"$in": ids}})
+    # İş emri numaraları test yüzünden atlamasın
+    if eski_sayac:
+        _db.periyodik_sayac.replace_one({"id": sayac_id}, eski_sayac)
+    else:
+        _db.periyodik_sayac.delete_one({"id": sayac_id})
 
 
 def _is_emri(env):

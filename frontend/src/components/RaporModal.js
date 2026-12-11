@@ -30,7 +30,9 @@ import { QRScanInput } from './QRScanInput';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultProjeName }) => {
+// baslangic: yeni kayıtta önceden doldurulacak alanlar (ör. periyodik kontrol iş emrinden kategori/tür/şehir)
+// onCreated(rapor): sunucuda oluşan her yeni kayıt için çağrılır (iş emrine bağlamak için)
+const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultProjeName, baslangic, onCreated }) => {
   const [loading, setLoading] = useState(false);
   const [projeler, setProjeler] = useState([]);
   const [sehirler, setSehirler] = useState([]);
@@ -139,6 +141,17 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
       setFormData(prev => ({ ...prev, proje_id: defaultProjeId }));
     }
   }, [open, rapor, defaultProjeId]);
+
+  useEffect(() => {
+    if (open && !rapor && baslangic) setFormData((prev) => ({ ...prev, ...baslangic }));
+  }, [open, rapor, baslangic]);
+
+  // Önceden doldurulan kategorinin ekipman türleri, kategori listesi gelince gösterilir
+  useEffect(() => {
+    if (formData.kategori && kategoriAltKategoriMap[formData.kategori]) {
+      setAltKategoriler(kategoriAltKategoriMap[formData.kategori]);
+    }
+  }, [formData.kategori, kategoriAltKategoriMap]);
 
   // Auto-fill project data when defaultProjeId is set and projects are loaded
   useEffect(() => {
@@ -310,9 +323,11 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
           raporId = clientId;
           raporKuyrukta = true;
           toast.info('Kaydedildi – internet gelince gönderilecek.');
+          if (onCreated) toast.warning('Çevrimdışı kaydedildi: internet gelince ekipmanı iş emrine "Mevcut ekipmanı bağla" ile ekleyin.');
         } else {
           raporId = result.data?.id || clientId;
           toast.success('Rapor oluşturuldu');
+          if (onCreated && result.data?.id) await onCreated(result.data);
         }
       }
       
@@ -446,6 +461,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
         headers: { Authorization: `Bearer ${token}` },
       });
       const raporId = response.data.id;
+      if (onCreated && raporId) await onCreated(response.data);
       
       // Upload images if any
       if (selectedImageFiles.length > 0 && raporId) {

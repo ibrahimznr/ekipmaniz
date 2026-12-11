@@ -23,6 +23,9 @@ class Rapor(BaseModel):
     aciklama: Optional[str] = None
     uygunluk: Optional[str] = None  # Uygun/Uygun Değil
     durum: str = "Aktif"  # Aktif/Pasif
+    # Periyodik kontrol iş emri bağlantısı (routers/periyodik.py yazar): Taslak/Iade/OnayBekliyor/Onaylandi
+    periyodik_is_emri_id: Optional[str] = None
+    periyodik_durum: Optional[str] = None
     fiziki_qr_linki: Optional[str] = None  # Ekipman üzerindeki fiziki karekodun URL'i
     pdf_qr_boyutu: Optional[str] = "orta"  # kucuk / orta / buyuk
     # Teknik özellikler
