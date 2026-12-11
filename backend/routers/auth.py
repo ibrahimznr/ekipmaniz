@@ -67,7 +67,8 @@ async def get_current_user(request: Request, credentials: Optional[HTTPAuthoriza
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         user_id: str = payload.get("sub")
         session_token: str = payload.get("session")
-        if user_id is None:
+        # Müşteri portalı token'ı ana uygulamada geçersiz (routers/portal.py)
+        if user_id is None or payload.get("typ") == "portal":
             raise HTTPException(status_code=401, detail="Geçersiz kimlik")
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token süresi dolmuş")

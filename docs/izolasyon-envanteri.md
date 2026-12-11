@@ -351,6 +351,19 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | periyodik | `/api/periyodik/is-emirleri/{is_emri_id}/eposta` | POST | ✔ | ✔ | ✔ | ✅ | – | `periyodik_create`; SMTP yoksa 503; e-postada yalnız link |
 | periyodik | `/api/periyodik/public/{token}` | GET | – | – | – | ✅ | – | anonim; geçerli link token'ı; yalnız onaylı muayenelerin özet alanları; IP hız sınırı |
 | periyodik | `/api/periyodik/public/{token}/pdf/{rapor_id}` | GET | – | – | – | ✅ | – | anonim; rapor o linkin onaylı muayenesi olmalı; IP hız sınırı |
+| portal | `/api/portal/admin/linkler` | GET | ✔ | – | – | ✅ | test_portal | yalnız platform admin |
+| portal | `/api/portal/admin/linkler` | POST | ✔ | – | – | ✅ | test_portal | yalnız platform admin; firma mevcut olmalı; firmanın aktif linki varsa o döner |
+| portal | `/api/portal/admin/linkler/{link_id}` | DELETE | ✔ | – | – | ✅ | test_portal | yalnız platform admin; link iptal |
+| portal | `/api/portal/admin/hesaplar` | GET | ✔ | – | – | ✅ | test_portal | yalnız platform admin; şifre dönmez |
+| portal | `/api/portal/admin/hesaplar` | POST | ✔ | – | – | ✅ | test_portal | yalnız platform admin; hesap bir firmaya bağlı |
+| portal | `/api/portal/admin/hesaplar/{hesap_id}` | PUT | ✔ | – | – | ✅ | test_portal | yalnız platform admin; pasif/şifre değişimi oturumu düşürür |
+| portal | `/api/portal/admin/hesaplar/{hesap_id}` | DELETE | ✔ | – | – | ✅ | test_portal | yalnız platform admin |
+| portal | `/api/portal/giris/{token}` | GET | – | – | – | ✅ | test_portal | anonim; geçerli link token'ı → yalnız firma adı; IP hız sınırı |
+| portal | `/api/portal/giris/{token}` | POST | – | – | – | ✅ | test_portal | anonim giriş; hesap linkin firmasına ait olmalı; IP hız sınırı; portal token'ı (typ=portal) ana uygulamada geçersiz |
+| portal | `/api/portal/me` | GET | portal | hesabın firması | – | ✅ | test_portal | portal token'ı |
+| portal | `/api/portal/cikis` | POST | portal | – | – | ✅ | test_portal | portal oturumu kapatır |
+| portal | `/api/portal/raporlar` | GET | portal | `raporlar.firma` = hesabın firması | – | ✅ | test_portal | yalnız periyodik_durum=Onaylandi; firmanın aktif linki yoksa 401 |
+| portal | `/api/portal/raporlar/{rapor_id}/pdf` | GET | portal | `raporlar.firma` = hesabın firması | – | ✅ | test_portal | yalnız onaylı; başka firma 404 |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}` | DELETE | ✔ | ✔ | ✔ | ✅ | ✔ | yalnız taslak listede, düzeltmesiz kalem |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}/duzelt` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | `metraj_onay_create`; sebep zorunlu; `metraj_duzeltmeleri`'ne yalnız ekleme |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}/geri-al` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | `metraj_onay_create`; geçmişe yeni kayıt |

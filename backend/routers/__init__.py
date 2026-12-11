@@ -24,6 +24,7 @@ from .metraj_hesap import router as metraj_hesap_router
 from .metraj_saha import router as metraj_saha_router
 from .ekstralar import router as ekstralar_router
 from .periyodik import router as periyodik_router
+from .portal import router as portal_router
 from .gdraft import router as gdraft_router
 from .duyurular import router as duyurular_router
 from .qr import router as qr_router
@@ -71,6 +72,7 @@ __all__ = [
     'metraj_saha_router',
     'ekstralar_router',
     'periyodik_router',
+    'portal_router',
     'gdraft_router',
     'duyurular_router',
     'qr_router',
