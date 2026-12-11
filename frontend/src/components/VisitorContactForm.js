@@ -5,7 +5,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { toast } from 'sonner';
-import { Send, Loader2, MessageCircle, User, Mail } from 'lucide-react';
+import { Send, Loader2, MessageCircle, User, Mail, ChevronDown } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const MAX_MSG = 250;
@@ -17,6 +17,8 @@ export default function VisitorContactForm() {
   const [email, setEmail] = useState('');
   const [mesaj, setMesaj] = useState('');
   const [loading, setLoading] = useState(false);
+  // Başlığa tıklanınca açılır; kapalıyken yalnız ince bir başlık çubuğu görünür
+  const [acik, setAcik] = useState(false);
 
   const remaining = MAX_MSG - mesaj.length;
 
@@ -50,98 +52,97 @@ export default function VisitorContactForm() {
 
   const overLimit = mesaj.length > MAX_MSG;
 
+  const GIRDI = 'w-full h-10 rounded-lg bg-white text-slate-800 placeholder-slate-400 border-0 focus:outline-none focus:ring-2 focus:ring-white/70 text-sm';
+
   return (
     <section
-      className="w-full bg-gradient-to-br from-cyan-700 via-teal-700 to-emerald-700 py-10 px-4 sm:px-8"
+      className="w-full bg-gradient-to-br from-cyan-700 via-teal-700 to-emerald-700 py-3 px-4 sm:px-8"
       data-testid="visitor-contact-form-section"
     >
-      <div className="max-w-6xl mx-auto">
-        <div className="flex items-center gap-3 mb-5">
-          <div className="w-10 h-10 rounded-lg bg-white/15 flex items-center justify-center backdrop-blur-sm">
-            <MessageCircle className="h-5 w-5 text-white" />
-          </div>
-          <div>
-            <h2 className="text-white text-xl font-bold">İletişime Geçin</h2>
-            <p className="text-teal-100 text-sm">Görüşleriniz, demo talepleriniz için bize yazın</p>
-          </div>
-        </div>
-
-        <form
-          onSubmit={handleSubmit}
-          className="grid grid-cols-1 md:grid-cols-12 gap-3 bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/20"
-          data-testid="visitor-contact-form"
+      <div className="max-w-2xl mx-auto">
+        <button
+          type="button"
+          onClick={() => setAcik((v) => !v)}
+          aria-expanded={acik}
+          aria-controls="ziyaretci-iletisim-formu"
+          className="w-full flex items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 transition-colors"
+          data-testid="visitor-contact-toggle"
         >
-          {/* Ad Soyad */}
-          <div className="md:col-span-3 relative">
-            <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              value={adSoyad}
-              onChange={(e) => setAdSoyad(e.target.value)}
-              placeholder="Ad Soyad"
-              maxLength={100}
-              required
-              className="w-full h-11 pl-9 pr-3 rounded-lg bg-white text-slate-800 placeholder-slate-400 border-0 focus:outline-none focus:ring-2 focus:ring-white/70 text-sm"
-              data-testid="visitor-contact-adsoyad"
-            />
-          </div>
+          <span className="w-8 h-8 shrink-0 rounded-lg bg-white/15 flex items-center justify-center">
+            <MessageCircle className="h-4 w-4 text-white" />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-white text-base font-bold">İletişime Geçin</span>
+            <span className="block text-teal-100 text-xs truncate">Görüşleriniz, demo talepleriniz için bize yazın</span>
+          </span>
+          <ChevronDown className={`h-5 w-5 shrink-0 text-white transition-transform duration-200 ${acik ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
 
-          {/* Email */}
-          <div className="md:col-span-3 relative">
-            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="E-posta"
-              required
-              className="w-full h-11 pl-9 pr-3 rounded-lg bg-white text-slate-800 placeholder-slate-400 border-0 focus:outline-none focus:ring-2 focus:ring-white/70 text-sm"
-              data-testid="visitor-contact-email"
-            />
-          </div>
-
-          {/* Mesaj + counter */}
-          <div className="md:col-span-4 relative">
-            <textarea
-              value={mesaj}
-              onChange={(e) => setMesaj(e.target.value.slice(0, MAX_MSG + 20))}
-              placeholder="Görüş veya iletiniz"
-              rows={1}
-              className="w-full h-11 px-3 py-2.5 rounded-lg bg-white text-slate-800 placeholder-slate-400 border-0 focus:outline-none focus:ring-2 focus:ring-white/70 text-sm resize-none"
-              data-testid="visitor-contact-mesaj"
-            />
-            <span
-              className={`absolute right-2 -bottom-5 text-xs font-medium ${
-                overLimit ? 'text-red-200' : 'text-teal-100'
-              }`}
-              data-testid="visitor-contact-counter"
+        {acik && (
+          <div id="ziyaretci-iletisim-formu" className="pt-3 pb-1">
+            <form
+              onSubmit={handleSubmit}
+              className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-white/10 backdrop-blur-sm rounded-xl p-3 border border-white/20"
+              data-testid="visitor-contact-form"
             >
-              {mesaj.length}/{MAX_MSG}
-            </span>
+              <div className="relative">
+                <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={adSoyad}
+                  onChange={(e) => setAdSoyad(e.target.value)}
+                  placeholder="Ad Soyad"
+                  maxLength={100}
+                  required
+                  autoFocus
+                  className={`${GIRDI} pl-9 pr-3`}
+                  data-testid="visitor-contact-adsoyad"
+                />
+              </div>
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="E-posta"
+                  required
+                  className={`${GIRDI} pl-9 pr-3`}
+                  data-testid="visitor-contact-email"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <textarea
+                  value={mesaj}
+                  onChange={(e) => setMesaj(e.target.value.slice(0, MAX_MSG + 20))}
+                  placeholder="Görüş veya iletiniz"
+                  rows={3}
+                  className={`${GIRDI} h-auto px-3 py-2 resize-none`}
+                  data-testid="visitor-contact-mesaj"
+                />
+              </div>
+              <div className="sm:col-span-2 flex items-center justify-between gap-3">
+                <span
+                  className={`text-xs font-medium ${overLimit ? 'text-red-200' : 'text-teal-100'}`}
+                  data-testid="visitor-contact-counter"
+                >
+                  {mesaj.length}/{MAX_MSG}
+                </span>
+                <button
+                  type="submit"
+                  disabled={loading || overLimit}
+                  className="h-10 px-5 flex items-center justify-center gap-2 rounded-lg bg-white text-teal-700 font-semibold text-sm hover:bg-slate-50 hover:shadow-md active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                  data-testid="visitor-contact-submit"
+                >
+                  {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : (<><Send className="h-4 w-4" />Gönder</>)}
+                </button>
+              </div>
+            </form>
+            <p className="text-teal-100 text-xs mt-2 opacity-80">
+              İletiniz doğrudan Ekipmanİz yönetimine ulaşır. En kısa sürede size dönüş yapılır.
+            </p>
           </div>
-
-          {/* Submit */}
-          <div className="md:col-span-2">
-            <button
-              type="submit"
-              disabled={loading || overLimit}
-              className="w-full h-11 flex items-center justify-center gap-2 rounded-lg bg-white text-teal-700 font-semibold text-sm hover:bg-slate-50 hover:shadow-md active:scale-[0.98] transition-all disabled:opacity-60 disabled:cursor-not-allowed"
-              data-testid="visitor-contact-submit"
-            >
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <>
-                  <Send className="h-4 w-4" />
-                  Gönder
-                </>
-              )}
-            </button>
-          </div>
-        </form>
-        <p className="text-teal-100 text-xs mt-3 opacity-80">
-          İletiniz doğrudan Ekipmanİz yönetimine ulaşır. En kısa sürede size dönüş yapılır.
-        </p>
+        )}
       </div>
     </section>
   );
