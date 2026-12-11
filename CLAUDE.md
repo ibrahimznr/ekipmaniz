@@ -160,8 +160,8 @@ tek-oturum kuralı (`SESSION_EXPIRED_OTHER_DEVICE`) ve hız sınırı (429). Yen
 
 ## İzolasyon envanteri
 
-Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (443 uç nokta).
-Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-11; ✅391 · ⚪52 · ❌0):
+Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (462 uç nokta).
+Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-11; ✅410 · ⚪52 · ❌0):
 
 | Router | Durum | Not |
 |---|---|---|
@@ -180,6 +180,7 @@ Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-11; 
 | trash, backup, arsiv, users, firmalar | ✅ | yalnızca platform admin (firma yöneticisi rolü yok) |
 | draws, vocabulary, notifications | ✅ | kullanıcıya ait (`user_id` / alıcı) |
 | ekstralar (`/api/ekstralar`) | ✅ | link/giriş ekranı yönetimi yalnızca platform admin; `/public/*` anonim: geçerli link token'ı ya da giriş ekranında açık uygulama, kelime havuzu salt-okunur (sahibi linki oluşturan admin), IP hız sınırı |
+| periyodik (`/api/periyodik`) | ✅ | iş emri/muayene `firma_adi` (proje firmasıyla `require_write_firma`); kabul/muayene yalnız atanmış personel; onay `periyodik_onay_create`, kendi muayenesi onaylanamaz; onaydaki rapor kilitli; `/public/*` geçerli iş emri linki ile yalnız onaylı raporlar |
 | yasal (KVKK) | ✅ | public uçlar yalnızca yayındaki/arşiv sürümler; kullanıcı uçları kendi `user_id`'si; yönetim yalnızca platform admin; `user_consents` yalnızca eklenir |
 | kvkk-basvuru, saklama | ✅ | public başvuru e-posta doğrulamalı; kullanıcı kendi başvuruları; yönetim/döküm/silme onayı ve saklama süreleri yalnızca platform admin |
 | auth, ayarlar, kategoriler, static, ziyaretci_mesajlari | ⚪ | firma verisi yok / global ya da admin |

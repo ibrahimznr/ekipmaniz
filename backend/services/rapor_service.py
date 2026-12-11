@@ -136,6 +136,8 @@ async def update_rapor_from_dict(
     existing = await _scoped_existing(rapor_id, user)
     if not existing:
         raise ServiceError("invalid", "Rapor bulunamadi")
+    if existing.get("periyodik_durum") in ("OnayBekliyor", "Onaylandi"):
+        raise ServiceError("forbidden", "Onaydaki/onaylı muayenenin ekipman kaydı değiştirilemez")
 
     if not force and base_updated_at:
         if cakisma_var(existing, base_updated_at):
@@ -171,6 +173,8 @@ async def soft_delete_rapor(rapor_id: str, user: dict) -> Dict[str, Any]:
     existing = await _scoped_existing(rapor_id or "", user)
     if not existing:
         raise ServiceError("invalid", "Rapor bulunamadi")
+    if existing.get("periyodik_durum") in ("OnayBekliyor", "Onaylandi"):
+        raise ServiceError("forbidden", "Onaydaki/onaylı muayenenin ekipman kaydı silinemez")
 
     now = datetime.now(timezone.utc).isoformat()
     await db.raporlar.update_one({"id": rapor_id}, {"$set": {

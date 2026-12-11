@@ -1,6 +1,6 @@
 # Firma izolasyonu — uç nokta envanteri
 
-Son güncelleme: 2026-12-11 (ekstralar paylaşım linki ve giriş ekranı uçları eklendi — `tests/test_ekstralar.py`; metraj saha takibi uçları eklendi — `tests/test_metraj_saha.py`; metraj "Projeden hesapla" M4 hesap/aktarma uçları eklendi — `tests/test_metraj_hesap.py`; metraj "Projeden hesapla" okuma uçları eklendi — çapraz-firma testleri `tests/test_metraj_proje.py`; metraj proje özeti, Excel/PDF ve Excel'den geri yükleme eklendi; metraj listeleri/kalemleri/düzeltme geçmişi eklendi, eski cetvel yazma uçları kapatıldı; çapraz-firma testleri `tests/test_metraj_liste.py`, `tests/test_isolation_matrix.py`). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
+Son güncelleme: 2026-12-11 (periyodik kontrol iş emri/muayene onayı/paylaşım uçları eklendi — `tests/test_periyodik.py`; ekstralar paylaşım linki ve giriş ekranı uçları eklendi — `tests/test_ekstralar.py`; metraj saha takibi uçları eklendi — `tests/test_metraj_saha.py`; metraj "Projeden hesapla" M4 hesap/aktarma uçları eklendi — `tests/test_metraj_hesap.py`; metraj "Projeden hesapla" okuma uçları eklendi — çapraz-firma testleri `tests/test_metraj_proje.py`; metraj proje özeti, Excel/PDF ve Excel'den geri yükleme eklendi; metraj listeleri/kalemleri/düzeltme geçmişi eklendi, eski cetvel yazma uçları kapatıldı; çapraz-firma testleri `tests/test_metraj_liste.py`, `tests/test_isolation_matrix.py`). Tablo `backend/routers/*.py` üzerinden AST taramasıyla üretildi, sonra elle
 sınıflandırıldı. Kural seti: CLAUDE.md → "Kalıcı kurallar" madde 1.
 
 Sütunlar:
@@ -331,6 +331,25 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | ekstralar | `/api/ekstralar/public/kelime/quiz` | GET | – | – | – | ✅ | – | anonim; doğru cevap gönderilmez |
 | ekstralar | `/api/ekstralar/public/kelime/quiz/kontrol` | POST | – | – | – | ✅ | – | anonim; sahibin istatistiklerine yazmaz |
 | ekstralar | `/api/ekstralar/public/kelime/pratik` | POST | – | – | – | ✅ | – | anonim; veritabanına yazmaz |
+| periyodik | `/api/periyodik/personel` | GET | ✔ | ✔ | – | ✅ | – | `periyodik_create`; `scoped_proje`; non-admin yalnız kendi firmasının inspector'ları |
+| periyodik | `/api/periyodik/is-emirleri` | GET | ✔ | ✔ | – | ✅ | – | `kapsam=benim` → bana atananlar, aksi `periyodik_view`; `apply_firma_scope` |
+| periyodik | `/api/periyodik/is-emirleri` | POST | ✔ | ✔ | ✔ | ✅ | – | `periyodik_create`; proje `scoped_proje`, firma `require_write_firma`; personel aynı firmadan |
+| periyodik | `/api/periyodik/is-emirleri/{is_emri_id}` | GET | ✔ | ✔ | – | ✅ | – | scope'lu; görme: `periyodik_view`/`periyodik_onay_view`/atanmış personel |
+| periyodik | `/api/periyodik/is-emirleri/{is_emri_id}` | DELETE | ✔ | ✔ | ✔ | ✅ | – | `periyodik_create`; muayenesi olan silinmez |
+| periyodik | `/api/periyodik/is-emirleri/{is_emri_id}/kabul` | POST | ✔ | ✔ | ✔ | ✅ | – | yalnız atanmış personel |
+| periyodik | `/api/periyodik/is-emirleri/{is_emri_id}/red` | POST | ✔ | ✔ | ✔ | ✅ | – | yalnız atanmış personel; gerekçe zorunlu |
+| periyodik | `/api/periyodik/is-emirleri/{is_emri_id}/muayeneler` | POST | ✔ | ✔ | ✔ | ✅ | – | atanmış personel; rapor iş emri firmasından, tek iş emrine bağlanır |
+| periyodik | `/api/periyodik/is-emirleri/{is_emri_id}/muayeneler/{muayene_id}` | DELETE | ✔ | ✔ | ✔ | ✅ | – | atanmış personel; onaydaki/onaylı çıkarılamaz |
+| periyodik | `/api/periyodik/muayeneler/onaya-gonder` | POST | ✔ | ✔ | ✔ | ✅ | – | yalnız kendi taslak/iade muayeneleri; rapor kilitlenir |
+| periyodik | `/api/periyodik/onay-bekleyenler` | GET | ✔ | ✔ | – | ✅ | – | `periyodik_onay_view`; scope'lu |
+| periyodik | `/api/periyodik/muayeneler/{muayene_id}/onayla` | POST | ✔ | ✔ | ✔ | ✅ | – | `periyodik_onay_create`; scope'lu; kendi muayenesi 403 |
+| periyodik | `/api/periyodik/muayeneler/{muayene_id}/iade` | POST | ✔ | ✔ | ✔ | ✅ | – | `periyodik_onay_create`; gerekçe zorunlu; kendi muayenesi 403 |
+| periyodik | `/api/periyodik/ozet` | GET | ✔ | ✔ | – | ✅ | – | sayaçlar scope'lu |
+| periyodik | `/api/periyodik/is-emirleri/{is_emri_id}/paylasim` | POST | ✔ | ✔ | ✔ | ✅ | – | `periyodik_create`; en az bir onaylı muayene; yeni token |
+| periyodik | `/api/periyodik/is-emirleri/{is_emri_id}/paylasim` | DELETE | ✔ | ✔ | ✔ | ✅ | – | `periyodik_create`; linki iptal eder |
+| periyodik | `/api/periyodik/is-emirleri/{is_emri_id}/eposta` | POST | ✔ | ✔ | ✔ | ✅ | – | `periyodik_create`; SMTP yoksa 503; e-postada yalnız link |
+| periyodik | `/api/periyodik/public/{token}` | GET | – | – | – | ✅ | – | anonim; geçerli link token'ı; yalnız onaylı muayenelerin özet alanları; IP hız sınırı |
+| periyodik | `/api/periyodik/public/{token}/pdf/{rapor_id}` | GET | – | – | – | ✅ | – | anonim; rapor o linkin onaylı muayenesi olmalı; IP hız sınırı |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}` | DELETE | ✔ | ✔ | ✔ | ✅ | ✔ | yalnız taslak listede, düzeltmesiz kalem |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}/duzelt` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | `metraj_onay_create`; sebep zorunlu; `metraj_duzeltmeleri`'ne yalnız ekleme |
 | metraj_liste | `/api/metraj/kalemler/{kalem_id}/geri-al` | POST | ✔ | ✔ | ✔ | ✅ | ✔ | `metraj_onay_create`; geçmişe yeni kayıt |

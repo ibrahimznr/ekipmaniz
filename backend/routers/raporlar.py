@@ -287,6 +287,8 @@ async def update_rapor(
     rapor = await db.raporlar.find_one(scope, {"_id": 0})
     if not rapor:
         raise HTTPException(status_code=404, detail="Rapor bulunamadı")
+    if rapor.get("periyodik_durum") in ("OnayBekliyor", "Onaylandi"):
+        raise HTTPException(status_code=409, detail="Onaya gönderilmiş ya da onaylanmış muayenenin ekipman kaydı değiştirilemez")
     cakisma_kontrol(rapor, base_updated_at)
 
     update_data = {k: v for k, v in rapor_update.model_dump().items() if v is not None}
@@ -340,6 +342,8 @@ async def delete_rapor(rapor_id: str, current_user: dict = Depends(get_current_u
     # Firma scope: admin dışı yalnız kendi firmasının raporlarını silebilir
     scope = {"id": rapor_id, "is_deleted": {"$ne": True}}
     apply_firma_scope(scope, current_user, "firma")
+    # Onaydaki/onaylı periyodik kontrol muayenesinin kaydı silinemez
+    scope["periyodik_durum"] = {"$nin": ["OnayBekliyor", "Onaylandi"]}
 
     # Soft delete — kayıt geri dönüşüm kutusuna taşınır
     now_iso = datetime.now(timezone.utc).isoformat()
@@ -353,6 +357,10 @@ async def delete_rapor(rapor_id: str, current_user: dict = Depends(get_current_u
         }},
     )
     if result.matched_count == 0:
+        kilitli = {k: v for k, v in scope.items() if k != "periyodik_durum"}
+        kilitli["periyodik_durum"] = {"$in": ["OnayBekliyor", "Onaylandi"]}
+        if await db.raporlar.find_one(kilitli, {"_id": 1}):
+            raise HTTPException(status_code=409, detail="Onaya gönderilmiş ya da onaylanmış muayenenin ekipman kaydı silinemez")
         raise HTTPException(status_code=404, detail="Rapor bulunamadı")
 
     return {"message": "Rapor geri dönüşüm kutusuna taşındı", "soft_deleted": True}
@@ -512,7 +520,8 @@ async def bulk_delete_raporlar(rapor_ids: List[str], current_user: dict = Depend
     # Soft delete — kayıtları geri dönüşüm kutusuna taşı
     now_iso = datetime.now(timezone.utc).isoformat()
     result = await db.raporlar.update_many(
-        apply_firma_scope({"id": {"$in": rapor_ids}, "is_deleted": {"$ne": True}}, current_user, "firma"),
+        apply_firma_scope({"id": {"$in": rapor_ids}, "is_deleted": {"$ne": True},
+                           "periyodik_durum": {"$nin": ["OnayBekliyor", "Onaylandi"]}}, current_user, "firma"),
         {"$set": {
             "is_deleted": True,
             "deleted_at": now_iso,

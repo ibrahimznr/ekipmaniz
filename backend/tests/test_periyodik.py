@@ -1,0 +1,169 @@
+"""
+Periyodik Kontrol Raporu Oluştur — iş emri → kabul → muayene → onaya gönderme → onay/iade → paylaşım.
+
+Test verisi: yalnızca @example.com; şifreler çalışma anında üretilir. Geçici kullanıcılar oluşturulur
+(gerçek admin oturumunu düşürmemek için TEST_ADMIN_* kullanılmaz). Çapraz-firma ve firmasız kullanıcı da sınanır.
+"""
+from __future__ import annotations
+
+import os
+import secrets
+import sys
+import uuid
+from datetime import datetime, timezone
+
+import pytest
+import requests
+from pymongo import MongoClient
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _helpers import _pwd  # noqa: E402
+
+BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "http://localhost:8001").rstrip("/")
+API = f"{BASE_URL}/api"
+P = f"{API}/periyodik"
+RUN = uuid.uuid4().hex[:8]
+FA, FB = f"TEST_PK_A_{RUN}", f"TEST_PK_B_{RUN}"
+_db = MongoClient(os.environ.get("MONGO_URL", "mongodb://localhost:27017"))[os.environ.get("DB_NAME", "test_database")]
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _ok(r, what):
+    assert r.status_code in (200, 201), f"{what}: {r.status_code} {r.text[:300]}"
+    return r.json()
+
+
+def _kullanici(anahtar, firma, izinler):
+    email = f"test-pk-{anahtar}-{RUN}@example.com"
+    pw = secrets.token_urlsafe(18)
+    uid = str(uuid.uuid4())
+    _db.users.insert_one({"id": uid, "username": f"pk-{anahtar}-{RUN}", "ad": anahtar.title(), "soyad": "Test",
+                          "email": email, "password": _pwd.hash(pw), "role": "inspector", "firma_adi": firma,
+                          "email_verified": True, "is_approved": True, "permissions": izinler, "created_at": _now()})
+    r = requests.post(f"{API}/auth/login", json={"email": email, "password": pw}, timeout=30)
+    assert r.status_code == 200, r.text[:200]
+    s = requests.Session()
+    s.headers["Authorization"] = f"Bearer {r.json()['access_token']}"
+    s.headers["Origin"] = "http://localhost:3000"
+    return uid, s
+
+
+def _rapor(s, proje_id, ad):
+    return _ok(s.post(f"{API}/raporlar", json={
+        "proje_id": proje_id, "sehir": "Adana", "ekipman_adi": ad, "kategori": "Kaldırma ve İletme Ekipmanları",
+        "alt_kategori": "Krenler / Kule Vinç", "firma": FA, "uygunluk": "Uygun"}), "rapor")
+
+
+@pytest.fixture(scope="module")
+def env():
+    proje_a, proje_b = str(uuid.uuid4()), str(uuid.uuid4())
+    _db.projeler.insert_many([
+        {"id": proje_a, "proje_adi": f"PK Proje A {RUN}", "firma_adi": FA, "created_at": _now()},
+        {"id": proje_b, "proje_adi": f"PK Proje B {RUN}", "firma_adi": FB, "created_at": _now()},
+    ])
+    yon_id, yon = _kullanici("yon", FA, {"periyodik_create": True})
+    per_id, per = _kullanici("per", FA, {"rapor_create": True})
+    ony_id, ony = _kullanici("ony", FA, {"periyodik_onay_create": True})
+    b_id, b = _kullanici("b", FB, {"periyodik_create": True, "periyodik_onay_create": True, "rapor_create": True})
+    z_id, z = _kullanici("z", "", {"periyodik_create": True, "periyodik_onay_create": True})
+    ids = [yon_id, per_id, ony_id, b_id, z_id]
+    yield {"pa": proje_a, "pb": proje_b, "yon": yon, "per": per, "per_id": per_id, "ony": ony, "b": b, "z": z,
+           "anon": requests.Session()}
+    ies = [i["id"] for i in _db.periyodik_is_emirleri.find({"proje_id": {"$in": [proje_a, proje_b]}})]
+    _db.periyodik_muayeneler.delete_many({"is_emri_id": {"$in": ies}})
+    _db.periyodik_is_emirleri.delete_many({"id": {"$in": ies}})
+    _db.raporlar.delete_many({"proje_id": {"$in": [proje_a, proje_b]}})
+    _db.projeler.delete_many({"id": {"$in": [proje_a, proje_b]}})
+    _db.users.delete_many({"id": {"$in": ids}})
+    _db.user_sessions.delete_many({"user_id": {"$in": ids}})
+
+
+def _is_emri(env):
+    return _ok(env["yon"].post(f"{P}/is-emirleri", json={
+        "proje_id": env["pa"], "tarih": "2026-12-15", "personel_id": env["per_id"],
+        "musteri_adi": "Müşteri A", "musteri_eposta": "musteri@example.com",
+        "hizmetler": [{"kategori": "Kaldırma ve İletme Ekipmanları", "alt_kategori": "Krenler / Kule Vinç", "adet": 2}],
+    }), "iş emri")
+
+
+def test_yetki_ve_firma_izolasyonu(env):
+    assert env["anon"].get(f"{P}/ozet").status_code == 401
+    # personel listesi: yalnız kendi firmasından ekipman ekleme yetkili kullanıcılar
+    liste = _ok(env["yon"].get(f"{P}/personel", params={"proje_id": env["pa"]}), "personel")
+    assert [p["id"] for p in liste] == [env["per_id"]]
+    assert env["b"].get(f"{P}/personel", params={"proje_id": env["pa"]}).status_code == 404
+    # iş emri oluşturma yetkisi / başka firmanın projesi / başka firmanın personeli
+    assert env["per"].post(f"{P}/is-emirleri", json={}).status_code in (403, 422)
+    govde = {"proje_id": env["pa"], "tarih": "2026-12-15", "personel_id": env["per_id"],
+             "hizmetler": [{"kategori": "Tezgâhlar"}]}
+    assert env["b"].post(f"{P}/is-emirleri", json=govde).status_code == 404
+    assert env["z"].post(f"{P}/is-emirleri", json=govde).status_code in (403, 404)
+    ie = _is_emri(env)
+    assert ie["firma_adi"] == FA and ie["durum"] == "Atandi" and ie["is_emri_no"].startswith("IE-")
+    # diğer firma / firmasız göremez
+    assert env["b"].get(f"{P}/is-emirleri/{ie['id']}").status_code == 404
+    assert env["z"].get(f"{P}/is-emirleri/{ie['id']}").status_code == 404
+    assert ie["id"] not in [i["id"] for i in _ok(env["b"].get(f"{P}/is-emirleri"), "b liste")]
+    assert _ok(env["z"].get(f"{P}/is-emirleri"), "z liste") == []
+    # personel kendi listesinde görür
+    assert ie["id"] in [i["id"] for i in _ok(env["per"].get(f"{P}/is-emirleri", params={"kapsam": "benim"}), "benim")]
+
+
+def test_tam_akis(env):
+    ie = _is_emri(env)
+    u = f"{P}/is-emirleri/{ie['id']}"
+    assert _ok(env["per"].get(f"{P}/ozet"), "özet")["gorev_kabulu_bekleyen"] >= 1
+    # kabul: yalnız atanmış personel; kabulden önce muayene bağlanamaz
+    r1 = _rapor(env["per"], env["pa"], "Kule vinç 1")
+    assert env["per"].post(f"{u}/muayeneler", json={"rapor_id": r1["id"]}).status_code == 409
+    assert env["yon"].post(f"{u}/kabul").status_code == 403
+    _ok(env["per"].post(f"{u}/kabul"), "kabul")
+    m1 = _ok(env["per"].post(f"{u}/muayeneler", json={"rapor_id": r1["id"]}), "bağla")
+    assert env["per"].post(f"{u}/muayeneler", json={"rapor_id": r1["id"]}).status_code == 409
+    r2 = _rapor(env["per"], env["pa"], "Kule vinç 2")
+    m2 = _ok(env["per"].post(f"{u}/muayeneler", json={"rapor_id": r2["id"]}), "bağla 2")
+    assert _ok(env["per"].get(f"{P}/ozet"), "özet")["onaya_gonderilmeyi_bekleyen"] == 2
+    # onaya gönder → rapor kilitlenir
+    assert _ok(env["per"].post(f"{P}/muayeneler/onaya-gonder", json={"muayene_ids": [m1["id"], m2["id"]]}),
+               "gönder")["gonderilen"] == 2
+    assert env["per"].put(f"{API}/raporlar/{r1['id']}", json={"aciklama": "x"}).status_code == 409
+    assert env["per"].delete(f"{API}/raporlar/{r1['id']}").status_code == 409
+    assert env["per"].delete(f"{u}/muayeneler/{m1['id']}").status_code == 409
+    # onay: yetkisiz / başka firma / kendi muayenesi
+    assert env["per"].post(f"{P}/muayeneler/{m1['id']}/onayla").status_code == 403
+    assert env["b"].post(f"{P}/muayeneler/{m1['id']}/onayla").status_code == 404
+    assert m1["id"] not in [m["id"] for m in _ok(env["b"].get(f"{P}/onay-bekleyenler"), "b onay")]
+    _db.users.update_one({"username": f"pk-per-{RUN}"}, {"$set": {"permissions.periyodik_onay_create": True}})
+    assert env["per"].post(f"{P}/muayeneler/{m1['id']}/onayla").status_code == 403
+    bekleyen = _ok(env["ony"].get(f"{P}/onay-bekleyenler"), "onay bekleyenler")
+    assert {m1["id"], m2["id"]} <= {m["id"] for m in bekleyen}
+    # iade (gerekçe zorunlu) → personel düzeltip yeniden gönderir
+    assert env["ony"].post(f"{P}/muayeneler/{m2['id']}/iade", json={"sebep": "kı"}).status_code == 422
+    _ok(env["ony"].post(f"{P}/muayeneler/{m2['id']}/iade", json={"sebep": "Seri no eksik"}), "iade")
+    _ok(env["per"].put(f"{API}/raporlar/{r2['id']}", json={"seri_no": "SN-1"}), "düzelt")
+    _ok(env["ony"].post(f"{P}/muayeneler/{m1['id']}/onayla"), "onay")
+    assert env["ony"].post(f"{P}/muayeneler/{m1['id']}/onayla").status_code == 409
+    d = _ok(env["yon"].get(u), "detay")
+    assert d["ozet"]["Onaylandi"] == 1 and d["ozet"]["Iade"] == 1
+    assert [m for m in d["muayeneler"] if m["id"] == m2["id"]][0]["iade_sebebi"] == "Seri no eksik"
+
+    # gönderim: link yalnız onaylı raporları verir; iptal edilince kapanır
+    assert env["per"].post(f"{u}/paylasim").status_code == 403
+    tok = _ok(env["yon"].post(f"{u}/paylasim"), "link")["token"]
+    pub = _ok(env["anon"].get(f"{P}/public/{tok}"), "public")
+    assert [r["id"] for r in pub["raporlar"]] == [r1["id"]]
+    pdf = env["anon"].get(f"{P}/public/{tok}/pdf/{r1['id']}")
+    assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
+    assert env["anon"].get(f"{P}/public/{tok}/pdf/{r2['id']}").status_code == 404
+    assert env["anon"].get(f"{P}/public/yanlis-token").status_code == 404
+    e = env["yon"].post(f"{u}/eposta", json={})
+    assert e.status_code in (200, 503, 502), e.text[:200]
+    _ok(env["yon"].delete(f"{u}/paylasim"), "iptal")
+    assert env["anon"].get(f"{P}/public/{tok}").status_code == 404
+    # muayenesi olan iş emri silinemez; boş olan silinir
+    assert env["yon"].delete(u).status_code == 409
+    bos = _is_emri(env)
+    _ok(env["yon"].delete(f"{P}/is-emirleri/{bos['id']}"), "sil")

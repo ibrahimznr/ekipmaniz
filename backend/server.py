@@ -56,6 +56,7 @@ from routers import (
     metraj_hesap_router,
     metraj_saha_router,
     ekstralar_router,
+    periyodik_router,
     gdraft_router,
     duyurular_router,
     qr_router,
@@ -124,6 +125,7 @@ api_router.include_router(metraj_proje_router)
 api_router.include_router(metraj_hesap_router)
 api_router.include_router(metraj_saha_router)
 api_router.include_router(ekstralar_router)
+api_router.include_router(periyodik_router)
 api_router.include_router(metraj_router)
 api_router.include_router(gdraft_router)
 api_router.include_router(duyurular_router)
@@ -206,6 +208,18 @@ async def startup_db():
             logger.info(f"Metraj geçişi: {rapor}")
     except Exception as e:
         logger.error(f"Metraj geçişi hatası: {e}")
+
+    # Periyodik kontrol iş emirleri
+    try:
+        await db.periyodik_is_emirleri.create_index("id", unique=True)
+        await db.periyodik_is_emirleri.create_index([("firma_adi", 1), ("personel_id", 1), ("durum", 1)])
+        await db.periyodik_is_emirleri.create_index("paylasim.token", sparse=True)
+        await db.periyodik_muayeneler.create_index("id", unique=True)
+        await db.periyodik_muayeneler.create_index("rapor_id", unique=True)
+        await db.periyodik_muayeneler.create_index([("firma_adi", 1), ("durum", 1)])
+        await db.periyodik_muayeneler.create_index("is_emri_id")
+    except Exception as e:
+        logger.error(f"Periyodik kontrol index hatası: {e}")
 
     # Metraj "Projeden hesapla": yarım kalmış okuma işlerini yeniden kuyruğa al (işçi ayrı süreçte çalışır)
     try:

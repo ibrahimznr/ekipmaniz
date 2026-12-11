@@ -24,6 +24,8 @@ PERMISSION_KEYS = [
     "mek_malzeme_view","mek_malzeme_create",
     "mek_sevkiyat_view","mek_sevkiyat_create",
     "mek_dxf_view",    "mek_dxf_create",
+    "periyodik_view",  "periyodik_create",
+    "periyodik_onay_view", "periyodik_onay_create",
 ]
 
 PERMISSION_LABELS = {
@@ -63,6 +65,10 @@ PERMISSION_LABELS = {
     "mek_sevkiyat_create":"Mek. Sevkiyat/Numune Ekleme",
     "mek_dxf_view":   "Mek. DXF Metraj ve Konum Görüntüleme",
     "mek_dxf_create": "Mek. DXF Metraj ve Konum Ekleme",
+    "periyodik_view":   "Periyodik Kontrol İş Emri Görüntüleme",
+    "periyodik_create": "Periyodik Kontrol İş Emri Ekleme",
+    "periyodik_onay_view":   "Periyodik Kontrol Muayene Onayı Görüntüleme",
+    "periyodik_onay_create": "Periyodik Kontrol Muayene Onayı Ekleme",
 }
 
 # Arayüz için modül grupları: [{baslik, view, create}] (rol düzenleme ekranı)
@@ -81,6 +87,7 @@ def default_permissions() -> dict:
         "mek_imalat_view": True, "mek_ncr_view": True, "mek_test_view": True,
         "mek_onay_view": True, "mek_mahal_view": True, "mek_malzeme_view": True,
         "mek_sevkiyat_view": True, "mek_dxf_view": True,
+        "periyodik_view": True, "periyodik_onay_view": True,
         # Oluşturma varsayılan False (admin açar)
         "rapor_create": False, "iskele_create": False, "cephe_create": False,
         "metraj_create": False, "metraj_onay_create": False, "gdraft_create": False, "duyuru_create": False,
@@ -88,6 +95,7 @@ def default_permissions() -> dict:
         "mek_imalat_create": False, "mek_ncr_create": False, "mek_test_create": False,
         "mek_onay_create": False, "mek_mahal_create": False, "mek_malzeme_create": False,
         "mek_sevkiyat_create": False, "mek_dxf_create": False,
+        "periyodik_create": False, "periyodik_onay_create": False,
     }
 
 
