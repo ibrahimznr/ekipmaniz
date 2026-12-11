@@ -83,43 +83,119 @@ SEHIRLER = [
     {"kod": "ZON", "isim": "Zonguldak"},
 ]
 
-# Category and subcategory structure
+# Ekipman kategorisi → ekipman türleri (alt kategori).
+# Kaynak: "Periyodik kontrol ekipmanları.xlsx" (1. sütun kategori, 2. sütun tür), 2026-12-11.
+# 7 kategori, 93 tür. Başlangıçta `kategoriler` koleksiyonuna eklenir (server.py).
 KATEGORI_ALT_KATEGORI = {
-    "Basınçlı Kaplar": [
-        "Hidrofor",
-        "Genleşme Tankı",
-        "Hava Kompresörü",
-        "Buhar Kazanı",
-        "Sıcak Su Kazanı"
+    'Basınçlı Kap ve Tesisatlar': [
+        'Atmosferik, bombeli yatay/dikey silindirik, prizmatik,açık/kapalı tehlikeli sıvı depolama tankı',
+        'Atmosferik, dik, yerüstü,çelik kaynaklı birleştirmeli, A/K tavanlı tehlikeli sıvı depolama tankları',
+        'Basınçlı hava ve gaz tankları',
+        'Boyama makinaları (kazanları)',
+        'Boyler ve akümülasyon tankları',
+        'Buharlı pişirme kazanları',
+        'Buhar ve kızgın su kazanları / Buhar Kazanı',
+        'Buhar ve kızgın su kazanları / Kızgın Su Kazanı',
+        'Isıtma (Kalorifer, sıcak su ve benzeri) kazanları / Sıcak Su Kazanı',
+        'Kapalı genleşme tankları',
+        'Kızgın yağ kazanları',
+        'Kriyojenik tanklar',
+        'Otoklav',
+        'Sıvılaştırılmış gaz tankları (LPG, ve benzeri) (yerüstü)',
+        'Sıvılaştırılmış gaz tankları (LPG, ve benzeri) (yer altı)',
     ],
-    "Asansör": [
-        "Yolcu Asansörü",
-        "Yük Asansörü",
-        "Hasta Asansörü",
-        "Panoramik Asansör"
+    'Endüstriyel Raf ve Kapılar': [
+        'Endüstriyel kapılar',
+        'Endüstriyel raflar',
     ],
-    "Kaldırma Platformu": [
-        "Engelli Platformu",
-        "Yük Platformu",
-        "Araç Lift",
-        "Makaslı Platform"
+    'İskeleler (Yapı İşleri)': [
+        'Mobil erişim ve çalışma kuleleri (seyyar iskeleler)',
+        'Yapı iskeleleri',
     ],
-    "Vinç": [
-        "Köprü Vinç",
-        "Portal Vinç",
-        "Kule Vinç",
-        "Mobil Vinç"
+    'İş Makineleri': [
+        'Asfaltlama makinaları',
+        'Beton ve harç için taşıma - püskürtme ve yerleştirme makineleri (beton pompası)',
+        'Boru döşeyiciler',
+        'Çekici dozerler',
+        'Damperli kamyonlar',
+        'Greyderler',
+        'Halatlı kazıcılar',
+        'Hidrolik kazıcılar',
+        'Kazıcı yükleyiciler',
+        'Skreyperler',
+        'Sondaj makinaları',
+        'Toprak ve çöp sıkıştırıcılar',
+        'Trençerler',
+        'Yol düzeltme makinaları',
+        'Yükleyiciler',
+        'Zemin sıkıştırma makinaları',
+        'Zemin stabilize makinaları',
     ],
-    "Forklift": [
-        "Elektrikli Forklift",
-        "Dizel Forklift",
-        "LPG Forklift",
-        "Reach Truck"
+    'Kaldırma ve İletme Ekipmanları': [
+        'Araç kaldırma liftleri',
+        'Asılı erişim donanımları',
+        'Eğimli yük taşıma tertibatları',
+        'Endüstriyel Araçlar / Değişken Erişimli Araç',
+        'Endüstriyel Araçlar / Forklift',
+        'Endüstriyel Araçlar / İstif Makinası',
+        'Endüstriyel Araçlar / Sipariş Toplayıcı',
+        'Endüstriyel Araçlar / Transpalet',
+        'Endüstriyel Araçlar / Yük ve Personel Taşıyıcı',
+        'Hareket engelliler için güç tahrikli kaldırma platformları',
+        'İnşaat asansörleri',
+        'Kablolu taşıma tesisatları',
+        'Kaldırma Aksesuarları ve Taşıyıcılar / Kıskaçlar',
+        'Kaldırma Aksesuarları ve Taşıyıcılar / Sapanlar',
+        'Kaldırma Aksesuarları ve Taşıyıcılar / Vakum Kaldırıcı',
+        'Kaldırma Tablaları',
+        'Krenler / Döner Kollu-Pergel',
+        'Krenler / Kıyı Ötesi',
+        'Krenler / Köprülü',
+        'Krenler / Kule Vinç',
+        'Krenler / Mobil Vinç',
+        'Krenler / Portal',
+        'Krenler / Yükleyici',
+        'Kren asansörleri',
+        'Manipülatörler',
+        'Servis asansörleri',
+        'Sürekli taşıma donanımları (konveyörler)',
+        'Sütunlu çalışma platformları',
+        'Sütunlu Çalışma Platformu',
+        'Uçak yer destek donanımları',
+        'Vinç / Çektirme',
+        'Vinç / Gerdirme ve Benzeri',
+        'Vinç / Monoray',
+        'Vinç / Traksiyonel',
+        'Yükseltilebilen seyyar iş platformları',
+        'Yük asansörleri',
+        'Yürüyen merdivenler ve yürüyen yollar',
+        'Yürüyen Merdiven ve Bant',
     ],
-    "İskele": [
-        "Sıva İskelesi",
-        "Asma İskele",
-        "Mobil İskele",
-        "Çelik İskele"
-    ]
+    'Tesisatlar III': [
+        'Havalandırma ve klima tesisatı',
+        'Kaçış yolu basınçlandırma sistemleri ve duman tahliye sistemleri',
+        'Portatif yangın söndürücüler (yangın söndürme cihazları)',
+        'Yangın söndürme sistemleri, otomatik yağmurlama sistemleri, otomatik gazlı söndürme sistemleri',
+    ],
+    'Tezgâhlar': [
+        'Ağaç işleme tezgahları',
+        'Delme makinaları',
+        'Freze tezgahları',
+        'Giyotin makaslar',
+        'Hareketsiz taşlama makineleri',
+        'Hidrolik abkant presler',
+        'Hidrolik presler',
+        'İşleme merkezleri',
+        'Mekanik presler',
+        'Pnömatik presler',
+        'Soğuk metal testereleri',
+        'Şerit testere (ağaç işleme makinaları)',
+        'Şerit testere (gıda işleme makineleri)',
+        'Torna tezgahları',
+        'Transfer tipi ve özel amaçlı tezgâhlar',
+    ],
 }
+
+# Excel listesinden önceki varsayılan kategoriler: tek seferlik geçişte `kategoriler`'den kaldırılır
+# (raporlardaki kategori/alt kategori yazıları değişmez).
+ESKI_VARSAYILAN_KATEGORILER = ['Basınçlı Kaplar', 'Asansör', 'Kaldırma-İletme', 'Kaldırma Platformu', 'Vinç', 'Forklift', 'İskele']

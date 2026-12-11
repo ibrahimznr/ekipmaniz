@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -81,8 +81,20 @@ const FiltrelemePanel = ({ filters, onFilterChange, raporlar = [] }) => {
 
   const hasActiveFilters = localFilters.kategori || localFilters.alt_kategori || localFilters.periyot || localFilters.uygunluk || localFilters.firma || localFilters.seri_no;
 
-  // Seçili kategoriye ait alt kategoriler
-  const selectedKategoriObj = kategoriler.find((k) => k.isim === localFilters.kategori);
+  // Listeden kaldırılmış (eski) kategorilerle kayıtlı raporlar da filtrelenebilsin: değerleri raporlardan topla
+  const tumKategoriler = useMemo(() => {
+    const adlar = new Set(kategoriler.map((k) => k.isim));
+    const eski = {};
+    (raporlar || []).forEach((r) => {
+      if (!r?.kategori || adlar.has(r.kategori)) return;
+      if (!eski[r.kategori]) eski[r.kategori] = new Set();
+      if (r.alt_kategori) eski[r.kategori].add(r.alt_kategori);
+    });
+    return [...kategoriler, ...Object.entries(eski).map(([isim, s]) => ({ id: `eski-${isim}`, isim, alt_kategoriler: [...s], eski: true }))];
+  }, [kategoriler, raporlar]);
+
+  // Seçili kategoriye ait ekipman türleri (alt kategoriler)
+  const selectedKategoriObj = tumKategoriler.find((k) => k.isim === localFilters.kategori);
   const altKategoriler = selectedKategoriObj?.alt_kategoriler || [];
 
   return (
@@ -116,9 +128,9 @@ const FiltrelemePanel = ({ filters, onFilterChange, raporlar = [] }) => {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="__all__">Tüm kategoriler</SelectItem>
-              {kategoriler.map((kat) => (
+              {tumKategoriler.map((kat) => (
                 <SelectItem key={kat.id} value={kat.isim}>
-                  {kat.isim}
+                  {kat.isim}{kat.eski ? ' (eski)' : ''}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -127,17 +139,17 @@ const FiltrelemePanel = ({ filters, onFilterChange, raporlar = [] }) => {
 
         {/* Alt Kategori Filter - sadece kategori seçili ve alt kategoriler varsa aktif */}
         <div className="space-y-1">
-          <Label className="text-xs text-gray-600">Alt Kategori</Label>
+          <Label className="text-xs text-gray-600">Ekipman Türü</Label>
           <Select
             value={localFilters.alt_kategori || "__all__"}
             onValueChange={(value) => handleFilterChange('alt_kategori', value === "__all__" ? "" : value)}
             disabled={!localFilters.kategori || altKategoriler.length === 0}
           >
-            <SelectTrigger aria-label="Alt kategori" data-testid="filter-alt-kategori-select">
-              <SelectValue placeholder={!localFilters.kategori ? 'Önce kategori seçin' : (altKategoriler.length === 0 ? 'Alt kategori yok' : 'Tüm alt kategoriler')} />
+            <SelectTrigger aria-label="Ekipman türü" data-testid="filter-alt-kategori-select">
+              <SelectValue placeholder={!localFilters.kategori ? 'Önce kategori seçin' : (altKategoriler.length === 0 ? 'Ekipman türü yok' : 'Tüm ekipman türleri')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__all__">Tüm alt kategoriler</SelectItem>
+              <SelectItem value="__all__">Tüm ekipman türleri</SelectItem>
               {altKategoriler.map((altKat) => (
                 <SelectItem key={altKat} value={altKat}>
                   {altKat}

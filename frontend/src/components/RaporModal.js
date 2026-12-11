@@ -658,21 +658,25 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
                         {kat.isim}
                       </SelectItem>
                     ))}
+                    {/* Düzenlenen rapor listeden kaldırılmış bir kategoride ise değeri korunur */}
+                    {formData.kategori && !kategoriler.some((k) => k.isim === formData.kategori) && (
+                      <SelectItem value={formData.kategori}>{formData.kategori} (eski)</SelectItem>
+                    )}
                   </SelectContent>
                 </Select>
               </div>
 
               {/* Alt Kategori */}
-              {altKategoriler.length > 0 && (
+              {(altKategoriler.length > 0 || formData.alt_kategori) && (
                 <div className="space-y-2">
-                  <Label htmlFor="alt_kategori">Alt Kategori</Label>
+                  <Label htmlFor="alt_kategori">Ekipman Türü</Label>
                   <Select 
                     value={formData.alt_kategori} 
                     onValueChange={(value) => handleChange('alt_kategori', value)}
                     disabled={isHeaderLocked}
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder="Alt kategori seçin" />
+                      <SelectValue placeholder="Ekipman türü seçin" />
                     </SelectTrigger>
                     <SelectContent>
                       {altKategoriler.map((altKat) => (
@@ -680,6 +684,9 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
                           {altKat}
                         </SelectItem>
                       ))}
+                      {formData.alt_kategori && !altKategoriler.includes(formData.alt_kategori) && (
+                        <SelectItem value={formData.alt_kategori}>{formData.alt_kategori} (eski)</SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
                 </div>

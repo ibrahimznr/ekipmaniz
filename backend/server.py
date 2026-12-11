@@ -26,7 +26,7 @@ from routers.yasal import router as yasal_router
 from routers.kvkk_basvuru import router as kvkk_basvuru_router
 from routers.saklama import router as saklama_router
 from routers.roller import router as roller_router
-from constants import KATEGORI_ALT_KATEGORI
+from constants import ESKI_VARSAYILAN_KATEGORILER, KATEGORI_ALT_KATEGORI
 from models import Kategori, Proje
 
 # Routers
@@ -275,6 +275,18 @@ async def startup_db():
             doc = kategori.model_dump()
             doc['created_at'] = doc['created_at'].isoformat()
             await db.kategoriler.insert_one(doc)
+        else:
+            # Var olan kategoriye listede olup eksik kalan ekipman türlerini ekle (admin'in eklediklerine dokunmaz)
+            await db.kategoriler.update_one({"isim": cat_name}, {"$addToSet": {"alt_kategoriler": {"$each": alt_kats}}})
+
+    # Tek seferlik: Excel listesinden önceki varsayılan kategorileri seçim listesinden kaldır
+    # (raporlardaki kategori yazıları değişmez; admin sonradan aynı adla yeniden eklerse bir daha silinmez)
+    if not await db.sistem_gecisleri.find_one({"id": "kategori_excel_2026_12"}):
+        kaldir = [k for k in ESKI_VARSAYILAN_KATEGORILER if k not in KATEGORI_ALT_KATEGORI]
+        silinen = (await db.kategoriler.delete_many({"isim": {"$in": kaldir}})).deleted_count
+        await db.sistem_gecisleri.insert_one({"id": "kategori_excel_2026_12", "silinen": silinen,
+                                              "tarih": datetime.now(timezone.utc).isoformat()})
+        logger.info(f"Kategori geçişi: {silinen} eski varsayılan kategori kaldırıldı")
     
     # Create default project
     default_proje_exists = await db.projeler.find_one({"proje_adi": "Çukurova Deprem Konutları Projesi"})
