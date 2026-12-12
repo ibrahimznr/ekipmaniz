@@ -119,6 +119,10 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | kalibrasyon | `/api/kalibrasyon/{cihaz_id}` | PUT | ✔ | – | – | ✅ |  | yalnızca platform admin |
 | kalibrasyon | `/api/kalibrasyon/{cihaz_id}` | DELETE | ✔ | – | – | ✅ |  | yalnızca platform admin |
 | kategoriler | `/api/kategoriler` | GET | ✔ | – | – | ⚪ |  |  |
+| muayene_kriterleri | `/api/muayene-kriter-sablonlari` | GET | ✔ | – | – | ⚪ | test_muayene_kriterleri | global şablon; yalnız platform admin |
+| muayene_kriterleri | `/api/muayene-kriter-sablonlari/bul` | GET | ✔ | – | – | ⚪ | test_muayene_kriterleri | giriş yapmış kullanıcı; global şablon (firma verisi yok) |
+| muayene_kriterleri | `/api/muayene-kriter-sablonlari` | PUT | ✔ | – | – | ⚪ | test_muayene_kriterleri | yalnız platform admin; kategori+ekipman türü başına tek kayıt |
+| muayene_kriterleri | `/api/muayene-kriter-sablonlari/{sablon_id}` | DELETE | ✔ | – | – | ⚪ | test_muayene_kriterleri | yalnız platform admin |
 | kategoriler | `/api/kategoriler/excel/template` | GET | ✔ | – | – | ⚪ |  |  |
 | kategoriler | `/api/kategoriler/excel/import` | POST | ✔ | – | – | ⚪ |  |  |
 | kategoriler | `/api/kategoriler` | POST | ✔ | – | – | ⚪ |  |  |

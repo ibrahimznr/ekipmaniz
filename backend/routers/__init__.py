@@ -26,6 +26,7 @@ from .ekstralar import router as ekstralar_router
 from .periyodik import router as periyodik_router
 from .portal import router as portal_router
 from .pk_firmalari import router as pk_firmalari_router
+from .muayene_kriterleri import router as muayene_kriterleri_router
 from .gdraft import router as gdraft_router
 from .duyurular import router as duyurular_router
 from .qr import router as qr_router
@@ -75,6 +76,7 @@ __all__ = [
     'periyodik_router',
     'portal_router',
     'pk_firmalari_router',
+    'muayene_kriterleri_router',
     'gdraft_router',
     'duyurular_router',
     'qr_router',

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { cachedGet } from '@/services/offlineReadApi';
 import { Button } from '@/components/ui/button';
@@ -58,6 +58,9 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
   const [projeler, setProjeler] = useState([]);
   // Projenin firmasının (Yönetim › Periyodik Kontrol Firmaları) ölçü aletleri: {firma, aletler}
   const [firmaAletleri, setFirmaAletleri] = useState(null);
+  // Kategori / ekipman türüne göre muayene kriteri şablonu (Yönetim › Muayene Kriter Şablonları)
+  const [kriterSablonu, setKriterSablonu] = useState(null);
+  const otoKriterler = useRef('');   // en son şablondan doldurulan liste (elle değiştirilmediyse yenisiyle değişir)
   const [sehirler, setSehirler] = useState([]);
   const [kategoriler, setKategoriler] = useState([]);
   const [altKategoriler, setAltKategoriler] = useState([]);
@@ -236,6 +239,35 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
       .catch(() => { if (!iptal) setFirmaAletleri(null); });
     return () => { iptal = true; };
   }, [open, formData.proje_id, rapor]);
+
+  // Kategori / ekipman türü değişince şablon alınır; yeni ekipmanda kriterler boşsa ya da hâlâ önceki
+  // şablonun aynısıysa (elle değiştirilmemişse) şablonla doldurulur.
+  useEffect(() => {
+    if (!open || !formData.kategori) { setKriterSablonu(null); return undefined; }
+    let iptal = false;
+    cachedGet('/api/muayene-kriter-sablonlari/bul', { params: { kategori: formData.kategori, alt_kategori: formData.alt_kategori || undefined } })
+      .then(({ data }) => {
+        if (iptal) return;
+        const sb = data?.sablon || null;
+        setKriterSablonu(sb);
+        if (rapor || !sb) return;
+        setFormData((prev) => {
+          const simdiki = JSON.stringify((prev.muayene_kriterleri || []).map((k) => k.kriter || ''));
+          const bos = !(prev.muayene_kriterleri || []).some((k) => (k.kriter || '').trim() || k.sonuc);
+          if (!bos && simdiki !== otoKriterler.current) return prev;
+          otoKriterler.current = JSON.stringify(sb.kriterler);
+          return { ...prev, muayene_kriterleri: sb.kriterler.map((kriter) => ({ kriter, sonuc: '' })) };
+        });
+      })
+      .catch(() => { if (!iptal) setKriterSablonu(null); });
+    return () => { iptal = true; };
+  }, [open, formData.kategori, formData.alt_kategori, rapor]);
+
+  const sablondanKriterDoldur = () => {
+    otoKriterler.current = JSON.stringify(kriterSablonu.kriterler);
+    setFormData((prev) => ({ ...prev, muayene_kriterleri: kriterSablonu.kriterler.map((kriter) => ({ kriter, sonuc: '' })) }));
+    toast.success(`${kriterSablonu.kriterler.length} kriter şablondan alındı`);
+  };
 
   const firmaAletleriniDoldur = () => {
     const gecerli = gecerliAletler(firmaAletleri);
@@ -939,7 +971,14 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
               <Bolum no="5." baslik="Muayene Kriterleri ve Testler">
                 <ListeEditor alan="muayene_kriterleri" deger={formData.muayene_kriterleri} onChange={(v) => handleChange('muayene_kriterleri', v)} ekleEtiketi="Kriter ekle"
                   sutunlar={[{ alan: 'kriter', etiket: 'Kriter', genis: true }, { alan: 'sonuc', etiket: 'Sonuç', tip: 'secim', secenekler: KRITER_SONUCLARI }]} />
-                {(formData.muayene_kriterleri || []).length === 0 && (
+                {kriterSablonu ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-600" data-testid="kriter-sablon-kaynak">
+                    <span>Şablon: <b>{kriterSablonu.kategori} › {kriterSablonu.alt_kategori || 'Genel'}</b> ({kriterSablonu.kriterler.length} kriter)</span>
+                    <Button type="button" variant="ghost" size="sm" className="h-8 text-blue-700" onClick={sablondanKriterDoldur} data-testid="kriter-sablondan-doldur">
+                      Şablondan yeniden doldur
+                    </Button>
+                  </div>
+                ) : (formData.muayene_kriterleri || []).length === 0 && (
                   <Button type="button" variant="ghost" size="sm" className="text-blue-700" data-testid="ornek-kriterler"
                     onClick={() => handleChange('muayene_kriterleri', ORNEK_KRITERLER.map((kriter) => ({ kriter, sonuc: '' })))}>
                     Örnek kriter listesini ekle (düzenlenebilir)
