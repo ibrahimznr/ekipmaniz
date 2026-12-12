@@ -28,10 +28,12 @@ class OlcumAleti(BaseModel):
 class MuayeneKriteri(BaseModel):
     kriter: Optional[str] = Field(**_K)
     sonuc: Optional[str] = Field(**_K)   # Uygun / Uygun Değil / Uygulanamaz
+    kusur_nedeni: Optional[str] = Field(default=None, max_length=1000)   # "Uygun Değil" için (formda zorunlu)
 
 
 class Kusur(BaseModel):
-    aciklama: Optional[str] = Field(default=None, max_length=1000)
+    kriter: Optional[str] = Field(**_K)  # doluysa "Uygun Değil" kriterinden otomatik oluşturuldu
+    aciklama: Optional[str] = Field(default=None, max_length=1600)
     derece: Optional[str] = Field(**_K)  # Hafif / Ağır
     oneri: Optional[str] = Field(default=None, max_length=1000)
 
@@ -63,6 +65,18 @@ class FormAlanlari(BaseModel):
 
 
 FORM_ALANLARI = set(FormAlanlari.model_fields)
+
+
+class _KusurNedeniZorunlu(BaseModel):
+    """Yazma modelleri için: "Uygun Değil" kriterinde kusur nedeni zorunlu (okuma modeli `Rapor`
+    eski kayıtları bozmamak için bu kuralı uygulamaz)."""
+
+    @model_validator(mode="after")
+    def _kusur_nedeni(self):
+        for i, k in enumerate(getattr(self, "muayene_kriterleri", None) or [], 1):
+            if k.sonuc == "Uygun Değil" and (k.kriter or "").strip() and not (k.kusur_nedeni or "").strip():
+                raise ValueError(f'Muayene kriteri {i}: "Uygun Değil" için kusur nedeni zorunlu')
+        return self
 
 
 class Rapor(FormAlanlari):
@@ -120,7 +134,7 @@ class Rapor(FormAlanlari):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class RaporCreate(FormAlanlari):
+class RaporCreate(FormAlanlari, _KusurNedeniZorunlu):
     proje_id: str
     sehir: str
     ekipman_adi: str
@@ -158,7 +172,7 @@ class RaporCreate(FormAlanlari):
     bez_sapan_kapasite: Optional[str] = None
     bez_sapan_emniyet_faktoru: Optional[str] = None
 
-class RaporUpdate(FormAlanlari):
+class RaporUpdate(FormAlanlari, _KusurNedeniZorunlu):
     rapor_no: Optional[str] = None
     proje_id: Optional[str] = None
     sehir: Optional[str] = None

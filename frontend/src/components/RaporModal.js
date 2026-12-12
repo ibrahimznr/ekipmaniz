@@ -28,7 +28,7 @@ import DragDropImageUpload from './DragDropImageUpload';
 import { QRScanInput } from './QRScanInput';
 import {
   Alan, Bolum, KONTROL_TURLERI, KRITER_SONUCLARI, KUSUR_DERECELERI, ListeEditor, ORNEK_KRITERLER,
-  bosSatirlariAt, ekipmanaOzguBos, formBos, formdanYukle, kontrolSuresiHatasi,
+  bosSatirlariAt, ekipmanaOzguBos, formBos, formdanYukle, kontrolSuresiHatasi, kriterleriAyarla, kusurNedeniHatasi, UYGUN_DEGIL,
 } from './rapor/MuayeneFormu';
 
 // 2.2 Tespit edilen: halat / zincir / kanca / sapan alanları [alan, etiket, örnek, sayısal]
@@ -256,7 +256,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
           const bos = !(prev.muayene_kriterleri || []).some((k) => (k.kriter || '').trim() || k.sonuc);
           if (!bos && simdiki !== otoKriterler.current) return prev;
           otoKriterler.current = JSON.stringify(sb.kriterler);
-          return { ...prev, muayene_kriterleri: sb.kriterler.map((kriter) => ({ kriter, sonuc: '' })) };
+          return kriterleriAyarla(prev, sb.kriterler.map((kriter) => ({ kriter, sonuc: '', kusur_nedeni: '' })));
         });
       })
       .catch(() => { if (!iptal) setKriterSablonu(null); });
@@ -265,7 +265,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
 
   const sablondanKriterDoldur = () => {
     otoKriterler.current = JSON.stringify(kriterSablonu.kriterler);
-    setFormData((prev) => ({ ...prev, muayene_kriterleri: kriterSablonu.kriterler.map((kriter) => ({ kriter, sonuc: '' })) }));
+    setFormData((prev) => kriterleriAyarla(prev, kriterSablonu.kriterler.map((kriter) => ({ kriter, sonuc: '', kusur_nedeni: '' }))));
     toast.success(`${kriterSablonu.kriterler.length} kriter şablondan alındı`);
   };
 
@@ -387,6 +387,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (kontrolSuresiHatasi(formData)) { toast.error(kontrolSuresiHatasi(formData)); return; }
+    if (kusurNedeniHatasi(formData)) { toast.error(kusurNedeniHatasi(formData)); return; }
     setLoading(true);
 
     try {
@@ -520,6 +521,8 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
       bez_sapan_kapasite: '',
       bez_sapan_emniyet_faktoru: '',
       ...ekipmanaOzguBos(),
+      // kriter listesi sonraki ekipmana kalır, sonuçlar ve kusur nedenleri ekipmana özgüdür
+      muayene_kriterleri: (prev.muayene_kriterleri || []).map((k) => ({ ...k, sonuc: '', kusur_nedeni: '' })),
     }));
     setSelectedImages([]);
     setSelectedImageFiles([]);
@@ -552,6 +555,7 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
   const handleSaveAndAddNew = async (e) => {
     e.preventDefault();
     if (kontrolSuresiHatasi(formData)) { toast.error(kontrolSuresiHatasi(formData)); return; }
+    if (kusurNedeniHatasi(formData)) { toast.error(kusurNedeniHatasi(formData)); return; }
     setLoading(true);
 
     try {
@@ -969,8 +973,17 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
               </Bolum>
 
               <Bolum no="5." baslik="Muayene Kriterleri ve Testler">
-                <ListeEditor alan="muayene_kriterleri" deger={formData.muayene_kriterleri} onChange={(v) => handleChange('muayene_kriterleri', v)} ekleEtiketi="Kriter ekle"
-                  sutunlar={[{ alan: 'kriter', etiket: 'Kriter', genis: true }, { alan: 'sonuc', etiket: 'Sonuç', tip: 'secim', secenekler: KRITER_SONUCLARI }]} />
+                <ListeEditor alan="muayene_kriterleri" deger={formData.muayene_kriterleri} onChange={(v) => setFormData((prev) => kriterleriAyarla(prev, v))} ekleEtiketi="Kriter ekle"
+                  sutunlar={[{ alan: 'kriter', etiket: 'Kriter', genis: true }, { alan: 'sonuc', etiket: 'Sonuç', tip: 'secim', secenekler: KRITER_SONUCLARI }]}
+                  altSatir={(s, i, degistir) => s.sonuc === UYGUN_DEGIL && (
+                    <label className="block">
+                      <span className="text-xs font-medium text-red-700">Kusur nedeni *</span>
+                      <Textarea rows={2} maxLength={1000} required value={s.kusur_nedeni || ''} onChange={(e) => degistir('kusur_nedeni', e.target.value)}
+                        placeholder="Uygunsuzluğun nedenini açıklayın (Kusur Açıklamaları'na aktarılır)"
+                        className={`mt-1 bg-white text-sm ${(s.kusur_nedeni || '').trim() ? '' : 'border-red-400 focus-visible:ring-red-400'}`}
+                        data-testid={`kusur-nedeni-${i}`} aria-label={`${i + 1}. kriterin kusur nedeni`} />
+                    </label>
+                  )} />
                 {kriterSablonu ? (
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-600" data-testid="kriter-sablon-kaynak">
                     <span>Şablon: <b>{kriterSablonu.kategori} › {kriterSablonu.alt_kategori || 'Genel'}</b> ({kriterSablonu.kriterler.length} kriter)</span>
@@ -986,8 +999,9 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
                 )}
               </Bolum>
 
-              <Bolum no="6." baslik="Kusur Açıklamaları">
+              <Bolum no="6." baslik="Kusur Açıklamaları" aciklama={'"Uygun Değil" işaretlenen muayene kriterleri kusur nedeniyle birlikte buraya otomatik eklenir; derece ve öneriyi siz girin.'}>
                 <ListeEditor alan="kusurlar" deger={formData.kusurlar} onChange={(v) => handleChange('kusurlar', v)} ekleEtiketi="Kusur ekle" bosMetin="Kusur yok."
+                  kilitli={(s, alan) => !!s.kriter && alan === 'aciklama'} silinemez={(s) => !!s.kriter}
                   sutunlar={[{ alan: 'aciklama', etiket: 'Kusur', genis: true, uzun: true }, { alan: 'derece', etiket: 'Derece', tip: 'secim', secenekler: KUSUR_DERECELERI },
                     { alan: 'oneri', etiket: 'Öneri', genis: true, uzun: true }]} />
               </Bolum>

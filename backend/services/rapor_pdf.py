@@ -465,7 +465,8 @@ def build_rapor_story(rapor: Dict[str, Any], medya_dosyalari: List[Dict[str, Any
 
     baslik("5. Muayene Kriterleri ve Testler")
     liste_tablo(["No", "Kriter", "Sonuç"], [1.2, 12.3, 3.5],
-                [[str(i), x.get("kriter"), x.get("sonuc")] for i, x in enumerate(liste("muayene_kriterleri"), 1)], 2)
+                [[str(i), (x.get("kriter") or "") + (f" — Kusur nedeni: {x['kusur_nedeni']}" if x.get("kusur_nedeni") else ""),
+                  x.get("sonuc")] for i, x in enumerate(liste("muayene_kriterleri"), 1)], 2)
 
     baslik("6. Kusur Açıklamaları")
     liste_tablo(["No", "Kusur", "Derece", "Öneri"], [1.2, 7.3, 2.5, 6.0],

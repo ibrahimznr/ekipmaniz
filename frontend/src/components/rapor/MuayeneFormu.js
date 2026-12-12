@@ -32,8 +32,39 @@ export const ORNEK_KRITERLER = [
 export const LISTE_ALANLARI = {
   test_degerleri: { bos: { ad: '', deger: '', birim: '', sonuc: '' } },
   olcum_aletleri: { bos: { alet: '', marka_seri: '', kalibrasyon_tarihi: '', gecerlilik_tarihi: '' } },
-  muayene_kriterleri: { bos: { kriter: '', sonuc: '' } },
+  muayene_kriterleri: { bos: { kriter: '', sonuc: '', kusur_nedeni: '' } },
   kusurlar: { bos: { aciklama: '', derece: '', oneri: '' } },
+};
+
+export const UYGUN_DEGIL = 'Uygun Değil';
+const kriterAdi = (k) => (k || '').trim().replace(/[\s,;:.]+$/, '');
+
+/**
+ * "Uygun Değil" işaretlenen kriterlerden kusur satırları: aciklama = "Kriter: kusur nedeni", `kriter` alanı
+ * satırı kritere bağlar (otomatik satır). Elle eklenen kusurlar (kriter alanı yok) korunur; otomatik satırın
+ * derece/öneri değerleri kriter aynı kaldıkça saklanır.
+ */
+export const kusurlariEsitle = (kriterler, kusurlar) => {
+  const eski = kusurlar || [];
+  const oto = (kriterler || []).filter((k) => k.sonuc === UYGUN_DEGIL && (k.kriter || '').trim()).map((k) => {
+    const ad = kriterAdi(k.kriter);
+    const onceki = eski.find((x) => x.kriter === ad) || {};
+    const neden = (k.kusur_nedeni || '').trim();
+    return { kriter: ad, aciklama: neden ? `${ad}: ${neden}` : ad, derece: onceki.derece || '', oneri: onceki.oneri || '' };
+  });
+  return [...oto, ...eski.filter((x) => !x.kriter)];
+};
+
+/** Kriter listesini değiştirir ve kusurları eşitler (Uygun Değil dışındaki kriterlerin kusur nedeni silinir). */
+export const kriterleriAyarla = (prev, kriterler) => {
+  const temiz = (kriterler || []).map((k) => (k.sonuc === UYGUN_DEGIL ? k : { ...k, kusur_nedeni: '' }));
+  return { ...prev, muayene_kriterleri: temiz, kusurlar: kusurlariEsitle(temiz, prev.kusurlar) };
+};
+
+/** "Uygun Değil" olup kusur nedeni yazılmamış kriter varsa hata metni. */
+export const kusurNedeniHatasi = (f) => {
+  const eksik = (f.muayene_kriterleri || []).findIndex((k) => k.sonuc === UYGUN_DEGIL && (k.kriter || '').trim() && !(k.kusur_nedeni || '').trim());
+  return eksik >= 0 ? `Muayene kriteri ${eksik + 1}: "Uygun Değil" için kusur nedenini yazın` : null;
 };
 
 const METIN_ALANLARI = [
@@ -92,7 +123,7 @@ const SECIM = 'h-10 w-full rounded-md border border-input bg-background px-2 tex
  * Satır ekle/sil listesi. sutunlar: [{alan, etiket, tip: 'metin'|'tarih'|'secim', secenekler, genis}]
  * Mobilde her satır kart, sm ve üstünde ızgara.
  */
-export function ListeEditor({ alan, deger, onChange, sutunlar, ekleEtiketi, bosMetin, testId }) {
+export function ListeEditor({ alan, deger, onChange, sutunlar, ekleEtiketi, bosMetin, testId, altSatir, kilitli, silinemez }) {
   const satirlar = deger || [];
   const degistir = (i, k, v) => onChange(satirlar.map((s, j) => (j === i ? { ...s, [k]: v } : s)));
   const ekle = () => onChange([...satirlar, { ...LISTE_ALANLARI[alan].bos }]);
@@ -108,7 +139,9 @@ export function ListeEditor({ alan, deger, onChange, sutunlar, ekleEtiketi, bosM
             {sutunlar.map((c) => (
               <label key={c.alan} className="block min-w-0">
                 <span className="text-[11px] font-medium text-gray-600 sm:sr-only">{c.etiket}</span>
-                {c.tip === 'secim' ? (
+                {kilitli?.(s, c.alan) ? (
+                  <div className="min-h-10 rounded-md border border-gray-200 bg-gray-100 px-3 py-2 text-sm text-gray-800" aria-label={c.etiket}>{s[c.alan]}</div>
+                ) : c.tip === 'secim' ? (
                   <select className={SECIM} value={s[c.alan] || ''} aria-label={c.etiket} onChange={(e) => degistir(i, c.alan, e.target.value)}>
                     <option value="">{c.etiket}</option>
                     {c.secenekler.map((o) => <option key={o} value={o}>{o}</option>)}
@@ -126,10 +159,13 @@ export function ListeEditor({ alan, deger, onChange, sutunlar, ekleEtiketi, bosM
                 )}
               </label>
             ))}
+            {altSatir && <div className="sm:col-span-full">{altSatir(s, i, (k, v) => degistir(i, k, v))}</div>}
           </div>
-          <Button type="button" variant="ghost" size="sm" className="h-10 shrink-0 px-2 text-red-600" onClick={() => sil(i)} aria-label={`${i + 1}. satırı sil`}>
-            <Trash2 className="h-4 w-4" />
-          </Button>
+          {silinemez?.(s) ? <span className="w-10 shrink-0" /> : (
+            <Button type="button" variant="ghost" size="sm" className="h-10 shrink-0 px-2 text-red-600" onClick={() => sil(i)} aria-label={`${i + 1}. satırı sil`}>
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          )}
         </div>
       ))}
       <Button type="button" variant="outline" size="sm" onClick={ekle} data-testid={`${testId || `liste-${alan}`}-ekle`}>

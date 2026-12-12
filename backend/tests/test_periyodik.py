@@ -57,8 +57,9 @@ FORM = {
     "test_degerleri": [{"ad": "Statik yük testi", "deger": "1,25", "birim": "× SWL", "sonuc": "Uygun"}],
     "olcum_aletleri": [{"alet": "Dinamometre", "marka_seri": "DN-1", "kalibrasyon_tarihi": "2026-01-10",
                         "gecerlilik_tarihi": "2027-01-10"}],
-    "muayene_kriterleri": [{"kriter": "Fren sistemi", "sonuc": "Uygun"}, {"kriter": "Halat", "sonuc": "Uygun Değil"}],
-    "kusurlar": [{"aciklama": "Halatta tel kopukluğu", "derece": "Ağır", "oneri": "Halatı değiştirin"}],
+    "muayene_kriterleri": [{"kriter": "Fren sistemi", "sonuc": "Uygun", "kusur_nedeni": None},
+                           {"kriter": "Halat", "sonuc": "Uygun Değil", "kusur_nedeni": "Tel kopukluğu"}],
+    "kusurlar": [{"kriter": "Halat", "aciklama": "Halat: Tel kopukluğu", "derece": "Ağır", "oneri": "Halatı değiştirin"}],
     "kanaat": "Kusur giderildikten sonra kullanılabilir.", "sonraki_kontrol_tarihi": "2027-12-15",
     "yetkili_adi": "Test Mühendis", "yetkili_unvan": "Makine Mühendisi", "yetkili_belge_no": "MMO-0000",
 }
@@ -148,11 +149,14 @@ def test_tam_akis(env):
     # muayene formu 9 başlık alanları saklanır ve güncellenir
     g = _ok(env["per"].get(f"{API}/raporlar/{r1['id']}"), "rapor oku")
     assert all(g[k] == v for k, v in FORM.items()), {k: g.get(k) for k in FORM}
-    yeni = [{"kriter": "Fren sistemi", "sonuc": "Uygun"}]
+    yeni = [{"kriter": "Fren sistemi", "sonuc": "Uygun", "kusur_nedeni": None}]
     _ok(env["per"].put(f"{API}/raporlar/{r1['id']}", json={"muayene_kriterleri": yeni, "kusurlar": []}), "form güncelle")
     g = _ok(env["per"].get(f"{API}/raporlar/{r1['id']}"), "rapor oku 2")
     assert g["muayene_kriterleri"] == yeni and g["kusurlar"] == [] and g["test_degerleri"] == FORM["test_degerleri"]
     assert env["per"].put(f"{API}/raporlar/{r1['id']}", json={"kusurlar": [{"derece": "x" * 400}]}).status_code == 422
+    # "Uygun Değil" kriterinde kusur nedeni zorunlu
+    r422 = env["per"].put(f"{API}/raporlar/{r1['id']}", json={"muayene_kriterleri": [{"kriter": "Halat", "sonuc": "Uygun Değil"}]})
+    assert r422.status_code == 422 and "kusur nedeni" in r422.text
     # Kontrol başlangıç/bitiş: bitiş başlangıçtan önce olamaz; rapor_tarihi istemciden yazılamaz
     _ok(env["per"].put(f"{API}/raporlar/{r1['id']}", json={
         "kontrol_baslangic": "2026-12-11T09:00", "kontrol_bitis": "2026-12-11T10:30", "rapor_tarihi": "2000-01-01"}), "kontrol süresi")
