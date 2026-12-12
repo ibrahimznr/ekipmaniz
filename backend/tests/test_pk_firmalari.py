@@ -211,7 +211,21 @@ def test_projenin_olcu_aletleri(env):
         assert a2["suresi_dolmus"] is True and a2["marka_seri"] is None
         assert uye.get(U, params={"proje_id": p2}).status_code == 404          # başka firmanın projesi
         assert _ok(admin.get(U, params={"proje_id": p1}), "admin")["aletler"]
+        assert d["kaynak"] == "proje"
         assert _ok(admin.get(U, params={"proje_id": p2}), "eşleşmeyen")["aletler"] == []
+        # Müşteri Portalı'nda p2'nin firmasına PK firması atanınca o firmanın aletleri gelir
+        kart = _ok(admin.post(f"{API}/portal/admin/firmalar",
+                              json={"firma_adi": f"BASKA_{RUN}", "isyeri_unvani": "Başka A.Ş.", "adres": "Test adresi 1",
+                                     "yetkili_ad": "Test Yetkili", "yetkili_email": "yetkili@example.com",
+                                     "yetkili_telefon": "05001112233", "pk_firma_id": f"oa-{RUN}"}), "kart")
+        d2 = _ok(admin.get(U, params={"proje_id": p2}), "atama")
+        assert d2["kaynak"] == "atama" and d2["firma"] == f"Ölçü Firması Ltd. {RUN}" and len(d2["aletler"]) == 2
+        liste = _ok(admin.get(f"{API}/portal/admin/firmalar"), "liste")
+        assert next(x for x in liste if x["ad"] == f"BASKA_{RUN}")["kart"]["pk_firma_adi"] == firma.lower()
+        assert admin.put(f"{API}/portal/admin/firmalar/{kart['id']}",
+                         json={**{k: kart[k] for k in ("isyeri_unvani", "adres", "yetkili_ad", "yetkili_email", "yetkili_telefon")},
+                               "pk_firma_id": "yok"}).status_code == 422
     finally:
+        _db.portal_firmalari.delete_many({"firma_adi": f"BASKA_{RUN}"})
         _db.pk_firmalari.delete_one({"id": f"oa-{RUN}"})
         _db.projeler.delete_many({"id": {"$in": [p1, p2]}})

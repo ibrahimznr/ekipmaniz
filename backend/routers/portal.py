@@ -87,6 +87,15 @@ class FirmaKarti(BaseModel):
     yetkili_telefon: str = Field(..., max_length=20)
     sabit_telefon: Optional[str] = Field(None, max_length=20)
     notlar: Optional[str] = Field(None, max_length=1000)
+    # Bu müşterinin ekipmanlarının periyodik kontrolünü yapan firma (pk_firmalari.id)
+    pk_firma_id: Optional[str] = Field(None, max_length=64)
+
+
+async def _pk_firma_dogrula(pk_firma_id: Optional[str]) -> Optional[str]:
+    pid = (pk_firma_id or "").strip() or None
+    if pid and not await db.pk_firmalari.find_one({"id": pid}, {"_id": 1}):
+        raise HTTPException(422, "Seçilen periyodik kontrol firması bulunamadı")
+    return pid
 
 
 class FirmaGirdi(FirmaKarti):
@@ -114,6 +123,10 @@ async def firmalar(current_user: dict = Depends(get_current_user)):
     """Firma listesi: sistemdeki firmalar + kartı olanlar; her birinin kartı (varsa)."""
     _admin(current_user)
     kartlar = {k["firma_adi"]: k async for k in db.portal_firmalari.find({}, {"_id": 0})}
+    pk_adlari = {f["id"]: f.get("kisa_ad") or f["unvan"]
+                 async for f in db.pk_firmalari.find({}, {"_id": 0, "id": 1, "unvan": 1, "kisa_ad": 1})}
+    for k in kartlar.values():
+        k["pk_firma_adi"] = pk_adlari.get(k.get("pk_firma_id"))
     adlar = await _firma_adlari()
     from services.firma_names import normalize_firma
     return [{"ad": a, "kart": kartlar.get(a)} for a in sorted(adlar, key=normalize_firma)]
@@ -134,7 +147,8 @@ async def firma_ekle(g: FirmaGirdi, current_user: dict = Depends(get_current_use
             break
     if await db.portal_firmalari.find_one({"firma_adi": ad}, {"_id": 1}):
         raise HTTPException(400, "Bu firmanın kartı zaten var; düzenleyin")
-    kart = {"id": str(uuid.uuid4()), "firma_adi": ad, **_kart_temizle(g), "created_at": _simdi(),
+    kart = {"id": str(uuid.uuid4()), "firma_adi": ad, **_kart_temizle(g),
+            "pk_firma_id": await _pk_firma_dogrula(g.pk_firma_id), "created_at": _simdi(),
             "created_by": current_user.get("id"), "updated_at": None}
     await db.portal_firmalari.insert_one(dict(kart))
     return kart
@@ -144,7 +158,7 @@ async def firma_ekle(g: FirmaGirdi, current_user: dict = Depends(get_current_use
 async def firma_guncelle(kart_id: str, g: FirmaKarti, current_user: dict = Depends(get_current_user)):
     """Kart bilgilerini günceller. Firma adı değişmez (raporlar, link ve hesaplar ona bağlı)."""
     _admin(current_user)
-    d = {**_kart_temizle(g), "updated_at": _simdi(), "updated_by": current_user.get("id")}
+    d = {**_kart_temizle(g), "pk_firma_id": await _pk_firma_dogrula(g.pk_firma_id), "updated_at": _simdi(), "updated_by": current_user.get("id")}
     k = await db.portal_firmalari.find_one_and_update({"id": kart_id}, {"$set": d}, projection={"_id": 0},
                                                      return_document=True)
     if not k:

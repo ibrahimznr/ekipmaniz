@@ -132,6 +132,7 @@ export default function MusteriPortali({ firmaEkleAcik = false, setFirmaEkleAcik
               {kart ? (
                 <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_1fr] sm:gap-y-2">
                   {[
+                    ['Periyodik kontrol firması', kart.pk_firma_adi || <span className="text-amber-700">Atanmadı — Düzenle'den seçin</span>],
                     ['İşyeri unvanı', kart.isyeri_unvani], ['Şube', kart.sube], ['Adres', kart.adres], ['İşyeri telefonu', kart.sabit_telefon],
                     ['Vergi dairesi / no', [kart.vergi_dairesi, kart.vergi_no].filter(Boolean).join(' · ')],
                     ['Firma yetkilisi', [kart.yetkili_ad, kart.yetkili_unvan].filter(Boolean).join(' — ')],

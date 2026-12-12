@@ -729,6 +729,24 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
                 {projeFirmasi && !isHeaderLocked && <p className="text-xs text-gray-500">Seçilen projenin firması.</p>}
               </div>
 
+              {/* Periyodik kontrol firması: Müşteri Portalı'nda bu müşteriye atanmış firma */}
+              {formData.proje_id && firmaAletleri && (
+                <div className={`rounded-md border px-3 py-2 text-sm md:col-span-2 ${firmaAletleri.firma ? 'border-blue-300 bg-white text-blue-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`}
+                  data-testid="pk-firma-bilgi">
+                  {firmaAletleri.firma ? (
+                    <>
+                      <span className="text-xs text-blue-700">Periyodik kontrol firması</span>
+                      <div className="font-semibold">{firmaAletleri.firma}</div>
+                      {firmaAletleri.kaynak !== 'atama' && (
+                        <div className="text-xs text-blue-700">Müşteri Portalı'nda bu müşteriye atanmamış; {firmaAletleri.kaynak === 'kullanici' ? 'sizin firmanız' : 'firma adıyla eşleşen kayıt'} kullanıldı.</div>
+                      )}
+                    </>
+                  ) : (
+                    <span>Bu müşteriye periyodik kontrol firması atanmamış (Yönetim Paneli › Müşteri Portalı › Firma bilgileri).</span>
+                  )}
+                </div>
+              )}
+
               {/* Kategori */}
               <div className="space-y-2">
                 <Label htmlFor="kategori">Kategori *</Label>

@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 
 export const KART_BOS = {
   firma_adi: '', isyeri_unvani: '', sube: '', adres: '', vergi_dairesi: '', vergi_no: '',
-  yetkili_ad: '', yetkili_unvan: '', yetkili_email: '', yetkili_telefon: '', sabit_telefon: '', notlar: '',
+  yetkili_ad: '', yetkili_unvan: '', yetkili_email: '', yetkili_telefon: '', sabit_telefon: '', notlar: '', pk_firma_id: '',
 };
 
 const hata = (e, v) => {
@@ -36,6 +36,12 @@ export default function FirmaKartiDialog({ open, onOpenChange, kart, firmaAdlari
   const duzenle = !!kart?.id;
   const [f, setF] = useState(KART_BOS);
   const [kaydediliyor, setKaydediliyor] = useState(false);
+  const [pkFirmalari, setPkFirmalari] = useState([]);
+
+  useEffect(() => {
+    if (!open) return;
+    api.get('/pk-firmalari').then(({ data }) => setPkFirmalari(data || [])).catch(() => setPkFirmalari([]));
+  }, [open]);
 
   useEffect(() => {
     if (open) {
@@ -108,6 +114,20 @@ export default function FirmaKartiDialog({ open, onOpenChange, kart, firmaAdlari
                   onChange={(e) => setF((o) => ({ ...o, vergi_no: e.target.value.replace(/\D/g, '') }))} />
               </Alan>
             </div>
+          </fieldset>
+
+          <fieldset className="space-y-3">
+            <legend className="mb-1 text-sm font-semibold text-gray-800">Periyodik kontrol</legend>
+            <Alan id="fk-pk_firma_id" etiket="Periyodik kontrolü yapan firma"
+              ipucu="Sahada bu firmanın projelerinde ekipman eklenirken muayene bu firma adına yapılır; ölçüm aletleri bu firmanın kayıtlarından gelir.">
+              <select id="fk-pk_firma_id" value={f.pk_firma_id} onChange={(e) => setF((o) => ({ ...o, pk_firma_id: e.target.value }))}
+                className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm" data-testid="fk-pk-firma">
+                <option value="">— Seçilmedi —</option>
+                {pkFirmalari.filter((p) => p.aktif !== false || p.id === f.pk_firma_id).map((p) => (
+                  <option key={p.id} value={p.id}>{p.kisa_ad ? `${p.kisa_ad} — ${p.unvan}` : p.unvan}</option>
+                ))}
+              </select>
+            </Alan>
           </fieldset>
 
           <fieldset className="space-y-3">
