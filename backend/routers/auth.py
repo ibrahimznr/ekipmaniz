@@ -102,6 +102,10 @@ async def get_current_user(request: Request, credentials: Optional[HTTPAuthoriza
     if "username" not in user:
         user["username"] = user["email"].split("@")[0]
 
+    # Firma kapsamı (PK firması → atanmış müşteriler); veritabanındaki aynı adlı alan yok sayılır
+    from services.permissions import KAPSAM_ALANI, firma_kapsami_hesapla
+    user[KAPSAM_ALANI] = await firma_kapsami_hesapla(user)
+
     return user
 
 

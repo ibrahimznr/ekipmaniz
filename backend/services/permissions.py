@@ -128,6 +128,64 @@ def require_permission(user: dict, key: str):
 # verisini göremez (güvenli-varsayılan).
 _NO_FIRMA_DENY = "__NO_FIRMA_DENY__"
 
+# Periyodik kontrol (PK) firması kapsamı: kullanıcının firması bir PK firmasıysa (pk_firmalari kısa adı
+# ya da unvanı), Müşteri Portalı'nda o PK firmasına atanmış müşteri firmaları (portal_firmalari.pk_firma_id)
+# da kullanıcının kapsamına girer. `get_current_user` her istekte `user["_firma_kapsami"]` alanını
+# `firma_kapsami_hesapla` ile doldurur (kendi firması ilk sırada); veritabanına yazılmaz.
+KAPSAM_ALANI = "_firma_kapsami"
+
+
+async def pk_firmasi_bul(firma_adi):
+    """Ad (kısa ad / unvan, Türkçe karakter ve büyük-küçük harf duyarsız) bir PK firmasıyla eşleşirse o firma."""
+    if not firma_adi:
+        return None
+    from database import db
+    from services.firma_names import normalize_firma
+    n = normalize_firma(firma_adi)
+    async for f in db.pk_firmalari.find({}, {"_id": 0, "id": 1, "unvan": 1, "kisa_ad": 1}):
+        if n in (normalize_firma(f.get("kisa_ad")), normalize_firma(f.get("unvan"))):
+            return f
+    return None
+
+
+async def firma_kapsami_hesapla(user: dict) -> list:
+    """Non-admin kullanıcının erişebildiği firma adları: kendi firması + (PK firmasıysa) atanmış müşteriler."""
+    fa = (user or {}).get("firma_adi")
+    if not fa or user.get("role") == "admin":
+        return [fa] if fa else []
+    from database import db
+    pk = await pk_firmasi_bul(fa)
+    if not pk:
+        return [fa]
+    musteriler = [k["firma_adi"] async for k in db.portal_firmalari.find(
+        {"pk_firma_id": pk["id"]}, {"_id": 0, "firma_adi": 1}) if k.get("firma_adi")]
+    return [fa] + sorted({m for m in musteriler if m != fa})
+
+
+async def musterinin_pk_firma_adlari(musteri_firma) -> list:
+    """Müşteri firmasına atanmış PK firmasının olası kullanıcı firma adları (kısa ad, unvan)."""
+    if not musteri_firma:
+        return []
+    from database import db
+    k = await db.portal_firmalari.find_one({"firma_adi": musteri_firma, "pk_firma_id": {"$nin": [None, ""]}},
+                                           {"_id": 0, "pk_firma_id": 1})
+    if not k:
+        return []
+    f = await db.pk_firmalari.find_one({"id": k["pk_firma_id"]}, {"_id": 0, "unvan": 1, "kisa_ad": 1})
+    return [a for a in ((f or {}).get("kisa_ad"), (f or {}).get("unvan")) if a]
+
+
+def firma_kapsaminda(user: dict, firma) -> bool:
+    """Python tarafında karşılaştırma: admin her firmayı, diğerleri kapsamındakileri görür."""
+    if not user:
+        return False
+    if user.get("role") == "admin":
+        return True
+    fa = user.get("firma_adi")
+    if not fa or not firma:
+        return False
+    return firma in (user.get(KAPSAM_ALANI) or [fa])
+
 
 def firma_scope(user: dict):
     """Router'larda `_firma_scope` yerine kullanılacak merkezi yardımcı.
@@ -141,6 +199,10 @@ def firma_scope(user: dict):
     fa = user.get("firma_adi")
     if not fa:
         return _NO_FIRMA_DENY
+    kapsam = user.get(KAPSAM_ALANI) or []
+    if len(kapsam) > 1:
+        # PK firması kullanıcısı: kendi firması + atanmış müşteriler (Mongo filtresinde değer olarak kullanılır)
+        return {"$in": list(kapsam)}
     return fa
 
 
@@ -170,8 +232,7 @@ def assert_same_firma(user: dict, firma_adi):
         raise HTTPException(status_code=401, detail="Kimlik doğrulanamadı")
     if user.get("role") == "admin":
         return
-    user_firma = user.get("firma_adi")
-    if not user_firma or firma_adi != user_firma:
+    if not firma_kapsaminda(user, firma_adi):
         raise HTTPException(
             status_code=403,
             detail="Bu işlem için kendi firmanızın projesini seçmelisiniz."
@@ -181,7 +242,8 @@ def assert_same_firma(user: dict, firma_adi):
 def user_write_firma(user: dict, requested_firma_adi=None):
     """Yeni kayıt oluştururken document'e yazılacak firma_adi'yı belirler.
     - Admin: `requested_firma_adi` varsa onu, yoksa None kullanır (admin tüm firmalara kayıt atabilir).
-    - Non-admin: her zaman kendi `user.firma_adi`'sını kullanır; `requested_firma_adi` yoksayılır.
+    - Non-admin: kendi `user.firma_adi`'sını kullanır; istenen firma yalnızca kullanıcının kapsamındaysa
+      (PK firmasına atanmış müşteri) o yazılır, aksi halde yok sayılır.
     firma_adi boş non-admin kullanıcı için `__NO_FIRMA_DENY__` döner (kayıt pratik olarak kimliksiz kalır;
     çağıran endpoint 403 vermelidir).
     """
@@ -192,6 +254,8 @@ def user_write_firma(user: dict, requested_firma_adi=None):
     fa = user.get("firma_adi")
     if not fa:
         return _NO_FIRMA_DENY
+    if requested_firma_adi and requested_firma_adi != fa and requested_firma_adi in (user.get(KAPSAM_ALANI) or []):
+        return requested_firma_adi
     return fa
 
 

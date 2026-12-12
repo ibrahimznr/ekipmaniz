@@ -28,7 +28,8 @@ from database import db
 from routers.auth import get_current_user
 from routers.ekstralar import _hiz
 from services.permissions import (
-    apply_firma_scope, has_permission, require_permission, require_write_firma, scoped_proje,
+    apply_firma_scope, has_permission, musterinin_pk_firma_adlari, require_permission, require_write_firma,
+    scoped_proje,
 )
 
 router = APIRouter(prefix="/periyodik", tags=["Periyodik Kontrol"])
@@ -164,7 +165,9 @@ async def personel_listesi(proje_id: str, user: dict = Depends(get_current_user)
     proje = await scoped_proje(user, proje_id)
     flt = {"role": {"$in": ["admin", "inspector"]}}
     if proje.get("firma_adi"):
-        flt = {"$or": [{"role": "admin"}, {"role": "inspector", "firma_adi": proje["firma_adi"]}]}
+        # projenin firması + Müşteri Portalı'nda bu müşteriye atanmış periyodik kontrol firması
+        firmalar = [proje["firma_adi"], *await musterinin_pk_firma_adlari(proje["firma_adi"])]
+        flt = {"$or": [{"role": "admin"}, {"role": "inspector", "firma_adi": {"$in": firmalar}}]}
     if user.get("role") != "admin":
         flt = {"role": "inspector", "firma_adi": user.get("firma_adi") or "__NO_FIRMA_DENY__"}
     us = await db.users.find(flt, {"_id": 0, "id": 1, "ad": 1, "soyad": 1, "username": 1, "email": 1,
@@ -215,7 +218,8 @@ async def is_emri_olustur(g: IsEmriGirdi, user: dict = Depends(get_current_user)
     p = await db.users.find_one({"id": g.personel_id}, {"_id": 0, "id": 1, "ad": 1, "soyad": 1, "username": 1,
                                                        "email": 1, "role": 1, "firma_adi": 1, "permissions": 1})
     if (not p or p.get("role") not in ("admin", "inspector") or not has_permission(p, "rapor_create")
-            or (p.get("role") != "admin" and firma and p.get("firma_adi") != firma)):
+            or (p.get("role") != "admin" and firma
+                and p.get("firma_adi") not in [firma, *await musterinin_pk_firma_adlari(firma)])):
         raise HTTPException(422, "Seçilen muayene personeli bu iş emrine atanamaz")
     doc = {
         "id": str(uuid.uuid4()), "is_emri_no": await _yeni_no(), "firma_adi": firma,

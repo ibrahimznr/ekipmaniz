@@ -575,7 +575,7 @@ async def list_sablonlar(user: dict = Depends(get_current_user)):
     if user.get("role") != "admin" and not user.get("firma_adi"):
         return []  # deny-by-default: firmasız kullanıcıya şablon da gösterilmez (sentinel için seed yapılmaz)
     # seed ayrı firma başına
-    await _ensure_default_sablonlar(scope)
+    await _ensure_default_sablonlar(user.get("firma_adi") if scope is not None else None)
     flt = {"is_deleted": {"$ne": True}}
     if scope:
         flt["$or"] = [{"firma_adi": scope}, {"firma_adi": None}]

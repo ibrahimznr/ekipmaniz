@@ -130,6 +130,11 @@ tek-oturum kuralı (`SESSION_EXPIRED_OTHER_DEVICE`) ve hız sınırı (429). Yen
    - `if role != "admin" and user.get("firma_adi"): ...` desenini KULLANMA: firmasız kullanıcıda filtre hiç uygulanmaz (sızıntı).
      `?firma=` gibi filtre parametreleri yalnızca `firma_scope(user) is None` (admin) iken uygulanır.
    - Admin → filtre yok. `firma_adi` boş non-admin kullanıcı **hiçbir veriyi göremez** (`__NO_FIRMA_DENY__` sentinel) ve yazamaz (403).
+   - **PK firması kapsamı:** kullanıcının firması bir periyodik kontrol firmasıysa (`pk_firmalari` kısa adı/unvanı),
+     Müşteri Portalı'nda o firmaya atanmış müşteriler (`portal_firmalari.pk_firma_id`) de kapsamına girer:
+     `get_current_user` `user["_firma_kapsami"]`'nı doldurur, `firma_scope` o zaman `{"$in": [...]}` döner (tek firmada
+     eskisi gibi metin). Bu yüzden scope'u Python'da `==` ile karşılaştırma; `firma_kapsaminda(user, firma)` kullan.
+     `user_write_firma` istenen firmayı yalnız kapsamdaysa yazar. Kapsam tek yönlü: müşteri kullanıcısı PK firmasını görmez.
    - Yeni endpoint/koleksiyon eklerken bu kuralı uygula ve `tests/test_firma_iskele_isolation.py` tarzında çapraz-firma testi ekle.
 2. **Test verileri:** Yeni test/seed verilerinde yalnızca `@example.com` e-posta adresleri kullan. Şifreleri ve
    kimlik bilgilerini dosyalara (test, seed, md, json) yazma; ortam değişkeninden veya çalışma anında üret.
@@ -188,4 +193,5 @@ Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-12; 
 | auth, ayarlar, kategoriler, static, ziyaretci_mesajlari | ⚪ | firma verisi yok / global ya da admin |
 | roller | ⚪ | global rol tanımları, yalnızca platform admin (`services/roller.py`: iç kod rolden türetilir); `yetkili_bilgisi_zorunlu` rolünde bilgiler girilmeden 403 `YETKILI_BILGI_GEREKLI` (`services/yetkili.py`) |
 
-Çapraz-firma testleri: `tests/test_isolation_matrix.py` (A/B firması, firmasız kullanıcı, admin, anonim).
+Çapraz-firma testleri: `tests/test_isolation_matrix.py` (A/B firması, firmasız kullanıcı, admin, anonim);
+PK firması → atanmış müşteri kapsamı: `tests/test_pk_kapsam.py`.
