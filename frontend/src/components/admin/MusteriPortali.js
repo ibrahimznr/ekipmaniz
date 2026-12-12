@@ -4,7 +4,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Copy, Link2, Loader2, Plus, RefreshCw, Share2, Trash2, UserPlus, Wand2, XCircle } from 'lucide-react';
+import { Building2, Copy, Link2, Loader2, Pencil, Plus, RefreshCw, Share2, Trash2, UserPlus, Wand2, XCircle } from 'lucide-react';
 import api from '@/utils/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import FirmaKartiDialog from '@/components/admin/FirmaKartiDialog';
 
 const hata = (e, v) => {
   const d = e?.response?.data?.detail;
@@ -29,20 +30,21 @@ const sifreUret = () => {
 const tarih = (v) => (v ? new Date(v).toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 const BOS = { ad: '', email: '', password: '' };
 
-export default function MusteriPortali() {
+export default function MusteriPortali({ firmaEkleAcik = false, setFirmaEkleAcik = () => {} }) {
   const [firma, setFirma] = useState('');
-  const [firmalar, setFirmalar] = useState([]);
+  const [firmaListesi, setFirmaListesi] = useState([]); // [{ad, kart}]
+  const [kartDuzenle, setKartDuzenle] = useState(false);
   const [linkler, setLinkler] = useState([]);
   const [hesaplar, setHesaplar] = useState([]);
   const [yukleniyor, setYukleniyor] = useState(true);
   const [yeni, setYeni] = useState(BOS);
   const [islem, setIslem] = useState(false);
-  const [onay, setOnay] = useState(null); // {tur: 'link'|'sil', kayit}
+  const [onay, setOnay] = useState(null); // {tur: 'link'|'sil'|'kart', kayit}
 
   const yukle = useCallback(async () => {
     try {
-      const [l, h, f] = await Promise.all([api.get('/portal/admin/linkler'), api.get('/portal/admin/hesaplar'), api.get('/admin/firmalar')]);
-      setFirmalar((f.data?.firmalar || []).map((x) => x.ad).filter(Boolean));
+      const [l, h, f] = await Promise.all([api.get('/portal/admin/linkler'), api.get('/portal/admin/hesaplar'), api.get('/portal/admin/firmalar')]);
+      setFirmaListesi(f.data || []);
       setLinkler(l.data || []);
       setHesaplar(h.data || []);
     } catch (e) {
@@ -53,6 +55,8 @@ export default function MusteriPortali() {
   }, []);
   useEffect(() => { yukle(); }, [yukle]);
 
+  const firmalar = useMemo(() => firmaListesi.map((x) => x.ad), [firmaListesi]);
+  const kart = useMemo(() => firmaListesi.find((x) => x.ad === firma)?.kart || null, [firmaListesi, firma]);
   const link = useMemo(() => linkler.find((l) => l.firma_adi === firma), [linkler, firma]);
   const firmaHesaplari = useMemo(() => hesaplar.filter((h) => h.firma_adi === firma), [hesaplar, firma]);
   const sayilar = useMemo(() => {
@@ -113,6 +117,40 @@ export default function MusteriPortali() {
 
       {firma && !yukleniyor && (
         <>
+          <Card>
+            <CardContent className="space-y-3 p-4 sm:p-6" data-testid="portal-firma-karti">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 font-semibold text-gray-900"><Building2 className="h-4 w-4" /> Firma bilgileri</h3>
+                {kart && (
+                  <div className="flex gap-1">
+                    <Button type="button" variant="outline" size="sm" onClick={() => setKartDuzenle(true)} data-testid="portal-kart-duzenle"><Pencil className="mr-1 h-3.5 w-3.5" />Düzenle</Button>
+                    <Button type="button" variant="ghost" size="sm" className="text-red-600" aria-label="Firma bilgilerini sil" onClick={() => setOnay({ tur: 'kart', kayit: kart })}><Trash2 className="h-4 w-4" /></Button>
+                  </div>
+                )}
+              </div>
+              {kart ? (
+                <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_1fr] sm:gap-y-2">
+                  {[
+                    ['İşyeri unvanı', kart.isyeri_unvani], ['Şube', kart.sube], ['Adres', kart.adres], ['İşyeri telefonu', kart.sabit_telefon],
+                    ['Vergi dairesi / no', [kart.vergi_dairesi, kart.vergi_no].filter(Boolean).join(' · ')],
+                    ['Firma yetkilisi', [kart.yetkili_ad, kart.yetkili_unvan].filter(Boolean).join(' — ')],
+                    ['Yetkili e-posta', kart.yetkili_email], ['Yetkili cep telefonu', kart.yetkili_telefon], ['Notlar', kart.notlar],
+                  ].filter(([, v]) => v).map(([k, v]) => (
+                    <React.Fragment key={k}>
+                      <dt className="text-gray-500">{k}</dt>
+                      <dd className="mb-1 break-words whitespace-pre-line text-gray-900 sm:mb-0">{v}</dd>
+                    </React.Fragment>
+                  ))}
+                </dl>
+              ) : (
+                <div className="flex flex-col items-start gap-2">
+                  <p className="text-sm text-gray-600">Bu firmanın işyeri ve yetkili bilgileri girilmemiş.</p>
+                  <Button type="button" variant="outline" onClick={() => setKartDuzenle(true)} data-testid="portal-kart-ekle"><Plus className="mr-1.5 h-4 w-4" />Firma bilgilerini gir</Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
           <Card>
             <CardContent className="space-y-3 p-4 sm:p-6" data-testid="portal-link-karti">
               <h3 className="flex items-center gap-2 font-semibold text-gray-900"><Link2 className="h-4 w-4" /> Portal linki</h3>
@@ -214,11 +252,13 @@ export default function MusteriPortali() {
       <AlertDialog open={!!onay} onOpenChange={(o) => !o && setOnay(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{onay?.tur === 'link' ? 'Portal linki iptal edilsin mi?' : 'Portal hesabı silinsin mi?'}</AlertDialogTitle>
+            <AlertDialogTitle>{onay?.tur === 'link' ? 'Portal linki iptal edilsin mi?' : onay?.tur === 'kart' ? 'Firma bilgileri silinsin mi?' : 'Portal hesabı silinsin mi?'}</AlertDialogTitle>
             <AlertDialogDescription>
               {onay?.tur === 'link'
                 ? `${onay?.kayit.firma_adi} firmasının portal linki ve açık portal oturumları kapanır. Daha sonra yeni bir link oluşturabilirsiniz.`
-                : `${onay?.kayit.ad} (${onay?.kayit.email}) kalıcı olarak silinir.`}
+                : onay?.tur === 'kart'
+                  ? `${onay?.kayit.firma_adi} firmasının işyeri ve yetkili bilgileri silinir. Raporlar etkilenmez. Firmanın aktif portal linki ya da hesabı varsa önce onları kaldırın.`
+                  : `${onay?.kayit.ad} (${onay?.kayit.email}) kalıcı olarak silinir.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -226,6 +266,7 @@ export default function MusteriPortali() {
             <AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={() => {
               const o = onay; setOnay(null);
               if (o.tur === 'link') calistir(() => api.delete(`/portal/admin/linkler/${o.kayit.id}`), 'Link iptal edildi');
+              else if (o.tur === 'kart') calistir(() => api.delete(`/portal/admin/firmalar/${o.kayit.id}`), 'Firma bilgileri silindi');
               else calistir(() => api.delete(`/portal/admin/hesaplar/${o.kayit.id}`), 'Hesap silindi');
             }}>
               {onay?.tur === 'link' ? 'İptal et' : 'Sil'}
@@ -233,6 +274,14 @@ export default function MusteriPortali() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <FirmaKartiDialog
+        open={firmaEkleAcik || kartDuzenle}
+        onOpenChange={(o) => { if (!o) { setFirmaEkleAcik(false); setKartDuzenle(false); } }}
+        kart={kartDuzenle ? (kart || { firma_adi: firma }) : null}
+        firmaAdlari={firmaListesi.filter((x) => !x.kart).map((x) => x.ad)}
+        onKaydedildi={async (k) => { await yukle(); setFirma(k.firma_adi); }}
+      />
     </div>
   );
 }

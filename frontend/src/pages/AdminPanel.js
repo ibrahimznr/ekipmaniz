@@ -57,6 +57,7 @@ const AdminPanel = () => {
   const [projeler, setProjeler] = useState([]);
   const [iskeleBilesenAdlari, setIskeleBilesenAdlari] = useState([]);
   const [kalibrasyonCihazlari, setKalibrasyonCihazlari] = useState([]);
+  const [portalFirmaEkle, setPortalFirmaEkle] = useState(false);
   const [activeSection, setActiveSection] = useState(null); // null = show cards, 'users' | 'kategoriler' | 'projeler' | 'bilesen-adlari' | 'kalibrasyon' | 'arsiv' = show section
   const [kvkkHedef, setKvkkHedef] = useState(null);
   const [kvkkOzet, setKvkkOzet] = useState(null);
@@ -1111,6 +1112,11 @@ const AdminPanel = () => {
               </p>
             </div>
           </div>
+          {activeSection === 'portal' && (
+            <Button onClick={() => setPortalFirmaEkle(true)} className="h-11 shrink-0 bg-cyan-700 text-white hover:bg-cyan-800" data-testid="portal-firma-ekle">
+              <Plus className="mr-1.5 h-4 w-4" />Firma ekle
+            </Button>
+          )}
         </div>
 
         {/* Navigation Cards - Show when no section is active */}
@@ -1357,7 +1363,7 @@ const AdminPanel = () => {
 
         {/* Müşteri Portalı Section */}
         {activeSection === 'portal' && (
-          <MusteriPortali />
+          <MusteriPortali firmaEkleAcik={portalFirmaEkle} setFirmaEkleAcik={setPortalFirmaEkle} />
         )}
 
         {/* Roller Section */}

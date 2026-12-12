@@ -72,6 +72,7 @@ def env():
     _db.raporlar.delete_many({"id": {"$in": list(r.values())}})
     _db.portal_hesaplari.delete_many({"firma_adi": {"$in": [FA, FB]}})
     _db.portal_linkleri.delete_many({"firma_adi": {"$in": [FA, FB]}})
+    _db.portal_firmalari.delete_many({"firma_adi": {"$regex": f"^TEST_PORTAL_.*{RUN}$"}})
     _db.projeler.delete_many({"id": {"$in": projeler}})
     _db.users.delete_many({"id": {"$in": [admin_id, uye_id]}})
     _db.user_sessions.delete_many({"user_id": {"$in": [admin_id, uye_id]}})
@@ -137,3 +138,40 @@ def test_portal_akis_ve_izolasyon(env):
     assert portal.get(f"{P}/raporlar").status_code == 401
     assert _giris(la["token"], email, pw).status_code == 404
     _ok(admin.delete(f"{P}/admin/hesaplar/{h['id']}"), "hesap sil")
+
+
+def test_portal_firma_karti(env):
+    admin, uye, anon = env["admin"], env["uye"], requests.Session()
+    kart = {"isyeri_unvani": "Örnek İnşaat San. ve Tic. A.Ş.", "sube": "Merkez", "adres": "Örnek Mah. 1. Cad. No:1 Ankara",
+            "yetkili_ad": "Ayşe Örnek", "yetkili_email": "Yetkili-Portal@Example.com", "yetkili_telefon": "0555 000 00 00"}
+    assert anon.get(f"{P}/admin/firmalar").status_code == 401
+    assert uye.get(f"{P}/admin/firmalar").status_code == 403
+    assert uye.post(f"{P}/admin/firmalar", json={**kart, "firma_adi": f"TEST_PORTAL_C_{RUN}"}).status_code == 403
+    assert admin.post(f"{P}/admin/firmalar", json={**kart, "firma_adi": f"TEST_PORTAL_C_{RUN}", "yetkili_email": "x"}).status_code == 422
+    assert admin.post(f"{P}/admin/firmalar", json={**kart, "firma_adi": f"TEST_PORTAL_C_{RUN}", "yetkili_telefon": "12"}).status_code == 422
+    assert admin.post(f"{P}/admin/firmalar", json={**kart, "firma_adi": f"TEST_PORTAL_C_{RUN}", "vergi_no": "12ab"}).status_code == 422
+
+    # Yeni firma: kart açılınca link/hesap verilebilir
+    yeni = _ok(admin.post(f"{P}/admin/firmalar", json={**kart, "firma_adi": f"  TEST_PORTAL_C_{RUN} "}), "yeni firma")
+    assert yeni["firma_adi"] == f"TEST_PORTAL_C_{RUN}" and yeni["yetkili_email"] == "yetkili-portal@example.com"
+    assert admin.post(f"{P}/admin/firmalar", json={**kart, "firma_adi": f"test_portal_c_{RUN}"}).status_code == 400
+    liste = _ok(admin.get(f"{P}/admin/firmalar"), "firma listesi")
+    adlar = {f["ad"]: f for f in liste}
+    assert adlar[f"TEST_PORTAL_C_{RUN}"]["kart"]["id"] == yeni["id"] and adlar[FA]["kart"] is None
+    lc = _ok(admin.post(f"{P}/admin/linkler", json={"firma_adi": f"TEST_PORTAL_C_{RUN}"}), "yeni firma linki")
+
+    # Mevcut firmaya farklı yazımla kart → kanonik ad
+    fa = _ok(admin.post(f"{P}/admin/firmalar", json={**kart, "firma_adi": FA.lower()}), "mevcut firma kartı")
+    assert fa["firma_adi"] == FA
+
+    g = _ok(admin.put(f"{P}/admin/firmalar/{yeni['id']}", json={**kart, "sube": "Şube 2", "firma_adi": "BAŞKA"}), "güncelle")
+    assert g["sube"] == "Şube 2" and g["firma_adi"] == f"TEST_PORTAL_C_{RUN}"
+    assert uye.put(f"{P}/admin/firmalar/{yeni['id']}", json=kart).status_code == 403
+    assert admin.put(f"{P}/admin/firmalar/yok", json=kart).status_code == 404
+
+    assert admin.delete(f"{P}/admin/firmalar/{yeni['id']}").status_code == 400   # aktif linki var
+    _ok(admin.delete(f"{P}/admin/linkler/{lc['id']}"), "link iptal")
+    assert uye.delete(f"{P}/admin/firmalar/{yeni['id']}").status_code == 403
+    _ok(admin.delete(f"{P}/admin/firmalar/{yeni['id']}"), "kart sil")
+    _ok(admin.delete(f"{P}/admin/firmalar/{fa['id']}"), "kart sil A")
+    _db.portal_linkleri.delete_many({"firma_adi": f"TEST_PORTAL_C_{RUN}"})

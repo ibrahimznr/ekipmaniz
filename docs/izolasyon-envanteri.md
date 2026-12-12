@@ -351,6 +351,10 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | periyodik | `/api/periyodik/is-emirleri/{is_emri_id}/eposta` | POST | ✔ | ✔ | ✔ | ✅ | – | `periyodik_create`; SMTP yoksa 503; e-postada yalnız link |
 | periyodik | `/api/periyodik/public/{token}` | GET | – | – | – | ✅ | – | anonim; geçerli link token'ı; yalnız onaylı muayenelerin özet alanları; IP hız sınırı |
 | periyodik | `/api/periyodik/public/{token}/pdf/{rapor_id}` | GET | – | – | – | ✅ | – | anonim; rapor o linkin onaylı muayenesi olmalı; IP hız sınırı |
+| portal | `/api/portal/admin/firmalar` | GET | ✔ | – | – | ✅ | test_portal | yalnız platform admin; sistemdeki firmalar + firma kartları |
+| portal | `/api/portal/admin/firmalar` | POST | ✔ | – | – | ✅ | test_portal | yalnız platform admin; firma kartı (unvan, adres, yetkili); ad mevcut firmayla eşleşirse kanonik yazım |
+| portal | `/api/portal/admin/firmalar/{kart_id}` | PUT | ✔ | – | – | ✅ | test_portal | yalnız platform admin; firma adı değişmez |
+| portal | `/api/portal/admin/firmalar/{kart_id}` | DELETE | ✔ | – | – | ✅ | test_portal | yalnız platform admin; aktif linki/hesabı olan firmanın kartı silinmez |
 | portal | `/api/portal/admin/linkler` | GET | ✔ | – | – | ✅ | test_portal | yalnız platform admin |
 | portal | `/api/portal/admin/linkler` | POST | ✔ | – | – | ✅ | test_portal | yalnız platform admin; firma mevcut olmalı; firmanın aktif linki varsa o döner |
 | portal | `/api/portal/admin/linkler/{link_id}` | DELETE | ✔ | – | – | ✅ | test_portal | yalnız platform admin; link iptal |

@@ -225,6 +225,8 @@ async def startup_db():
         await db.portal_linkleri.create_index([("firma_adi", 1), ("aktif", 1)])
         await db.portal_hesaplari.create_index("id", unique=True)
         await db.portal_hesaplari.create_index("email", unique=True)
+        await db.portal_firmalari.create_index("id", unique=True)
+        await db.portal_firmalari.create_index("firma_adi", unique=True)
         await db.periyodik_muayeneler.create_index("is_emri_id")
     except Exception as e:
         logger.error(f"Periyodik kontrol index hatası: {e}")

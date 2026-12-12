@@ -48,17 +48,123 @@ def _admin(user: dict):
         raise HTTPException(403, "Bu işlem için yetkiniz yok")
 
 
-async def _firma_var(firma_adi: str) -> str:
+async def _firma_adlari() -> set:
+    """Sistemdeki firmalar (kullanıcı/proje) + portalda kartı açılmış firmalar."""
     from services.firma_names import collect_firmalar
-    ad = (firma_adi or "").strip()
     adlar = {f.get("ad") for f in (await collect_firmalar(db)).get("firmalar", [])}
-    if not ad or ad not in adlar:
+    async for k in db.portal_firmalari.find({}, {"_id": 0, "firma_adi": 1}):
+        adlar.add(k["firma_adi"])
+    return {a for a in adlar if a}
+
+
+async def _firma_var(firma_adi: str) -> str:
+    ad = (firma_adi or "").strip()
+    if not ad or ad not in await _firma_adlari():
         raise HTTPException(400, "Firma bulunamadı")
     return ad
 
 
 def _hesap_ozet(h: dict) -> dict:
     return {k: h.get(k) for k in ("id", "firma_adi", "ad", "email", "aktif", "created_at", "last_login")}
+
+
+# ---------------------------------------------------------------- admin: firma kartları
+
+TELEFON_RE = re.compile(r"^\+?[0-9 ()-]{10,20}$")
+KART_ALANLARI = ("isyeri_unvani", "sube", "adres", "vergi_dairesi", "vergi_no",
+                 "yetkili_ad", "yetkili_unvan", "yetkili_email", "yetkili_telefon", "sabit_telefon", "notlar")
+
+
+class FirmaKarti(BaseModel):
+    isyeri_unvani: str = Field(..., min_length=2, max_length=250)
+    sube: Optional[str] = Field(None, max_length=120)
+    adres: str = Field(..., min_length=5, max_length=500)
+    vergi_dairesi: Optional[str] = Field(None, max_length=120)
+    vergi_no: Optional[str] = Field(None, max_length=11)
+    yetkili_ad: str = Field(..., min_length=3, max_length=120)
+    yetkili_unvan: Optional[str] = Field(None, max_length=120)
+    yetkili_email: str = Field(..., max_length=254)
+    yetkili_telefon: str = Field(..., max_length=20)
+    sabit_telefon: Optional[str] = Field(None, max_length=20)
+    notlar: Optional[str] = Field(None, max_length=1000)
+
+
+class FirmaGirdi(FirmaKarti):
+    firma_adi: str = Field(..., min_length=2, max_length=120)
+
+
+def _kart_temizle(g: FirmaKarti) -> dict:
+    d = {k: (getattr(g, k) or "").strip() or None for k in KART_ALANLARI}
+    for k in ("isyeri_unvani", "adres", "yetkili_ad", "yetkili_email", "yetkili_telefon"):
+        if not d[k]:
+            raise HTTPException(422, "Zorunlu alanlar boş bırakılamaz")
+    d["yetkili_email"] = d["yetkili_email"].lower()
+    if not EPOSTA_RE.match(d["yetkili_email"]):
+        raise HTTPException(422, "Firma yetkilisi e-posta adresi geçersiz")
+    for k, ad in (("yetkili_telefon", "Cep telefonu"), ("sabit_telefon", "Sabit telefon")):
+        if d[k] and not TELEFON_RE.match(d[k]):
+            raise HTTPException(422, f"{ad} geçersiz")
+    if d["vergi_no"] and not re.fullmatch(r"\d{10,11}", d["vergi_no"]):
+        raise HTTPException(422, "Vergi/TC kimlik no 10 ya da 11 haneli olmalı")
+    return d
+
+
+@router.get("/admin/firmalar")
+async def firmalar(current_user: dict = Depends(get_current_user)):
+    """Firma listesi: sistemdeki firmalar + kartı olanlar; her birinin kartı (varsa)."""
+    _admin(current_user)
+    kartlar = {k["firma_adi"]: k async for k in db.portal_firmalari.find({}, {"_id": 0})}
+    adlar = await _firma_adlari()
+    from services.firma_names import normalize_firma
+    return [{"ad": a, "kart": kartlar.get(a)} for a in sorted(adlar, key=normalize_firma)]
+
+
+@router.post("/admin/firmalar")
+async def firma_ekle(g: FirmaGirdi, current_user: dict = Depends(get_current_user)):
+    """Firma kartı oluşturur. Ad sistemdeki bir firmayla (büyük/küçük harf, Türkçe karakter
+    duyarsız) eşleşirse o yazım kullanılır; böylece mevcut raporlar portalda görünür."""
+    _admin(current_user)
+    from services.firma_names import clean_firma_input, normalize_firma
+    ad = clean_firma_input(g.firma_adi)
+    if len(ad) < 2:
+        raise HTTPException(422, "Firma adı en az 2 karakter olmalı")
+    for mevcut in await _firma_adlari():
+        if normalize_firma(mevcut) == normalize_firma(ad):
+            ad = mevcut
+            break
+    if await db.portal_firmalari.find_one({"firma_adi": ad}, {"_id": 1}):
+        raise HTTPException(400, "Bu firmanın kartı zaten var; düzenleyin")
+    kart = {"id": str(uuid.uuid4()), "firma_adi": ad, **_kart_temizle(g), "created_at": _simdi(),
+            "created_by": current_user.get("id"), "updated_at": None}
+    await db.portal_firmalari.insert_one(dict(kart))
+    return kart
+
+
+@router.put("/admin/firmalar/{kart_id}")
+async def firma_guncelle(kart_id: str, g: FirmaKarti, current_user: dict = Depends(get_current_user)):
+    """Kart bilgilerini günceller. Firma adı değişmez (raporlar, link ve hesaplar ona bağlı)."""
+    _admin(current_user)
+    d = {**_kart_temizle(g), "updated_at": _simdi(), "updated_by": current_user.get("id")}
+    k = await db.portal_firmalari.find_one_and_update({"id": kart_id}, {"$set": d}, projection={"_id": 0},
+                                                     return_document=True)
+    if not k:
+        raise HTTPException(404, "Firma kartı bulunamadı")
+    return k
+
+
+@router.delete("/admin/firmalar/{kart_id}")
+async def firma_karti_sil(kart_id: str, current_user: dict = Depends(get_current_user)):
+    """Yalnız kartı siler; portal linki ya da hesabı olan firmanın kartı silinmez."""
+    _admin(current_user)
+    k = await db.portal_firmalari.find_one({"id": kart_id}, {"_id": 0, "firma_adi": 1})
+    if not k:
+        raise HTTPException(404, "Firma kartı bulunamadı")
+    f = k["firma_adi"]
+    if await db.portal_linkleri.find_one({"firma_adi": f, "aktif": True}, {"_id": 1}) or \
+            await db.portal_hesaplari.find_one({"firma_adi": f}, {"_id": 1}):
+        raise HTTPException(400, "Önce firmanın portal linkini iptal edip hesaplarını silin")
+    await db.portal_firmalari.delete_one({"id": kart_id})
+    return {"silindi": True}
 
 
 # ---------------------------------------------------------------- admin: linkler
