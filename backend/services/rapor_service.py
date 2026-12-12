@@ -129,6 +129,8 @@ async def create_rapor_from_dict(data: Dict[str, Any], user: dict) -> Dict[str, 
         if key in data:
             doc[key] = data[key]
     doc.update(_form_alanlari(data))
+    from services.yetkili import rapor_yetkili_alanlari
+    doc.update(rapor_yetkili_alanlari(user))   # 9. bölüm: oluşturan yetkilinin bilgileri
 
     await db.raporlar.insert_one(doc)
     doc.pop("_id", None)
@@ -163,6 +165,9 @@ async def update_rapor_from_dict(
     upd = {k: v for k, v in data.items() if k not in ("id", "_id", "created_at", "periyodik_durum",
                                                       "periyodik_is_emri_id", "periyodik_onay", "rapor_tarihi")}
     upd.update(_form_alanlari(data))
+    from services.yetkili import RAPOR_YETKILI_ALANLARI
+    for k in RAPOR_YETKILI_ALANLARI:   # yetkili bilgileri rapor oluşturulduktan sonra değişmez
+        upd.pop(k, None)
     # Başka firmaya / başka firmanın projesine taşınamaz
     if "firma" in upd:
         upd["firma"] = _write_firma(user, upd["firma"])

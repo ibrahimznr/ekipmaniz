@@ -148,6 +148,18 @@ async def pk_firmasi_bul(firma_adi):
     return None
 
 
+async def kullanicinin_pk_firmasi(user: dict):
+    """Kullanıcının periyodik kontrol yetkilisi olarak bağlı olduğu PK firması (en fazla bir):
+    platform admin'de `pk_firma_id`, diğerlerinde firması bir PK firmasıysa o."""
+    if not user:
+        return None
+    from database import db
+    if user.get("role") == "admin":
+        pid = user.get("pk_firma_id")
+        return await db.pk_firmalari.find_one({"id": pid}, {"_id": 0, "id": 1, "unvan": 1, "kisa_ad": 1}) if pid else None
+    return await pk_firmasi_bul(user.get("firma_adi"))
+
+
 async def firma_kapsami_hesapla(user: dict) -> list:
     """Non-admin kullanıcının erişebildiği firma adları: kendi firması + (PK firmasıysa) atanmış müşteriler."""
     fa = (user or {}).get("firma_adi")

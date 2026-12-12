@@ -75,6 +75,9 @@ class UserResponse(BaseModel):
     # Periyodik kontrol yetkilisi (services/yetkili.py)
     yetkili_bilgileri: Optional[dict] = None
     yetkili_bekleyen: bool = False
+    # Platform admin'in periyodik kontrol yetkilisi olarak çalıştığı PK firması (pk_firmalari.id);
+    # diğer kullanıcılarda PK firması firma_adi'dan çıkar (services/permissions.kullanicinin_pk_firmasi)
+    pk_firma_id: Optional[str] = None
 
 class VerifyEmail(BaseModel):
     email: EmailStr

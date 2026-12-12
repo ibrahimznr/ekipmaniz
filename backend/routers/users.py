@@ -63,6 +63,8 @@ class AdminUserCreate(BaseModel):
     firma_adi: Optional[str] = None
     # Periyodik kontrol yetkilisi bilgileri (rolde zorunluysa); boşsa kullanıcı ilk girişte doldurur
     yetkili_bilgileri: Optional[dict] = None
+    # Yalnız platform admin: periyodik kontrol yetkilisi olarak bağlı olduğu PK firması ("" → kaldır)
+    pk_firma_id: Optional[str] = None
 
 class AdminUserUpdate(BaseModel):
     username: Optional[str] = None
@@ -74,6 +76,18 @@ class AdminUserUpdate(BaseModel):
     firma_adi: Optional[str] = None
     # Periyodik kontrol yetkilisi bilgileri (rolde zorunluysa); boşsa kullanıcı ilk girişte doldurur
     yetkili_bilgileri: Optional[dict] = None
+    # Yalnız platform admin: periyodik kontrol yetkilisi olarak bağlı olduğu PK firması ("" → kaldır)
+    pk_firma_id: Optional[str] = None
+
+async def _pk_firma_alani(role: str, istenen: Optional[str]) -> Optional[str]:
+    """Admin için PK firması (var olmalı); admin olmayan kullanıcıda alan tutulmaz (firma_adi'dan çıkar)."""
+    pid = (istenen or "").strip() or None
+    if role != "admin" or not pid:
+        return None
+    if not await db.pk_firmalari.find_one({"id": pid}, {"_id": 1}):
+        raise HTTPException(status_code=422, detail="Seçilen periyodik kontrol firması bulunamadı")
+    return pid
+
 
 def _yetkili_dogrula(bilgi: Optional[dict]) -> Optional[dict]:
     """Admin'in girdiği yetkili bilgileri: tamamen boşsa None (kullanıcı kendisi girer), kısmen doluysa
@@ -134,6 +148,7 @@ async def get_users(
             silme_talebi=user.get("silme_talebi"),
             yetkili_bilgileri=user.get("yetkili_bilgileri"),
             yetkili_bekleyen=bool(user.get("yetkili_bekleyen")),
+            pk_firma_id=user.get("pk_firma_id"),
         ))
     
     return result
@@ -179,6 +194,7 @@ async def admin_create_user(user_data: AdminUserCreate, current_user: dict = Dep
     yb = _yetkili_dogrula(user_data.yetkili_bilgileri)
     if yb:
         doc["yetkili_bilgileri"] = {**yb, "guncelleyen": "admin", "updated_at": datetime.now(timezone.utc).isoformat()}
+    doc["pk_firma_id"] = await _pk_firma_alani(role, user_data.pk_firma_id)
     await db.users.insert_one(doc)
     await _audit("kullanici_olusturuldu", current_user, doc, rol=role, rol_id=user.rol_id, firma_adi=firma_adi)
     if await yt.bayrak_guncelle(db, user.id):
@@ -196,6 +212,7 @@ async def admin_create_user(user_data: AdminUserCreate, current_user: dict = Dep
         email_verified=user.email_verified,
         created_at=user.created_at,
         yetkili_bilgileri=doc.get("yetkili_bilgileri"),
+        pk_firma_id=doc.get("pk_firma_id"),
         yetkili_bekleyen=bool((await db.users.find_one({"id": user.id}, {"_id": 0, "yetkili_bekleyen": 1}) or {}).get("yetkili_bekleyen"))
     )
 
@@ -259,6 +276,13 @@ async def admin_update_user(user_id: str, user_data: AdminUserUpdate, current_us
     if yb:
         update_data["yetkili_bilgileri"] = {**yb, "guncelleyen": "admin", "updated_at": datetime.now(timezone.utc).isoformat()}
 
+    # PK firması: yalnız admin'de tutulur; gönderildiyse ya da rol değiştiyse yeniden hesaplanır
+    if user_data.pk_firma_id is not None or rol_degisti:
+        istenen_pk = user_data.pk_firma_id if user_data.pk_firma_id is not None else existing_user.get("pk_firma_id")
+        yeni_pk = await _pk_firma_alani(new_role, istenen_pk)
+        if yeni_pk != existing_user.get("pk_firma_id"):
+            update_data["pk_firma_id"] = yeni_pk
+
     if update_data:
         await db.users.update_one({"id": user_id}, {"$set": update_data})
     if (rol_degisti or yb) and await yt.bayrak_guncelle(db, user_id):
@@ -295,6 +319,7 @@ async def admin_update_user(user_id: str, user_data: AdminUserUpdate, current_us
         created_at=created,
         yetkili_bilgileri=updated_user.get("yetkili_bilgileri"),
         yetkili_bekleyen=bool(updated_user.get("yetkili_bekleyen")),
+        pk_firma_id=updated_user.get("pk_firma_id"),
     )
 
 # ======================================================================

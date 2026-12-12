@@ -158,6 +158,20 @@ def test_tam_akis(env):
     # "Uygun Değil" kriterinde kusur nedeni zorunlu
     r422 = env["per"].put(f"{API}/raporlar/{r1['id']}", json={"muayene_kriterleri": [{"kriter": "Halat", "sonuc": "Uygun Değil"}]})
     assert r422.status_code == 422 and "kusur nedeni" in r422.text
+    # 9. bölüm yetkili bilgileri: oluşturan yetkilinin hesabından yazılır, sonradan değiştirilemez
+    _db.users.update_one({"id": env["per_id"]}, {"$set": {"yetkili_bilgileri": {
+        "oda_sicil_no": "S-1", "brans": "Elektrik Mühendisi", "diploma_tarihi": "2020-01-01",
+        "diploma_no": "DIP-1", "bakanlik_kayit_no": "K-1"}}})
+    try:
+        ry = _rapor(env["per"], env["pa"], "Kule vinç yetkili")
+        gy = _ok(env["per"].get(f"{API}/raporlar/{ry['id']}"), "yetkili oku")
+        assert (gy["yetkili_adi"], gy["yetkili_unvan"], gy["yetkili_belge_no"], gy["yetkili_diploma_no"],
+                gy["yetkili_bakanlik_kayit_no"]) == ("Per Test", "Elektrik Mühendisi", "S-1", "DIP-1", "K-1"), gy
+        _ok(env["per"].put(f"{API}/raporlar/{ry['id']}", json={"yetkili_adi": "Başkası", "yetkili_diploma_no": "X"}), "yetkili put")
+        gy = _ok(env["per"].get(f"{API}/raporlar/{ry['id']}"), "yetkili oku 2")
+        assert gy["yetkili_adi"] == "Per Test" and gy["yetkili_diploma_no"] == "DIP-1"
+    finally:
+        _db.users.update_one({"id": env["per_id"]}, {"$unset": {"yetkili_bilgileri": ""}})
     # Kontrol başlangıç/bitiş: bitiş başlangıçtan önce olamaz; rapor_tarihi istemciden yazılamaz
     _ok(env["per"].put(f"{API}/raporlar/{r1['id']}", json={
         "kontrol_baslangic": "2026-12-11T09:00", "kontrol_bitis": "2026-12-11T10:30", "rapor_tarihi": "2000-01-01"}), "kontrol süresi")

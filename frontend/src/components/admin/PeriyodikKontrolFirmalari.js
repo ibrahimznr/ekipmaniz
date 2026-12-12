@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner';
 import {
   AlertTriangle, ArrowLeft, Award, Building2, CheckCircle2, ClipboardCheck, Eye, Gauge, ImagePlus, Loader2, Paperclip,
-  Plus, Save, Trash2, Upload, X,
+  Plus, Save, Trash2, Upload, UserCheck, X,
 } from 'lucide-react';
 import api from '@/utils/api';
 import { Button } from '@/components/ui/button';
@@ -240,11 +240,12 @@ function FirmaFormu({ kayit, kategoriler, digerleri = [], onGeri, onKaydedildi, 
     try {
       const govde = { ...f };
       delete govde.dosyalar;
+      delete govde.yetkililer;
       const { data } = fid ? await api.put(`/pk-firmalari/${fid}`, govde) : await api.post('/pk-firmalari', govde);
       toast.success(fid ? 'Kaydedildi' : 'Firma oluşturuldu; şimdi logo ve belgeleri ekleyebilirsiniz');
       setF({ ...BOS_FIRMA, ...data });
       setDosyalar(data.dosyalar || []);
-      onKaydedildi(data);
+      onKaydedildi({ ...data, yetkililer: kayit?.yetkililer || [] });
     } catch (err) {
       toast.error(hata(err, 'Kaydedilemedi'));
     } finally {
@@ -305,6 +306,28 @@ function FirmaFormu({ kayit, kategoriler, digerleri = [], onGeri, onKaydedildi, 
           </div>
         </div>
       </Bolum>
+
+      {fid && (
+        <Bolum ikon={UserCheck} baslik={`Periyodik kontrol yetkilileri (${(kayit?.yetkililer || []).length})`}
+          aciklama="Bu firma adına muayene yapan yetkililer. Bir yetkili en fazla bir firmada çalışır: firması bu firma olan yetkili rolündeki kullanıcılar ve bu firmaya atanmış yöneticiler. Atama Kullanıcılar ekranından yapılır.">
+          {(kayit?.yetkililer || []).length === 0 ? (
+            <p className="text-sm text-gray-500">Henüz yetkili yok.</p>
+          ) : (
+            <ul className="divide-y rounded-md border" data-testid="pk-yetkililer">
+              {kayit.yetkililer.map((y) => (
+                <li key={y.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                  <span className="min-w-0">
+                    <span className="font-medium text-gray-900">{y.ad}</span>
+                    {y.admin && <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-800">Yönetici</span>}
+                    <span className="block text-xs text-gray-500 [overflow-wrap:anywhere]">{[y.brans, y.oda_sicil_no && `Oda sicil ${y.oda_sicil_no}`, y.email].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  {!y.bilgiler_tam && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">Bilgileri eksik</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Bolum>
+      )}
 
       <Bolum ikon={Award} baslik="Akreditasyon"
         aciklama="Muayene kuruluşu akreditasyonu (ör. TÜRKAK, TS EN ISO/IEC 17020) ve kapsamı."
@@ -460,7 +483,7 @@ export default function PeriyodikKontrolFirmalari({ onSayi }) {
                   </p>
                   {akr && <p className="truncate text-xs text-gray-600">{akr.kurum} {akr.akreditasyon_no}{akr.gecerlilik_tarihi ? ` · ${trTarih(akr.gecerlilik_tarihi)}` : ''}</p>}
                   <p className="text-xs text-gray-500">
-                    {f.akreditasyonlar.length} akreditasyon · {f.olcu_aletleri.length} ölçü aleti · {f.muayene_belgeleri.length} muayene belgesi
+                    {(f.yetkililer || []).length} yetkili · {f.akreditasyonlar.length} akreditasyon · {f.olcu_aletleri.length} ölçü aleti · {f.muayene_belgeleri.length} muayene belgesi
                   </p>
                   <div className="flex flex-wrap gap-1 pt-0.5">
                     {u.dolmus > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-800"><AlertTriangle className="h-3 w-3" />{u.dolmus} süresi dolmuş</span>}

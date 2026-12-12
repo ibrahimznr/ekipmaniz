@@ -233,28 +233,74 @@ async def _firma(fid: str) -> dict:
     return d
 
 
+async def _yetkililer() -> dict:
+    """PK firma id → periyodik kontrol yetkilileri. Bir kullanıcı en fazla bir firmada sayılır:
+    platform admin `pk_firma_id` ile; diğerleri firma adı PK firmasıyla eşleşip yetkili rolünde
+    (rol `yetkili_bilgisi_zorunlu`) ya da yetkili bilgileri girilmişse."""
+    from services import user_lifecycle as ul
+    from services.firma_names import normalize_firma
+    firmalar = [f async for f in db.pk_firmalari.find({}, {"_id": 0, "id": 1, "unvan": 1, "kisa_ad": 1})]
+    adlar = {}
+    for f in firmalar:
+        for a in (f.get("kisa_ad"), f.get("unvan")):
+            if a:
+                adlar.setdefault(normalize_firma(a), f["id"])
+    yetkili_roller = {r["id"] async for r in db.roller.find({"yetkili_bilgisi_zorunlu": True}, {"_id": 0, "id": 1})}
+    sonuc = {f["id"]: [] for f in firmalar}
+    async for u in db.users.find({"hesap_durumu": {"$nin": sorted(ul.KAPALI_DURUMLAR)}},
+                                 {"_id": 0, "id": 1, "ad": 1, "soyad": 1, "username": 1, "email": 1, "role": 1,
+                                  "rol_id": 1, "firma_adi": 1, "pk_firma_id": 1, "yetkili_bilgileri": 1}):
+        if u.get("role") == "admin":
+            fid = u.get("pk_firma_id")
+        elif u.get("rol_id") in yetkili_roller or u.get("yetkili_bilgileri"):
+            fid = adlar.get(normalize_firma(u.get("firma_adi")))
+        else:
+            fid = None
+        if fid in sonuc:
+            yb = u.get("yetkili_bilgileri") or {}
+            sonuc[fid].append({
+                "id": u["id"], "ad": " ".join(x for x in (u.get("ad"), u.get("soyad")) if x) or u.get("username"),
+                "email": u.get("email"), "admin": u.get("role") == "admin",
+                "brans": yb.get("brans"), "oda_sicil_no": yb.get("oda_sicil_no"),
+                "bilgiler_tam": all(yb.get(k) for k in ("oda_sicil_no", "brans", "diploma_tarihi", "diploma_no",
+                                                        "bakanlik_kayit_no")),
+            })
+    for v in sonuc.values():
+        v.sort(key=lambda x: (x["ad"] or "").lower())
+    return sonuc
+
+
 @router.get("")
 async def listele(current_user: dict = Depends(get_current_user)):
+    """Firmalar; her birinde `yetkililer` (periyodik kontrol yetkilileri, salt okunur)."""
     _admin(current_user)
-    return [_cikti(d) async for d in db.pk_firmalari.find({}, {"_id": 0}).sort("unvan", 1)]
+    yetkililer = await _yetkililer()
+    return [{**_cikti(d), "yetkililer": yetkililer.get(d["id"], [])}
+            async for d in db.pk_firmalari.find({}, {"_id": 0}).sort("unvan", 1)]
 
 
 @router.get("/olcu-aletleri")
 async def projenin_olcu_aletleri(proje_id: str, current_user: dict = Depends(get_current_user)):
     """Ekipman (muayene) formu için periyodik kontrol firması ve ölçü aletleri. Firma sırasıyla:
-    projenin (müşteri) firmasına Müşteri Portalı'nda atanmış PK firması ("atama"); adı projenin
+    formu dolduran yetkilinin bağlı olduğu PK firması ("yetkili"); projenin (müşteri) firmasına Müşteri Portalı'nda atanmış PK firması ("atama"); adı projenin
     firmasıyla eşleşen PK firması ("proje"); kullanıcının kendi firması ("kullanici"). Proje kullanıcının göremediği bir projeyse 404
     (scoped_proje); non-admin yalnız kendi firmasının projesini görebildiği için başka firmanın
     aletleri dönmez. Yanıtta yalnız form için gereken alanlar ve geçerlilik durumu var."""
     from services.firma_names import normalize_firma
     from services.permissions import scoped_proje
+    from services.permissions import kullanicinin_pk_firmasi
     proje = await scoped_proje(current_user, proje_id, {"_id": 0, "firma_adi": 1})
     firmalar = [f async for f in db.pk_firmalari.find({"aktif": {"$ne": False}},
                                                       {"_id": 0, "id": 1, "unvan": 1, "kisa_ad": 1, "olcu_aletleri": 1})]
     bugun = date.today().isoformat()
     secilen, kaynak = None, None
+    # 1) muayeneyi yapan yetkilinin bağlı olduğu PK firması (admin: pk_firma_id, diğerleri: firması)
+    kpk = await kullanicinin_pk_firmasi(current_user)
+    if kpk:
+        secilen = next((x for x in firmalar if x["id"] == kpk["id"]), None)
+        kaynak = "yetkili" if secilen else None
     pf = proje.get("firma_adi")
-    if pf:
+    if pf and not secilen:
         n = normalize_firma(pf)
         async for k in db.portal_firmalari.find({"pk_firma_id": {"$nin": [None, ""]}},
                                                 {"_id": 0, "firma_adi": 1, "pk_firma_id": 1}):

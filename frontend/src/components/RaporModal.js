@@ -786,8 +786,11 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
                     <>
                       <span className="text-xs text-blue-700">Periyodik kontrol firması</span>
                       <div className="font-semibold">{firmaAletleri.firma}</div>
-                      {firmaAletleri.kaynak !== 'atama' && (
-                        <div className="text-xs text-blue-700">Müşteri Portalı'nda bu müşteriye atanmamış; {firmaAletleri.kaynak === 'kullanici' ? 'sizin firmanız' : 'firma adıyla eşleşen kayıt'} kullanıldı.</div>
+                      {firmaAletleri.kaynak === 'yetkili' && (
+                        <div className="text-xs text-blue-700">Bağlı olduğunuz periyodik kontrol firması.</div>
+                      )}
+                      {(firmaAletleri.kaynak === 'proje' || firmaAletleri.kaynak === 'kullanici') && (
+                        <div className="text-xs text-blue-700">Müşteri Portalı'nda bu müşteriye atanmamış; firma adıyla eşleşen kayıt kullanıldı.</div>
                       )}
                     </>
                   ) : (
@@ -1045,14 +1048,26 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
               </Bolum>
 
               <Bolum no="9." baslik="Periyodik Kontrolleri Yapmaya Yetkili Kişi Bilgileri ve Onay">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-                  <Alan alan="yetkili_adi" etiket="Adı Soyadı" formData={formData} onChange={handleChange} />
-                  <Alan alan="yetkili_unvan" etiket="Unvan / Meslek (Branş)" formData={formData} onChange={handleChange} placeholder="Örn: Makine Mühendisi" />
-                  <Alan alan="yetkili_belge_no" etiket="Oda Sicil No" formData={formData} onChange={handleChange} />
-                  <Alan alan="yetkili_diploma_no" etiket="Diploma No" formData={formData} onChange={handleChange} />
-                  <Alan alan="yetkili_bakanlik_kayit_no" etiket="Bakanlık Kayıt No" formData={formData} onChange={handleChange} />
-                </div>
-                {!rapor && <p className="text-xs text-gray-500">Kullanıcı hesabınızdaki periyodik kontrol yetkilisi bilgilerinden otomatik doldurulur.</p>}
+                {/* Değiştirilemez: yeni muayenede giriş yapan yetkilinin hesabındaki bilgiler, kayıtlı raporda raporun bilgileri */}
+                <dl className="grid grid-cols-1 gap-x-4 gap-y-3 rounded-md border border-gray-200 bg-gray-50 p-3 sm:grid-cols-2 md:grid-cols-3" data-testid="yetkili-bilgileri-sabit">
+                  {[
+                    ['Adı Soyadı', 'yetkili_adi'], ['Unvan / Meslek (Branş)', 'yetkili_unvan'], ['Oda Sicil No', 'yetkili_belge_no'],
+                    ['Diploma No', 'yetkili_diploma_no'], ['Bakanlık Kayıt No', 'yetkili_bakanlik_kayit_no'],
+                  ].map(([etiket, alan]) => (
+                    <div key={alan} className="min-w-0">
+                      <dt className="text-xs font-medium text-gray-500">{etiket}</dt>
+                      <dd className="text-sm font-semibold text-gray-900 [overflow-wrap:anywhere]" data-testid={`sabit-${alan}`}>
+                        {formData[alan] || <span className="font-normal text-gray-400">—</span>}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {!rapor && (
+                  <p className="text-xs text-gray-500">
+                    Hesabınızdaki periyodik kontrol yetkilisi bilgilerinden otomatik yazılır ve formda değiştirilemez.
+                    {!(formData.yetkili_belge_no && formData.yetkili_diploma_no && formData.yetkili_bakanlik_kayit_no) && ' Eksik bilgileri Profil › Yetkili bilgileri sayfasından girin.'}
+                  </p>
+                )}
                 <p className="rounded-md bg-gray-50 p-2 text-xs text-gray-600" data-testid="onay-bilgisi">
                   {rapor?.periyodik_onay?.onaylayan_adi
                     ? `Onaylayan: ${rapor.periyodik_onay.onaylayan_adi} · ${new Date(rapor.periyodik_onay.onay_tarihi).toLocaleDateString('tr-TR')} · E-imza: entegrasyon bekleniyor`

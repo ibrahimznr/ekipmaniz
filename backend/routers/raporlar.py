@@ -15,6 +15,7 @@ import qrcode
 from qrcode.constants import ERROR_CORRECT_M
 
 from models import Rapor, RaporCreate, RaporUpdate
+from services import yetkili as yt
 from models.rapor import FORM_ALANLARI
 from routers.auth import get_current_user
 from database import db
@@ -206,7 +207,7 @@ async def create_rapor(rapor_create: RaporCreate, current_user: dict = Depends(g
         bez_sapan_uzunlugu=rapor_create.bez_sapan_uzunlugu,
         bez_sapan_kapasite=rapor_create.bez_sapan_kapasite,
         bez_sapan_emniyet_faktoru=rapor_create.bez_sapan_emniyet_faktoru,
-        **rapor_create.model_dump(include=FORM_ALANLARI),
+        **{**rapor_create.model_dump(include=FORM_ALANLARI), **yt.rapor_yetkili_alanlari(current_user)},
     )
     
     doc = rapor.model_dump()
@@ -294,6 +295,8 @@ async def update_rapor(
     cakisma_kontrol(rapor, base_updated_at)
 
     update_data = {k: v for k, v in rapor_update.model_dump().items() if v is not None}
+    for k in yt.RAPOR_YETKILI_ALANLARI:   # 9. bölüm yetkili bilgileri rapor oluşturulduktan sonra değişmez
+        update_data.pop(k, None)
     # Kontrol bitişi başlangıçtan önce olamaz (yalnız biri güncelleniyorsa kayıttakiyle karşılaştır)
     _bas = update_data.get("kontrol_baslangic", rapor.get("kontrol_baslangic"))
     _bit = update_data.get("kontrol_bitis", rapor.get("kontrol_bitis"))

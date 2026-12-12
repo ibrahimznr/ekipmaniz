@@ -211,7 +211,7 @@ def test_projenin_olcu_aletleri(env):
         assert a2["suresi_dolmus"] is True and a2["marka_seri"] is None
         assert uye.get(U, params={"proje_id": p2}).status_code == 404          # başka firmanın projesi
         assert _ok(admin.get(U, params={"proje_id": p1}), "admin")["aletler"]
-        assert d["kaynak"] == "proje"
+        assert d["kaynak"] == "yetkili"          # üyenin firması bu PK firması → muayeneyi yapan firma
         assert _ok(admin.get(U, params={"proje_id": p2}), "eşleşmeyen")["aletler"] == []
         # Müşteri Portalı'nda p2'nin firmasına PK firması atanınca o firmanın aletleri gelir
         kart = _ok(admin.post(f"{API}/portal/admin/firmalar",
@@ -225,6 +225,19 @@ def test_projenin_olcu_aletleri(env):
         assert admin.put(f"{API}/portal/admin/firmalar/{kart['id']}",
                          json={**{k: kart[k] for k in ("isyeri_unvani", "adres", "yetkili_ad", "yetkili_email", "yetkili_telefon")},
                                "pk_firma_id": "yok"}).status_code == 422
+        # Platform admin'e PK firması ataması (yalnız admin'de tutulur; olmayan firma 422)
+        a2 = str(uuid.uuid4())
+        _db.users.insert_one({"id": a2, "username": f"pkf-a2-{RUN}", "email": f"test-pkf-a2-{RUN}@example.com",
+                              "password": "x", "role": "admin", "firma_adi": None, "email_verified": True,
+                              "created_at": _now()})
+        assert admin.put(f"{API}/users/{a2}", json={"pk_firma_id": "yok"}).status_code == 422
+        assert _ok(admin.put(f"{API}/users/{a2}", json={"pk_firma_id": f"oa-{RUN}"}), "admin pk")["pk_firma_id"] == f"oa-{RUN}"
+        _db.users.update_one({"id": a2}, {"$set": {"yetkili_bilgileri": {"oda_sicil_no": "1", "brans": "Mak"}}})
+        _db.users.update_one({"username": f"pkf-uye-{RUN}"}, {"$set": {"yetkili_bilgileri": {"oda_sicil_no": "2", "brans": "Elk"}}})
+        f = next(x for x in _ok(admin.get(P), "liste") if x["id"] == f"oa-{RUN}")
+        assert {y["id"] for y in f["yetkililer"]} >= {a2} and any(not y["admin"] for y in f["yetkililer"])
+        assert _ok(admin.put(f"{API}/users/{a2}", json={"pk_firma_id": ""}), "kaldır")["pk_firma_id"] is None
+        _db.users.delete_one({"id": a2})
     finally:
         _db.portal_firmalari.delete_many({"firma_adi": f"BASKA_{RUN}"})
         _db.pk_firmalari.delete_one({"id": f"oa-{RUN}"})

@@ -325,6 +325,7 @@ async def login(user_login: UserLogin):
             created_at=datetime.fromisoformat(user["created_at"]) if isinstance(user["created_at"], str) else user["created_at"],
             yasal_bekleyen=yasal_bekleyen,
             yetkili_bilgileri=user.get("yetkili_bilgileri"),
+            pk_firma_id=user.get("pk_firma_id"),
             yetkili_bekleyen=yetkili_bekleyen,
         )
     )
@@ -357,6 +358,7 @@ async def get_me(current_user: dict = Depends(get_current_user)):
         created_at=datetime.fromisoformat(current_user["created_at"]) if isinstance(current_user["created_at"], str) else current_user["created_at"],
         yasal_bekleyen=bool(current_user.get("yasal_bekleyen")),
         yetkili_bilgileri=current_user.get("yetkili_bilgileri"),
+        pk_firma_id=current_user.get("pk_firma_id"),
         yetkili_bekleyen=bool(current_user.get("yetkili_bekleyen")),
     )
 

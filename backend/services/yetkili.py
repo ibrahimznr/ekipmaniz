@@ -51,6 +51,27 @@ class YetkiliBilgileri(BaseModel):
         return v
 
 
+# Muayene raporunun 9. bölümündeki yetkili alanları (models.rapor.FormAlanlari)
+RAPOR_YETKILI_ALANLARI = ("yetkili_adi", "yetkili_unvan", "yetkili_belge_no", "yetkili_diploma_no",
+                          "yetkili_bakanlik_kayit_no")
+
+
+def rapor_yetkili_alanlari(user: dict) -> dict:
+    """Yeni raporda 9. bölüm: raporu oluşturan yetkilinin hesabındaki bilgiler (formda değiştirilemez).
+    Kullanıcının yetkili bilgisi yoksa boş sözlük (gönderilen değerler olduğu gibi kalır)."""
+    yb = (user or {}).get("yetkili_bilgileri") or {}
+    if not yb:
+        return {}
+    ad = " ".join(x for x in ((user.get("ad") or "").strip(), (user.get("soyad") or "").strip()) if x)
+    return {
+        "yetkili_adi": ad or user.get("username"),
+        "yetkili_unvan": yb.get("brans") or None,
+        "yetkili_belge_no": yb.get("oda_sicil_no") or None,
+        "yetkili_diploma_no": yb.get("diploma_no") or None,
+        "yetkili_bakanlik_kayit_no": yb.get("bakanlik_kayit_no") or None,
+    }
+
+
 def eksiksiz(bilgi: Optional[dict]) -> bool:
     if not isinstance(bilgi, dict):
         return False
