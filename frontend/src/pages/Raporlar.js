@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import Layout from '@/components/Layout';
+import ExcelSutunSecimi from '@/components/ExcelSutunSecimi';
 import RaporModal from '@/components/RaporModal';
 import RaporDetailModal from '@/components/RaporDetailModal';
 import ExcelImportModal from '@/components/ExcelImportModal';
@@ -503,17 +504,12 @@ const Raporlar = () => {
     }
   };
 
-  const handleExportExcel = async () => {
-    // Rapor seçilmediyse profesyonel onay dialogu göster
-    if (selectedRaporlar.length === 0) {
-      setExcelExportDialog({ open: true, exporting: false });
-      return;
-    }
-    // Seçili raporları export et
-    await performExcelExport(selectedRaporlar);
+  // Önce sütunlar (ekipman özellikleri) sorulur; seçili rapor yoksa tüm raporlar aktarılır
+  const handleExportExcel = () => {
+    setExcelExportDialog({ open: true, exporting: false, ids: selectedRaporlar.length ? [...selectedRaporlar] : null });
   };
 
-  const performExcelExport = async (raporIds) => {
+  const performExcelExport = async (raporIds, sutunlar) => {
     try {
       const token = localStorage.getItem('token');
       const isAll = !raporIds || raporIds.length === 0;
@@ -523,8 +519,8 @@ const Raporlar = () => {
         responseType: 'blob',
       };
       const response = isAll
-        ? await axios.get(url, config)
-        : await axios.post(url, { rapor_ids: raporIds }, config);
+        ? await axios.get(url, { ...config, params: { sutunlar: (sutunlar || []).join(',') } })
+        : await axios.post(url, { rapor_ids: raporIds, sutunlar }, config);
 
       const label = isAll ? 'tum_raporlar' : `secili_${raporIds.length}_rapor`;
       const filename = `${label}_${new Date().toISOString().split('T')[0]}.xlsx`;
@@ -538,8 +534,14 @@ const Raporlar = () => {
             : `${raporIds.length} seçili rapor Excel dosyasına aktarıldı`
         );
       }
+      return true;
     } catch (error) {
-      showNotification('error', error?.response?.data?.detail || 'Excel export başarısız');
+      let detay = error?.response?.data?.detail;
+      if (!detay && error?.response?.data instanceof Blob) {
+        try { detay = JSON.parse(await error.response.data.text()).detail; } catch { detay = null; }
+      }
+      showNotification('error', detay || 'Excel export başarısız');
+      return false;
     }
   };
 
@@ -1349,60 +1351,20 @@ const Raporlar = () => {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Excel Export Confirmation Dialog (when nothing selected) */}
-      <AlertDialog
+      {/* Excel dışa aktarma: sütun (ekipman özelliği) seçimi; seçili rapor yoksa tümü */}
+      <ExcelSutunSecimi
         open={excelExportDialog.open}
-        onOpenChange={(o) => !excelExportDialog.exporting && setExcelExportDialog({ open: o, exporting: false })}
-      >
-        <AlertDialogContent data-testid="excel-export-confirm-dialog">
-          <AlertDialogHeader>
-            <div className="mx-auto sm:mx-0 mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-100">
-              <FileDown className="h-6 w-6 text-emerald-700" />
-            </div>
-            <AlertDialogTitle className="text-center sm:text-left">Excel Aktarımı</AlertDialogTitle>
-            <AlertDialogDescription className="text-center sm:text-left">
-              <span className="block text-slate-700">
-                Henüz aktarılacak bir <strong>ekipman seçmediniz</strong>.
-              </span>
-              <span className="mt-2 block text-slate-600 text-sm">
-                Şu anda listelenmekte olan <strong>{raporlar.length}</strong> raporun tamamını
-                Excel dosyasına aktararak indirmemi ister misiniz?
-              </span>
-              <span className="mt-3 block rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-600">
-                <strong>İpucu:</strong> Yalnızca belirli raporları dışa aktarmak için önce sol taraftaki
-                onay kutularından raporları seçin, ardından "Excel'e Aktar"a tekrar tıklayın.
-              </span>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={excelExportDialog.exporting} data-testid="excel-export-cancel-btn">
-              Vazgeç
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={excelExportDialog.exporting}
-              onClick={async () => {
-                setExcelExportDialog({ open: true, exporting: true });
-                await performExcelExport(null);
-                setExcelExportDialog({ open: false, exporting: false });
-              }}
-              className="bg-emerald-600 hover:bg-emerald-700"
-              data-testid="excel-export-confirm-btn"
-            >
-              {excelExportDialog.exporting ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Hazırlanıyor…
-                </>
-              ) : (
-                <>
-                  <FileDown className="h-4 w-4 mr-2" />
-                  Evet, Tümünü Aktar
-                </>
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onOpenChange={(o) => !excelExportDialog.exporting && setExcelExportDialog({ open: o, exporting: false, ids: excelExportDialog.ids })}
+        aktariliyor={excelExportDialog.exporting}
+        ozet={excelExportDialog.ids?.length
+          ? `${excelExportDialog.ids.length} seçili ekipman aktarılacak.`
+          : 'Ekipman seçmediniz: listedeki tüm ekipmanlar aktarılacak. Yalnız belirli ekipmanlar için önce onay kutularından seçin.'}
+        onConfirm={async (sutunlar) => {
+          setExcelExportDialog((d) => ({ ...d, exporting: true }));
+          const tamam = await performExcelExport(excelExportDialog.ids, sutunlar);
+          setExcelExportDialog({ open: !tamam, exporting: false, ids: excelExportDialog.ids });
+        }}
+      />
 
       {/* Notification Modal */}
       <NotificationModal

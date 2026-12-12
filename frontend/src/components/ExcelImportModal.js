@@ -65,8 +65,8 @@ const ExcelImportModal = ({ open, onClose, onSuccess }) => {
   const handleFileChange = (e) => {
     const selectedFile = e.target.files[0];
     if (selectedFile) {
-      if (!selectedFile.name.endsWith('.xlsx') && !selectedFile.name.endsWith('.xls')) {
-        toast.error('Sadece Excel dosyaları (.xlsx, .xls) yüklenebilir');
+      if (!selectedFile.name.toLowerCase().endsWith('.xlsx')) {
+        toast.error('Sadece Excel (.xlsx) dosyaları yüklenebilir');
         return;
       }
       setFile(selectedFile);
@@ -159,7 +159,8 @@ const ExcelImportModal = ({ open, onClose, onSuccess }) => {
                   2. Şablonu İndirin
                 </h4>
                 <p className="text-sm text-blue-800">
-                  Excel şablonunu indirin ve verilerinizi bu şablona göre hazırlayın.
+                  Güncel şablon muayene formunun tüm alanlarını içerir (muayene bilgileri, ekipman, test değerleri,
+                  ölçüm aletleri, muayene kriterleri, kusurlar, kanaat). Sütun açıklamaları şablonun ikinci sayfasındadır.
                 </p>
               </div>
               <Button
@@ -189,7 +190,7 @@ const ExcelImportModal = ({ open, onClose, onSuccess }) => {
                 id="excel-upload"
                 className="hidden"
                 onChange={handleFileChange}
-                accept=".xlsx,.xls"
+                accept=".xlsx"
                 data-testid="excel-file-input"
               />
               
@@ -251,11 +252,14 @@ const ExcelImportModal = ({ open, onClose, onSuccess }) => {
           <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
             <h4 className="font-semibold text-gray-800 mb-2 text-sm">Önemli Notlar:</h4>
             <ul className="text-xs text-gray-700 space-y-1 list-disc list-inside">
-              <li>Ekipman Adı, Kategori ve Firma alanları zorunludur</li>
-              <li>Geçerlilik Tarihi formatı: YYYY-MM-DD (2025-12-31)</li>
-              <li>Periyot: 3 Aylık, 6 Aylık veya 12 Aylık olmalıdır</li>
-              <li>Uygunluk: Uygun veya Uygun Değil olmalıdır</li>
-              <li>Boş satırlar atlanır</li>
+              <li>Şehir, Ekipman Adı ve Kategori zorunludur; firma boşsa projenin firması yazılır</li>
+              <li>Sütunlar başlığa göre okunur: sıra önemli değil, kullanmadığınız sütunu silebilirsiniz</li>
+              <li>Tarihler: GG.AA.YYYY ya da YYYY-AA-GG (2025-12-31)</li>
+              <li>Periyot: 3 Aylık, 6 Aylık veya 12 Aylık; Uygunluk: Uygun veya Uygun Değil</li>
+              <li>Liste sütunlarında her kayıt ayrı satıra (Alt+Enter), parçalar " | " ile: örn. <code>Fren sistemi | Uygun Değil | Balata aşınmış</code></li>
+              <li>"Uygun Değil" kriterinde kusur nedeni zorunludur; kusurlara otomatik eklenir</li>
+              <li>Yetkili kişi bilgileri hesabınızdaki periyodik kontrol yetkilisi bilgilerinden yazılır</li>
+              <li>Boş satırlar atlanır; hatalı satırlar satır numarasıyla bildirilir</li>
             </ul>
           </div>
         </div>

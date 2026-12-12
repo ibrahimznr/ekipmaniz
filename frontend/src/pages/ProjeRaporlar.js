@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import Layout from '@/components/Layout';
+import ExcelSutunSecimi from '@/components/ExcelSutunSecimi';
 import RaporModal from '@/components/RaporModal';
 import RaporDetailModal from '@/components/RaporDetailModal';
 import NotificationModal from '@/components/NotificationModal';
@@ -173,20 +174,24 @@ const ProjeRaporlar = () => {
 
   const hasActiveFilters = searchTerm || (kategoriFilter && kategoriFilter !== 'all') || (uygunlukFilter && uygunlukFilter !== 'all');
 
-  // Excel Export - Sadece bu projenin raporları
-  const handleExcelExport = async () => {
+  // Excel Export - Sadece bu projenin raporları; önce sütunlar (ekipman özellikleri) sorulur
+  const [sutunSecimi, setSutunSecimi] = useState(false);
+  const handleExcelExport = () => {
     if (raporlar.length === 0) {
       showNotification('warning', 'Uyarı', 'Dışa aktarılacak rapor bulunamadı');
       return;
     }
-    
+    setSutunSecimi(true);
+  };
+
+  const excelIndir = async (sutunlar) => {
     setExporting(true);
     try {
       const token = localStorage.getItem('token');
       const rapor_ids = raporlar.map(r => r.id);
       
       const response = await axios.post(`${API}/excel/export`, 
-        { rapor_ids },
+        { rapor_ids, sutunlar },
         {
           headers: { Authorization: `Bearer ${token}` },
           responseType: 'blob',
@@ -201,6 +206,7 @@ const ProjeRaporlar = () => {
       if (saved) {
         showNotification('success', 'Başarılı', 'Excel dosyası başarıyla indirildi');
       }
+      setSutunSecimi(false);
     } catch (error) {
       console.error('Excel export error:', error);
       showNotification('error', 'Hata', 'Excel dışa aktarma başarısız');
@@ -472,6 +478,15 @@ const ProjeRaporlar = () => {
           </div>
         )}
       </div>
+
+      {/* Excel dışa aktarma: sütun seçimi */}
+      <ExcelSutunSecimi
+        open={sutunSecimi}
+        onOpenChange={setSutunSecimi}
+        aktariliyor={exporting}
+        ozet={`Bu projenin ${raporlar.length} ekipmanı aktarılacak.`}
+        onConfirm={excelIndir}
+      />
 
       {/* Rapor Create/Edit Modal */}
       {showRaporModal && (

@@ -66,11 +66,12 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | duyurular | `/api/duyurular` | POST | ✔ | – | – | ⚪ | ✔ | firma kullanıcısının duyurusu kendi firmasına |
 | duyurular | `/api/duyurular/{duyuru_id}` | PUT | ✔ | – | – | ⚪ |  |  |
 | duyurular | `/api/duyurular/{duyuru_id}` | DELETE | ✔ | – | – | ⚪ |  |  |
-| excel | `/api/excel/export` | POST | ✔ | ✔ | ✔ | ✅ |  |  |
+| excel | `/api/excel/sutunlar` | GET | ✔ | – | – | ⚪ | test_excel_rapor | giriş yapmış herkes; firma verisi yok, yalnız sütun kataloğu (`services/rapor_excel.py`) |
+| excel | `/api/excel/export` | POST | ✔ | ✔ | ✔ | ✅ | test_excel_rapor | `sutunlar` ile seçilen sütunlar; `firma_kapsaminda` |
 | excel | `/api/excel/export-filtered` | POST | ✔ | ✔ | ✔ | ✅ |  |  |
-| excel | `/api/excel/export-all` | GET | ✔ | ✔ | – | ✅ |  |  |
+| excel | `/api/excel/export-all` | GET | ✔ | ✔ | – | ✅ | test_excel_rapor | `?sutunlar=`; `apply_firma_scope` |
 | excel | `/api/excel/template` | GET | — | – | – | ⚪ |  |  |
-| excel | `/api/excel/import` | POST | ✔ | ✔ | ✔ | ✅ |  |  |
+| excel | `/api/excel/import` | POST | ✔ | ✔ | ✔ | ✅ | test_excel_rapor | başlığa göre okur; `scoped_proje` + `require_write_firma`; satır `RaporCreate` ile doğrulanır; 9. bölüm içe aktaranın yetkili bilgileri |
 | files | `/api/upload/{rapor_id}` | POST | ✔ | ✔ | ✔ | ✅ | ✔ |  |
 | files | `/api/uploads/{filename}` | GET | ✔ | ✔ | – | ✅ | ✔ | imzalı bağlantı ya da Bearer + rapor firması; aksi 401 |
 | files | `/api/dosyalar/{rapor_id}` | GET | ✔ | ✔ | – | ✅ | ✔ |  |

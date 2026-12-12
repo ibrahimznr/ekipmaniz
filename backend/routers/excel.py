@@ -2,10 +2,8 @@ from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form, Q
 from fastapi.responses import StreamingResponse
 from typing import List, Optional
 from datetime import datetime, timezone
-from pathlib import Path
 from pydantic import BaseModel
 import io
-import uuid
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -22,104 +20,69 @@ from constants import SEHIRLER
 
 router = APIRouter(prefix="/excel", tags=["Excel"])
 
-# ─────────────────────────── Rapor Kolon Şeması ───────────────────────────
-# (Excel başlık, model alan adı) — TÜM alanları içerir. Boş değerler "" olarak yazılır.
-RAPOR_COLUMNS = [
-    ("Rapor No", "rapor_no"),
-    ("Ekipman Adı", "ekipman_adi"),
-    ("Kategori", "kategori"),
-    ("Alt Kategori", "alt_kategori"),
-    ("Firma", "firma"),
-    ("Proje", "proje_adi"),
-    ("Şehir", "sehir"),
-    ("Lokasyon", "lokasyon"),
-    ("Marka/Model", "marka_model"),
-    ("Seri No", "seri_no"),
-    ("Periyot", "periyot"),
-    ("Geçerlilik Tarihi", "gecerlilik_tarihi"),
-    ("Uygunluk", "uygunluk"),
-    ("Durum", "durum"),
-    # Genel teknik özellikler
-    ("Üretim Yılı", "uretim_yili"),
-    ("Kapasite", "kapasite"),
-    ("Kaldırma Yüksekliği", "kaldirma_yuksekligi"),
-    ("En (mm)", "en_mm"),
-    ("Boy (mm)", "boy_mm"),
-    ("Yükseklik (mm)", "yukseklik_mm"),
-    # Halat / Zincir / Kanca / Sapan
-    ("Halat Çapı", "halat_capi"),
-    ("Zincir Bakla Çapı", "zincir_bakla_capi"),
-    ("Zincir Bakla İç Genişlik", "zincir_bakla_ic_genislik"),
-    ("Zincir Bakla İç Uzunluk", "zincir_bakla_ic_uzunluk"),
-    ("Kanca Tipi", "kanca_tipi"),
-    ("Kanca Sapı", "kanca_sapi"),
-    ("Kanca Ağız Açıklığı", "kanca_agiz_acikligi"),
-    ("Kanca Çapı", "kanca_capi"),
-    ("Kanca S Kalınlığı", "kanca_s_kalinligi"),
-    ("Kanca Et Kalınlığı", "kanca_et_kalinligi"),
-    ("Zincir Sapan Uzunluğu", "zincir_sapan_uzunlugu"),
-    ("Zincir Sapan Kapasite", "zincir_sapan_kapasite"),
-    ("Bez Sapan Uzunluğu", "bez_sapan_uzunlugu"),
-    ("Bez Sapan Kapasite", "bez_sapan_kapasite"),
-    ("Bez Sapan Emniyet Faktörü", "bez_sapan_emniyet_faktoru"),
-    # Meta
-    ("Açıklama", "aciklama"),
-    ("Oluşturma Tarihi", "__created_at__"),  # özel — datetime formatlanır
-    ("Bağlantı", "fiziki_qr_linki"),          # özel — hyperlink
-]
+# ─────────────────────────── Rapor sütunları ───────────────────────────
+# Katalog services/rapor_excel.py'de (dışa aktarma seçimi + içe aktarma şablonu aynı listeden).
+from services import rapor_excel as rx
 
 
-def _write_rapor_headers(ws, header_fill_hex="1e40af", start_row=1):
-    """Kolon başlıklarını yaz, formatla, kolon genişliklerini otomatik ayarla."""
+def _sutunlar(secim) -> list:
+    try:
+        return rx.secimi_dogrula(secim)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+def _write_rapor_headers(ws, sutunlar, header_fill_hex="1e40af", start_row=1):
+    """Seçilen sütunların başlıklarını yaz, formatla, genişlikleri ayarla."""
     header_fill = PatternFill(start_color=header_fill_hex, end_color=header_fill_hex, fill_type="solid")
     header_font = Font(color="FFFFFF", bold=True)
-    for idx, (title, _key) in enumerate(RAPOR_COLUMNS, 1):
+    for idx, anahtar in enumerate(sutunlar, 1):
+        title = rx.SUTUN[anahtar]["baslik"]
         cell = ws.cell(row=start_row, column=idx, value=title)
         cell.fill = header_fill
         cell.font = header_font
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        # Varsayılan kolon genişlikleri
-        col_letter = get_column_letter(idx)
-        ws.column_dimensions[col_letter].width = max(14, min(len(title) + 4, 32))
+        genislik = 48 if anahtar in rx.LISTE_PARCALARI else max(14, min(len(title) + 4, 32))
+        ws.column_dimensions[get_column_letter(idx)].width = genislik
     ws.row_dimensions[start_row].height = 32
 
 
-def _write_rapor_row(ws, row_idx, rapor):
-    """Bir rapor kaydını RAPOR_COLUMNS sırasına göre yaz. Bağlantı hyperlink olarak eklenir."""
-    for idx, (_title, key) in enumerate(RAPOR_COLUMNS, 1):
-        if key == "__created_at__":
-            created_at = rapor.get("created_at", "")
-            if isinstance(created_at, str) and created_at:
-                try:
-                    created_at = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
-                except Exception:
-                    created_at = None
-            value = created_at.strftime("%Y-%m-%d %H:%M") if created_at else ""
-            ws.cell(row=row_idx, column=idx, value=value)
-        elif key == "fiziki_qr_linki":
-            link_val = rapor.get(key) or ""
-            cell = ws.cell(row=row_idx, column=idx, value=link_val)
-            if link_val:
-                cell.hyperlink = link_val
-                cell.font = Font(color="1155CC", underline="single")
-        else:
-            ws.cell(row=row_idx, column=idx, value=rapor.get(key, "") or "")
+def _write_rapor_row(ws, row_idx, rapor, sutunlar):
+    """Bir rapor kaydını seçilen sütun sırasına göre yaz. Bağlantı hyperlink, listeler çok satırlı."""
+    for idx, anahtar in enumerate(sutunlar, 1):
+        value = rx.hucre_degeri(rapor, anahtar)
+        cell = ws.cell(row=row_idx, column=idx, value=value)
+        if anahtar == "fiziki_qr_linki" and value:
+            cell.hyperlink = value
+            cell.font = Font(color="1155CC", underline="single")
+        elif anahtar in rx.LISTE_PARCALARI or anahtar in ("kontrol_metodu", "kanaat", "aciklama"):
+            cell.alignment = Alignment(wrap_text=True, vertical="top")
+
+
+@router.get("/sutunlar")
+async def excel_sutunlari(current_user: dict = Depends(get_current_user)):
+    """Dışa aktarmada seçilebilecek sütunlar (gruplu) ve varsayılan seçim."""
+    return {"gruplar": rx.katalog(), "varsayilan": rx.VARSAYILAN}
+
 
 # Request model for selective export
 class ExcelExportRequest(BaseModel):
     rapor_ids: List[str]
+    sutunlar: Optional[List[str]] = None   # boş → varsayılan sütunlar (services/rapor_excel.VARSAYILAN)
 
 # Request model for filtered export
 class FilteredExcelExportRequest(BaseModel):
     proje_id: Optional[str] = None
     sehir: Optional[str] = None
     firma: Optional[str] = None
+    sutunlar: Optional[List[str]] = None
 
 @router.post("/export")
 async def export_excel_selected(request: ExcelExportRequest, current_user: dict = Depends(get_current_user)):
     """Seçili raporları Excel'e aktar"""
     if not request.rapor_ids:
         raise HTTPException(status_code=400, detail="En az bir rapor seçilmelidir")
+    sutunlar = _sutunlar(request.sutunlar)
     
     raporlar = await db.raporlar.find({"id": {"$in": request.rapor_ids}, "is_deleted": {"$ne": True}}, {"_id": 0}).to_list(10000)
     # Admin dışı kullanıcılar sadece kendi firmalarının raporlarını export edebilir
@@ -134,9 +97,9 @@ async def export_excel_selected(request: ExcelExportRequest, current_user: dict 
     ws = wb.active
     ws.title = "Raporlar"
 
-    _write_rapor_headers(ws, header_fill_hex="1e40af")
+    _write_rapor_headers(ws, sutunlar, header_fill_hex="1e40af")
     for row_idx, rapor in enumerate(raporlar, 2):
-        _write_rapor_row(ws, row_idx, rapor)
+        _write_rapor_row(ws, row_idx, rapor, sutunlar)
 
     ws.freeze_panes = "A2"
 
@@ -153,6 +116,7 @@ async def export_excel_selected(request: ExcelExportRequest, current_user: dict 
 @router.post("/export-filtered")
 async def export_excel_filtered(request: FilteredExcelExportRequest, current_user: dict = Depends(get_current_user)):
     """Filtrelenmiş raporları Dashboard görünümünde Excel'e aktar"""
+    sutunlar = _sutunlar(request.sutunlar)
     
     # Build query based on filters
     query = {"is_deleted": {"$ne": True}}
@@ -440,9 +404,9 @@ async def export_excel_filtered(request: FilteredExcelExportRequest, current_use
     # ===== RAPORLAR (DATA) SHEET =====
     ws_data = wb.create_sheet("Raporlar")
 
-    _write_rapor_headers(ws_data, header_fill_hex="217346")
+    _write_rapor_headers(ws_data, sutunlar, header_fill_hex="217346")
     for row_idx, rapor in enumerate(raporlar, 2):
-        _write_rapor_row(ws_data, row_idx, rapor)
+        _write_rapor_row(ws_data, row_idx, rapor, sutunlar)
 
     ws_data.freeze_panes = "A2"
 
@@ -469,8 +433,10 @@ async def export_excel_filtered(request: FilteredExcelExportRequest, current_use
     )
 
 @router.get("/export-all")
-async def export_excel(current_user: dict = Depends(get_current_user)):
+async def export_excel(sutunlar: Optional[str] = Query(None, description="Virgülle ayrılmış sütun anahtarları"),
+                       current_user: dict = Depends(get_current_user)):
     """Tüm raporları Excel'e aktar (silinmişler hariç, admin dışı: kendi firma)"""
+    secim = _sutunlar([k.strip() for k in (sutunlar or "").split(",") if k.strip()])
     query = {"is_deleted": {"$ne": True}}
     from services.permissions import apply_firma_scope
     apply_firma_scope(query, current_user, "firma")
@@ -480,9 +446,9 @@ async def export_excel(current_user: dict = Depends(get_current_user)):
     ws = wb.active
     ws.title = "Raporlar"
 
-    _write_rapor_headers(ws, header_fill_hex="1e40af")
+    _write_rapor_headers(ws, secim, header_fill_hex="1e40af")
     for row_idx, rapor in enumerate(raporlar, 2):
-        _write_rapor_row(ws, row_idx, rapor)
+        _write_rapor_row(ws, row_idx, rapor, secim)
 
     ws.freeze_panes = "A2"
 
@@ -496,66 +462,91 @@ async def export_excel(current_user: dict = Depends(get_current_user)):
         headers={"Content-Disposition": "attachment; filename=raporlar.xlsx"}
     )
 
+_SABLON_ORNEKLER = [
+    {"sehir": "İstanbul", "ekipman_adi": "Kule Vinç KV-1", "kategori": "Kaldırma ve İletme Ekipmanları",
+     "alt_kategori": "Krenler / Kule Vinç", "lokasyon": "A Blok", "muayene_tarihi": "2026-12-15",
+     "kontrol_turu": "Periyodik kontrol", "kontrol_standardi": "TS EN 14439", "marka_model": "Örnek Marka KV",
+     "seri_no": "SN-0001", "uretici": "Örnek Üretici", "uretim_yili": "2019", "kapasite": "8 ton",
+     "muayene_kriterleri": "Taşıyıcı yapı ve bağlantılar | Uygun\nFren sistemi | Uygun Değil | Fren balatası aşınmış",
+     "kusurlar": "Fren sistemi: Fren balatası aşınmış | Ağır | Balata değiştirilmeli",
+     "test_degerleri": "Yük testi | 8 | ton | Uygun",
+     "olcum_aletleri": "Dinamometre | Örnek / D-01 | 2026-01-10 | 2027-01-10",
+     "uygunluk": "Uygun Değil", "kanaat": "Kusur giderilmeden kullanılmamalıdır.", "periyot": "12 Aylık",
+     "gecerlilik_tarihi": "2027-12-15"},
+    {"sehir": "Ankara", "ekipman_adi": "Hidrofor H2", "kategori": "Basınçlı Kap ve Tesisatlar",
+     "alt_kategori": "Hidrofor", "lokasyon": "Ankara Fabrika", "marka_model": "Örnek", "seri_no": "SN-0002",
+     "uygunluk": "Uygun", "periyot": "12 Aylık", "gecerlilik_tarihi": "2027-09-30"},
+]
+
+
 @router.get("/template")
 async def download_template():
+    """İçe aktarma şablonu: içe aktarılabilir tüm sütunlar (services/rapor_excel), örnek satırlar,
+    sütun açıklamaları ve şehir listesi. Sütunlar başlığa göre okunur; sıra ve eksik sütun önemli değil."""
     wb = Workbook()
     ws = wb.active
     ws.title = "Rapor Şablonu"
-    
-    headers = [
-        "Şehir", "Ekipman Adı", "Kategori", "Firma", "Lokasyon", "Marka/Model",
-        "Seri No", "Alt Kategori", "Periyot", "Geçerlilik Tarihi",
-        "Uygunluk", "Açıklama",
-        "Üretim Yılı", "Kapasite", "Kaldırma Yüksekliği",
-        "En (mm)", "Boy (mm)", "Yükseklik (mm)"
-    ]
-    
+    sutunlar = [s["anahtar"] for s in rx.ICE_AKTARILIR]
     header_fill = PatternFill(start_color="1e40af", end_color="1e40af", fill_type="solid")
-    header_font = Font(color="FFFFFF", bold=True)
-    
-    for col, header in enumerate(headers, 1):
-        cell = ws.cell(row=1, column=col, value=header)
-        cell.fill = header_fill
-        cell.font = header_font
-        cell.alignment = Alignment(horizontal="center", vertical="center")
-    
-    examples = [
-        ["İstanbul", "Asansör A1", "Asansör", "ABC Firma", "İstanbul Ofis", "Otis 2000",
-         "SN12345", "Yolcu Asansörü", "6 Aylık", "2025-12-31", "Uygun", "Örnek açıklama",
-         "2020", "1000 kg", "10 m", "1200", "2000", "2200"],
-        ["Ankara", "Hidrofor H2", "Basınçlı Kaplar", "XYZ Ltd", "Ankara Fabrika", "Grundfos",
-         "SN67890", "Hidrofor", "3 Aylık", "2025-09-30", "Uygun Değil", "",
-         "2018", "500 L", "", "800", "600", "1500"],
-        ["İzmir", "Forklift F3", "Forklift", "Test Firma", "İzmir Depo", "Toyota", "", "", "", "", "", "",
-         "", "", "", "", "", ""]
-    ]
-    
-    for row_idx, example in enumerate(examples, 2):
-        for col, value in enumerate(example, 1):
-            ws.cell(row=row_idx, column=col, value=value)
-    
+    zorunlu_fill = PatternFill(start_color="b91c1c", end_color="b91c1c", fill_type="solid")
+    for col, anahtar in enumerate(sutunlar, 1):
+        s = rx.SUTUN[anahtar]
+        cell = ws.cell(row=1, column=col, value=s["baslik"])
+        cell.fill = zorunlu_fill if anahtar in rx.ZORUNLU else header_fill
+        cell.font = Font(color="FFFFFF", bold=True)
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        ws.column_dimensions[get_column_letter(col)].width = 48 if anahtar in rx.LISTE_PARCALARI else 20
+    ws.row_dimensions[1].height = 32
+    for row_idx, ornek in enumerate(_SABLON_ORNEKLER, 2):
+        for col, anahtar in enumerate(sutunlar, 1):
+            cell = ws.cell(row=row_idx, column=col, value=ornek.get(anahtar, ""))
+            if anahtar in rx.LISTE_PARCALARI:
+                cell.alignment = Alignment(wrap_text=True, vertical="top")
+    ws.freeze_panes = "B2"
+
+    ws_aciklama = wb.create_sheet("Sütun Açıklamaları")
+    for col, baslik in enumerate(("Bölüm", "Sütun", "Zorunlu", "Açıklama"), 1):
+        c = ws_aciklama.cell(row=1, column=col, value=baslik)
+        c.font = Font(bold=True)
+    for row_idx, anahtar in enumerate(sutunlar, 2):
+        s = rx.SUTUN[anahtar]
+        ws_aciklama.cell(row=row_idx, column=1, value=s["grup"])
+        ws_aciklama.cell(row=row_idx, column=2, value=s["baslik"])
+        ws_aciklama.cell(row=row_idx, column=3, value="Evet" if anahtar in rx.ZORUNLU else "")
+        ws_aciklama.cell(row=row_idx, column=4, value=s["aciklama"])
+    son = len(sutunlar) + 3
+    for i, not_ in enumerate((
+        "Sütunlar başlık adına göre okunur: sıra önemli değil, kullanmadığınız sütunu silebilirsiniz.",
+        "Liste sütunlarında (Test Değerleri, Ölçüm Aletleri, Muayene Kriterleri, Kusurlar) her kayıt ayrı satıra "
+        "(Excel'de Alt+Enter) yazılır, parçalar \" | \" ile ayrılır.",
+        "9. bölüm (yetkili kişi) bilgileri içe aktaran kullanıcının periyodik kontrol yetkilisi bilgilerinden yazılır.",
+        "Sistemden dışa aktarılan bir dosya da (aynı başlıklarla) içe aktarılabilir; Rapor No gibi sistem alanları yok sayılır.",
+    )):
+        ws_aciklama.cell(row=son + i, column=1, value=not_)
+    for col, w in zip("ABCD", (30, 28, 10, 90)):
+        ws_aciklama.column_dimensions[col].width = w
+
     ws_cities = wb.create_sheet("Şehir Listesi")
     ws_cities.cell(row=1, column=1, value="Geçerli Şehirler (Büyük/küçük harf önemli değil)")
     ws_cities.cell(row=1, column=1).font = Font(bold=True, size=12)
-    
     for idx, sehir in enumerate(SEHIRLER, 2):
         ws_cities.cell(row=idx, column=1, value=sehir["isim"])
-    
     ws_cities.column_dimensions['A'].width = 25
-    
-    for col in ws.columns:
-        column = col[0].column_letter
-        ws.column_dimensions[column].width = 20
-    
+
     excel_file = io.BytesIO()
     wb.save(excel_file)
     excel_file.seek(0)
-    
     return StreamingResponse(
         excel_file,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": "attachment; filename=rapor_sablonu.xlsx"}
     )
+
+
+def _sehir_bul(sehir: str):
+    n = rx._norm(sehir)
+    return next((s for s in SEHIRLER if rx._norm(s["isim"]) == n), None)
+
 
 @router.post("/import")
 async def import_excel(
@@ -563,130 +554,90 @@ async def import_excel(
     proje_id: str = Form(...),
     current_user: dict = Depends(get_current_user)
 ):
+    """Şablondaki (ya da dışa aktarılmış dosyadaki) sütunlar başlığa göre okunur. Her satır muayene
+    formu kurallarıyla (FormAlanlari, "Uygun Değil" kriterde kusur nedeni) doğrulanır; hatalı satır
+    atlanır ve satır numarasıyla bildirilir. 9. bölüm içe aktaranın yetkili bilgilerinden yazılır."""
+    from pydantic import ValidationError
+    from models.rapor import FORM_ALANLARI, RaporCreate
+    from services.yetkili import rapor_yetkili_alanlari
+
     if current_user["role"] not in ["admin", "inspector"]:
         raise HTTPException(status_code=403, detail="Excel içe aktarma yetkiniz yok")
-    
-    if not file.filename.endswith(('.xlsx', '.xls')):
-        raise HTTPException(status_code=400, detail="Sadece Excel dosyaları yüklenebilir")
-    
+    if not file.filename.lower().endswith(('.xlsx', '.xlsm')):
+        raise HTTPException(status_code=400, detail="Sadece Excel (.xlsx) dosyaları yüklenebilir")
+
     require_write_firma(current_user)
     proje = await scoped_proje(current_user, proje_id)
-    
     proje_adi = proje.get("proje_adi", "")
-    
-    content = await file.read()
-    excel_file = io.BytesIO(content)
-    
+    yetkili = rapor_yetkili_alanlari(current_user)
+
     try:
-        wb = load_workbook(excel_file)
-        ws = wb.active
-        
-        imported_count = 0
-        errors = []
-        
-        for row_idx, row in enumerate(ws.iter_rows(min_row=2, values_only=True), 2):
-            if not any(row):
-                continue
-            
-            try:
-                def get_cell(index):
-                    return row[index] if index < len(row) and row[index] is not None else None
-                
-                sehir = str(get_cell(0)) if get_cell(0) else None
-                ekipman_adi = str(get_cell(1)) if get_cell(1) else ""
-                kategori = str(get_cell(2)) if get_cell(2) else ""
-                firma = str(get_cell(3)) if get_cell(3) else ""
-                # Non-admin: Excel'deki firma yok sayılır, kendi firması yazılır
-                firma = require_write_firma(current_user, firma or proje.get("firma_adi")) or firma
-                lokasyon = str(get_cell(4)) if get_cell(4) else None
-                marka_model = str(get_cell(5)) if get_cell(5) else None
-                seri_no = str(get_cell(6)) if get_cell(6) else None
-                alt_kategori = str(get_cell(7)) if get_cell(7) else None
-                periyot = str(get_cell(8)) if get_cell(8) else None
-                gecerlilik_tarihi = str(get_cell(9)) if get_cell(9) else None
-                uygunluk = str(get_cell(10)) if get_cell(10) else None
-                aciklama = str(get_cell(11)) if get_cell(11) else None
-                uretim_yili = str(get_cell(12)) if get_cell(12) else None
-                kapasite = str(get_cell(13)) if get_cell(13) else None
-                kaldirma_yuksekligi = str(get_cell(14)) if get_cell(14) else None
-                en_mm = str(get_cell(15)) if get_cell(15) else None
-                boy_mm = str(get_cell(16)) if get_cell(16) else None
-                yukseklik_mm = str(get_cell(17)) if get_cell(17) else None
-                
-                if not ekipman_adi or not kategori or not firma:
-                    errors.append(f"Satır {row_idx}: Zorunlu alanlar eksik (Ekipman Adı, Kategori, Firma)")
-                    continue
-                
-                if not sehir:
-                    errors.append(f"Satır {row_idx}: Şehir alanı zorunludur")
-                    continue
-                
-                def turkish_lower(text):
-                    text = text.strip()
-                    text = text.replace('İ', 'i').replace('I', 'ı')
-                    return text.lower()
-                
-                def normalize_turkish(text):
-                    turkish_map = str.maketrans('ıİiIğĞüÜşŞöÖçÇ', 'iiiigguussoocc')
-                    return turkish_lower(text).translate(turkish_map)
-                
-                sehir_normalized = normalize_turkish(sehir)
-                
-                sehir_obj = None
-                for s in SEHIRLER:
-                    if normalize_turkish(s["isim"]) == sehir_normalized:
-                        sehir_obj = s
-                        sehir = s["isim"]
-                        break
-                
-                if not sehir_obj:
-                    errors.append(f"Satır {row_idx}: Geçersiz şehir - '{sehir}'")
-                    continue
-                
-                rapor_no = await generate_rapor_no(sehir)
-                
-                rapor_data = {
-                    "id": str(uuid.uuid4()),
-                    "rapor_no": rapor_no,
-                    "proje_id": proje_id,
-                    "proje_adi": proje_adi,
-                    "sehir": sehir,
-                    "sehir_kodu": sehir_obj["kod"],
-                    "ekipman_adi": ekipman_adi,
-                    "kategori": kategori,
-                    "alt_kategori": alt_kategori,
-                    "firma": firma,
-                    "lokasyon": lokasyon,
-                    "marka_model": marka_model,
-                    "seri_no": seri_no,
-                    "periyot": periyot,
-                    "gecerlilik_tarihi": gecerlilik_tarihi,
-                    "uygunluk": uygunluk,
-                    "aciklama": aciklama,
-                    "uretim_yili": uretim_yili,
-                    "kapasite": kapasite,
-                    "kaldirma_yuksekligi": kaldirma_yuksekligi,
-                    "en_mm": en_mm,
-                    "boy_mm": boy_mm,
-                    "yukseklik_mm": yukseklik_mm,
-                    "durum": "Aktif",
-                    "created_by": current_user["id"],
-                    "created_by_username": current_user.get("username", current_user.get("email", "")),
-                    "created_at": datetime.now(timezone.utc).isoformat(),
-                    "updated_at": datetime.now(timezone.utc).isoformat()
-                }
-                
-                await db.raporlar.insert_one(rapor_data)
-                imported_count += 1
-                
-            except Exception as e:
-                errors.append(f"Satır {row_idx}: {str(e)}")
-        
-        return {
-            "message": f"{imported_count} rapor başarıyla içe aktarıldı",
-            "imported_count": imported_count,
-            "errors": errors
-        }
-        
+        wb = load_workbook(io.BytesIO(await file.read()), data_only=True)
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Excel işleme hatası: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Excel dosyası okunamadı: {e}")
+    ws = wb["Rapor Şablonu"] if "Rapor Şablonu" in wb.sheetnames else (
+        wb["Raporlar"] if "Raporlar" in wb.sheetnames else wb.active)
+    satirlar = ws.iter_rows(values_only=True)
+    basliklar = next(satirlar, None) or ()
+    esleme = rx.baslik_esle(basliklar)
+    eksik = [rx.SUTUN[k]["baslik"] for k in ("ekipman_adi", "kategori", "sehir") if k not in esleme.values()]
+    if eksik:
+        raise HTTPException(status_code=400, detail="Başlık satırında zorunlu sütun yok: " + ", ".join(eksik)
+                            + ". Güncel şablonu indirip kullanın.")
+
+    imported_count = 0
+    errors = []
+    for row_idx, row in enumerate(satirlar, 2):
+        if not any(v not in (None, "") for v in row):
+            continue
+        try:
+            d = rx.satir_oku(row, esleme)
+        except ValueError as e:
+            errors.append(f"Satır {row_idx}: {e}")
+            continue
+        if not d.get("ekipman_adi") or not d.get("kategori"):
+            errors.append(f"Satır {row_idx}: Zorunlu alanlar eksik (Ekipman Adı, Kategori)")
+            continue
+        if not d.get("sehir"):
+            errors.append(f"Satır {row_idx}: Şehir alanı zorunludur")
+            continue
+        sehir_obj = _sehir_bul(d["sehir"])
+        if not sehir_obj:
+            errors.append(f"Satır {row_idx}: Geçersiz şehir - '{d['sehir']}'")
+            continue
+        try:
+            # Non-admin: Excel'deki firma yok sayılır, projenin/kendi firması yazılır
+            firma = require_write_firma(current_user, d.get("firma") or proje.get("firma_adi")) or d.get("firma")
+            if not firma:
+                errors.append(f"Satır {row_idx}: Firma belirlenemedi")
+                continue
+            girdi = RaporCreate(proje_id=proje_id, sehir=sehir_obj["isim"], firma=firma, **{
+                k: v for k, v in d.items() if k not in ("sehir", "firma")})
+        except ValidationError as e:
+            ilk = e.errors()[0]
+            errors.append(f"Satır {row_idx}: {ilk.get('msg', 'geçersiz değer').replace('Value error, ', '')}")
+            continue
+        except HTTPException as e:
+            errors.append(f"Satır {row_idx}: {e.detail}")
+            continue
+        govde = girdi.model_dump(exclude_none=True)
+        govde.pop("proje_id", None)
+        rapor = Rapor(
+            **{k: v for k, v in govde.items() if k not in FORM_ALANLARI},
+            **{**{k: v for k, v in govde.items() if k in FORM_ALANLARI}, **yetkili},
+            rapor_no=await generate_rapor_no(sehir_obj["isim"]),
+            proje_id=proje["id"], proje_adi=proje_adi, sehir_kodu=sehir_obj["kod"],
+            created_by=current_user["id"],
+            created_by_username=current_user.get("username", current_user.get("email", "")),
+        )
+        doc = rapor.model_dump()
+        doc["created_at"] = doc["created_at"].isoformat()
+        doc["updated_at"] = doc["updated_at"].isoformat()
+        await db.raporlar.insert_one(doc)
+        imported_count += 1
+
+    return {
+        "message": f"{imported_count} rapor başarıyla içe aktarıldı",
+        "imported_count": imported_count,
+        "errors": errors,
+    }
