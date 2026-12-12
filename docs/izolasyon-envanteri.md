@@ -355,9 +355,9 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | periyodik | `/api/periyodik/is-emirleri/{is_emri_id}/eposta` | POST | ✔ | ✔ | ✔ | ✅ | – | `periyodik_create`; SMTP yoksa 503; e-postada yalnız link |
 | periyodik | `/api/periyodik/public/{token}` | GET | – | – | – | ✅ | – | anonim; geçerli link token'ı; yalnız onaylı muayenelerin özet alanları; IP hız sınırı |
 | periyodik | `/api/periyodik/public/{token}/pdf/{rapor_id}` | GET | – | – | – | ✅ | – | anonim; rapor o linkin onaylı muayenesi olmalı; IP hız sınırı |
-| pk_firmalari | `/api/pk-firmalari` | GET | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; liste |
+| pk_firmalari | `/api/pk-firmalari` | GET | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; liste, her firmada salt okunur `yetkililer` (firması bu PK firması olan yetkililer + `pk_firma_id` ile atanmış adminler) |
 | pk_firmalari | `/api/pk-firmalari` | POST | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; firma bilgileri + akreditasyon, ölçü aleti, muayene belgesi listeleri; tarih doğrulaması |
-| pk_firmalari | `/api/pk-firmalari/olcu-aletleri` | GET | ✔ | – | – | ✅ | test_pk_firmalari | giriş yapmış kullanıcı; proje `scoped_proje` (başka firmanın projesi 404); projenin firmasıyla (yoksa kullanıcının firmasıyla) eşleşen PK firmasının ölçü aletleri |
+| pk_firmalari | `/api/pk-firmalari/olcu-aletleri` | GET | ✔ | – | – | ✅ | test_pk_firmalari | giriş yapmış kullanıcı; proje `scoped_proje` (başka firmanın projesi 404); önce formu dolduranın bağlı olduğu PK firması (admin `pk_firma_id`, diğerleri firması), sonra müşteri ataması, proje/kullanıcı firma adı eşleşmesi; o firmanın ölçü aletleri |
 | pk_firmalari | `/api/pk-firmalari/{fid}` | GET | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; tekil |
 | pk_firmalari | `/api/pk-firmalari/{fid}` | PUT | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; kayda bağlı olmayan yüklü dosyalar silinir; dosya_id yalnız bu firmanın dosyası olabilir |
 | pk_firmalari | `/api/pk-firmalari/{fid}` | DELETE | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; firma ve GridFS dosyaları silinir |
