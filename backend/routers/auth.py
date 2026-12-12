@@ -121,10 +121,15 @@ async def register(user_create: UserCreate, request: Request):
     if len(user_create.password) < 6:
         raise HTTPException(status_code=400, detail="Şifre en az 6 karakter olmalıdır")
     
-    # Firma adı sadece boş olmasın kontrolü — sistemde kayıtlı olma zorunluluğu kaldırıldı.
+    # Firma adı sistemde kayıtlı bir periyodik kontrol firması olmalı (kısa adı yeterli);
+    # kullanıcıya firmanın kanonik adı (kısa ad, yoksa unvan) yazılır.
     firma_input = (user_create.firma_adi or "").strip()
     if not firma_input:
         raise HTTPException(status_code=400, detail="Firma adı zorunludur")
+    from routers.pk_firmalari import kayit_firmasi_bul
+    firma_kanonik = await kayit_firmasi_bul(firma_input)
+    if not firma_kanonik:
+        raise HTTPException(status_code=400, detail="Bu firma sistemde kayıtlı değil. Periyodik kontrol firmanızın adını yazın (kısa adı yeterli).")
 
     email_lc = user_create.email.lower().strip()
 
@@ -168,7 +173,7 @@ async def register(user_create: UserCreate, request: Request):
         role=_rol_alanlari["role"],
         rol_id=_rol_alanlari.get("rol_id"),
         permissions=_rol_alanlari.get("permissions"),
-        firma_adi=user_create.firma_adi,
+        firma_adi=firma_kanonik,
         email_verified=True,  # Admin onayı gate olduğundan email doğrulama adımı atlandı
         verification_code=None,
         # New profile fields

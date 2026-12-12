@@ -194,6 +194,28 @@ def _cikti(d: dict) -> dict:
     return d
 
 
+def kayit_adi(f: dict) -> str:
+    """Kullanıcının firma_adi alanına yazılan ad: kısa ad varsa o, yoksa unvan."""
+    return f.get("kisa_ad") or f["unvan"]
+
+
+async def kayit_firmasi_bul(girdi: Optional[str]) -> Optional[str]:
+    """Kayıt formundaki firma adını aktif periyodik kontrol firmalarıyla eşleştirir.
+    Büyük/küçük harf ve Türkçe karakter duyarsız: kısa adla ya da unvanla birebir, ya da unvanın
+    baştaki kelime(ler)iyle (ör. "ekipmaniz" → "Ekipmanİz Mühendislik Ltd.") tek bir firmaya
+    oturuyorsa kanonik adı (kayit_adi) döner; yoksa None."""
+    from services.firma_names import clean_firma_input, normalize_firma
+    n = normalize_firma(clean_firma_input(girdi))
+    if len(n) < 2:
+        return None
+    firmalar = [f async for f in db.pk_firmalari.find({"aktif": {"$ne": False}}, {"_id": 0, "unvan": 1, "kisa_ad": 1})]
+    tam = [f for f in firmalar if n in (normalize_firma(f.get("kisa_ad")), normalize_firma(f["unvan"]))]
+    if not tam:
+        tam = [f for f in firmalar if normalize_firma(f["unvan"]).startswith(n + " ")]
+    adlar = {kayit_adi(f) for f in tam}
+    return adlar.pop() if len(adlar) == 1 else None
+
+
 async def _firma(fid: str) -> dict:
     d = await db.pk_firmalari.find_one({"id": fid}, {"_id": 0})
     if not d:

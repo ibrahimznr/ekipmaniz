@@ -59,7 +59,11 @@ def admin():
 
 @pytest.fixture(scope="module", autouse=True)
 def cleanup():
+    # Kayıt yalnız periyodik kontrol firmalarını kabul eder (routers/pk_firmalari.kayit_firmasi_bul)
+    DB.pk_firmalari.insert_one({"id": f"lc-{RUN}", "unvan": f"{FIRMA_A} Ltd.", "kisa_ad": FIRMA_A, "aktif": True,
+                                "akreditasyonlar": [], "olcu_aletleri": [], "muayene_belgeleri": [], "dosyalar": []})
     yield
+    DB.pk_firmalari.delete_one({"id": f"lc-{RUN}"})
     for coll, ids in CREATED.items():
         if ids:
             DB[coll].delete_many({"id": {"$in": ids}})

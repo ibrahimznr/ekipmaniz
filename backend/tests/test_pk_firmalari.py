@@ -136,3 +136,41 @@ def test_pk_firmalari(env):
     _ok(admin.delete(f"{P}/{fid}"), "sil")
     assert admin.get(f"{P}/{fid}").status_code == 404
     assert not _gridfs_var(oidler[logo["id"]]) and not _gridfs_var(oidler[belge["id"]])
+
+
+def _kayit(firma, ek=""):
+    r = requests.get(f"{API}/yasal/public/metinler", timeout=20)
+    onaylar = [{"surum_id": m["id"], "islem": "okundu" if m["onay_tipi"] == "okundu" else "onay"}
+               for m in r.json() if m["onay_tipi"] != "yok"]
+    pw = "T-" + secrets.token_urlsafe(16)
+    ad = f"pkfkayit{ek}{RUN}"
+    return requests.post(f"{API}/auth/register", timeout=30, json={
+        "username": ad, "email": f"{ad}@example.com", "password": pw, "password_confirm": pw,
+        "firma_adi": firma, "onaylar": onaylar})
+
+
+def test_kayit_yalniz_pk_firmasi(env):
+    """Kayıtta firma adı aktif bir periyodik kontrol firmasıyla eşleşmeli; kısa ad ya da unvanın başı yeterli."""
+    kisa = f"Kayitfirma{RUN}"
+    _db.pk_firmalari.insert_many([
+        {"id": f"k1-{RUN}", "unvan": f"{kisa} Mühendislik Ltd. Şti. {RUN}", "kisa_ad": kisa, "aktif": True},
+        {"id": f"k2-{RUN}", "unvan": f"Ünvanlı{RUN} Muayene A.Ş. {RUN}", "kisa_ad": None, "aktif": True},
+        {"id": f"k3-{RUN}", "unvan": f"Pasif{RUN} Ltd. {RUN}", "kisa_ad": f"Pasif{RUN}", "aktif": False},
+    ])
+    try:
+        assert _kayit(f"Olmayan Firma {RUN}").status_code == 400
+        assert _kayit(f"Pasif{RUN}", "p").status_code == 400
+        assert _kayit("k", "t").status_code == 400
+
+        # Kısa ad, büyük/küçük harf duyarsız → kullanıcıya kısa ad yazılır
+        assert _kayit(kisa.upper(), "a").status_code == 200, "kısa ad"
+        assert _db.users.find_one({"username": f"pkfkayita{RUN}"})["firma_adi"] == kisa
+        # Unvanın baştaki kelimesi yeterli (kısa adı olmayan firma) → unvan yazılır
+        assert _kayit(f"ünvanlı{RUN}", "b").status_code == 200, "unvan başı"
+        assert _db.users.find_one({"username": f"pkfkayitb{RUN}"})["firma_adi"] == f"Ünvanlı{RUN} Muayene A.Ş. {RUN}"
+    finally:
+        _db.pk_firmalari.delete_many({"id": {"$in": [f"k1-{RUN}", f"k2-{RUN}", f"k3-{RUN}"]}})
+        for u in _db.users.find({"username": {"$regex": f"^pkfkayit.*{RUN}$"}}, {"id": 1}):
+            _db.user_consents.delete_many({"user_id": u["id"]})
+            _db.users.delete_one({"id": u["id"]})
+        _db.notifications.delete_many({"message": {"$regex": f"pkfkayit.*{RUN}"}})

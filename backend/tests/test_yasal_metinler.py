@@ -43,7 +43,11 @@ def admin():
 
 @pytest.fixture(scope="module", autouse=True)
 def temizlik():
+    # Kayıt yalnız periyodik kontrol firmalarını kabul eder (routers/pk_firmalari.kayit_firmasi_bul)
+    DB.pk_firmalari.insert_one({"id": f"yasal-{RUN}", "unvan": f"TEST_YASAL_{RUN} Ltd.", "kisa_ad": f"TEST_YASAL_{RUN}",
+                                "aktif": True, "akreditasyonlar": [], "olcu_aletleri": [], "muayene_belgeleri": [], "dosyalar": []})
     yield
+    DB.pk_firmalari.delete_one({"id": f"yasal-{RUN}"})
     mid = DURUM.get("metin_id")
     if mid:
         # Test sırasında admin oturumu başka bir girişle düşmüş olabilir → taze giriş

@@ -329,13 +329,15 @@ const Register = () => {
                   <Input
                     id="firma_adi"
                     type="text"
-                    placeholder="Çalıştığınız firma adını girin"
+                    placeholder="Firmanın kısa adı"
                     value={formData.firma_adi}
                     onChange={(e) => handleChange('firma_adi', e.target.value)}
                     required
+                    aria-describedby="firma-ipucu"
                     className="h-11 border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
                     data-testid="firma-input"
                   />
+                  <p id="firma-ipucu" className="text-xs text-gray-500">Sistemde kayıtlı periyodik kontrol firmanızın adını yazın; kısa adı yeterlidir.</p>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password" className="font-medium" style={{ color: '#1e40af' }}>Şifre</Label>
