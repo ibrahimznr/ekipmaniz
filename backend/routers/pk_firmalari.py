@@ -194,6 +194,16 @@ def _cikti(d: dict) -> dict:
     return d
 
 
+async def _mukerrer_kontrol(d: dict, haric_id: Optional[str] = None):
+    """Unvan ya da kısa ad, başka bir firmanın unvanı ya da kısa adıyla aynıysa (büyük/küçük harf ve
+    Türkçe karakter duyarsız) 409 "Bu firma kayıtlı". Kayıtta firma eşleşmesi tek anlamlı kalsın diye."""
+    from services.firma_names import normalize_firma
+    yeni = {normalize_firma(d.get("unvan")), normalize_firma(d.get("kisa_ad"))} - {""}
+    async for f in db.pk_firmalari.find({"id": {"$ne": haric_id}}, {"_id": 0, "unvan": 1, "kisa_ad": 1}):
+        if yeni & ({normalize_firma(f.get("unvan")), normalize_firma(f.get("kisa_ad"))} - {""}):
+            raise HTTPException(409, f"Bu firma kayıtlı: {f['unvan']}")
+
+
 def kayit_adi(f: dict) -> str:
     """Kullanıcının firma_adi alanına yazılan ad: kısa ad varsa o, yoksa unvan."""
     return f.get("kisa_ad") or f["unvan"]
@@ -239,6 +249,7 @@ async def getir(fid: str, current_user: dict = Depends(get_current_user)):
 async def olustur(g: FirmaGirdi, current_user: dict = Depends(get_current_user)):
     _admin(current_user)
     d = _temizle(g, set())
+    await _mukerrer_kontrol(d)
     d.update({"id": str(uuid.uuid4()), "dosyalar": [], "created_at": _simdi(), "created_by": current_user.get("id"),
               "updated_at": None})
     await db.pk_firmalari.insert_one(dict(d))
@@ -251,6 +262,7 @@ async def guncelle(fid: str, g: FirmaGirdi, current_user: dict = Depends(get_cur
     eski = await _firma(fid)
     dosyalar = eski.get("dosyalar") or []
     d = _temizle(g, {f["id"] for f in dosyalar})
+    await _mukerrer_kontrol(d, fid)
     kullanilan = _kullanilan(d)
     kalan = [f for f in dosyalar if f["id"] in kullanilan]
     await _gridfs_sil([f for f in dosyalar if f["id"] not in kullanilan])

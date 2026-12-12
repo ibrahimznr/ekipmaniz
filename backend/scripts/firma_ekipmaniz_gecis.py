@@ -32,7 +32,9 @@ def main(uygula: bool):
     db = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
     simdi = datetime.now(timezone.utc).isoformat()
 
-    pk = db.pk_firmalari.find_one({"$or": [{"kisa_ad": HEDEF}, {"unvan": HEDEF}]})
+    import re
+    ad_re = re.compile(f"^{HEDEF}$", re.IGNORECASE)   # "Ekipmaniz" kısa adlı kayıt da sayılır
+    pk = db.pk_firmalari.find_one({"$or": [{"kisa_ad": ad_re}, {"unvan": ad_re}, {"unvan": "Ekipmanİz"}]})
     print("PK firması:", "var" if pk else "eklenecek (Ekipmanİz / ekipmaniz)")
     if not pk and uygula:
         db.pk_firmalari.insert_one({

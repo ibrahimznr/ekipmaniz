@@ -131,6 +131,17 @@ def test_pk_firmalari(env):
     assert "oid" not in g["dosyalar"][0]
     assert any(x["id"] == fid for x in _ok(admin.get(P), "liste"))
 
+    # Mükerrer: aynı unvan / kısa ad (büyük-küçük harf, Türkçe karakter duyarsız) → 409
+    _ok(admin.put(f"{P}/{fid}", json={**tam, "kisa_ad": f"Kısa{RUN}"}), "kısa ad")
+    assert admin.post(P, json={**govde, "unvan": govde["unvan"].upper()}).status_code == 409
+    r = admin.post(P, json={**govde, "unvan": f"Başka Ltd. {RUN}", "kisa_ad": f"KISA{RUN}"})
+    assert r.status_code == 409 and "kayıtlı" in r.json()["detail"]
+    assert admin.post(P, json={**govde, "unvan": f"kisa{RUN}"}).status_code == 409     # yeni unvan = eski kısa ad
+    iki = _ok(admin.post(P, json={**govde, "unvan": f"İkinci Firma {RUN}"}), "ikinci")
+    assert admin.put(f"{P}/{iki['id']}", json={**govde, "unvan": f"İkinci Firma {RUN}", "kisa_ad": f"kısa{RUN}"}).status_code == 409
+    _ok(admin.put(f"{P}/{fid}", json={**tam, "kisa_ad": f"Kısa{RUN}"}), "kendisiyle çakışmaz")
+    _ok(admin.delete(f"{P}/{iki['id']}"), "ikinciyi sil")
+
     # Silme: firma ve dosyaları gider
     assert uye.delete(f"{P}/{fid}").status_code == 403
     _ok(admin.delete(f"{P}/{fid}"), "sil")

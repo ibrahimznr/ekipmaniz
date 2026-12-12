@@ -34,6 +34,11 @@ const hata = (e, v) => {
   const d = e?.response?.data?.detail;
   return Array.isArray(d) ? (d[0]?.msg || v) : (typeof d === 'string' ? d : v);
 };
+/** Backend services/firma_names.normalize_firma ile aynı: büyük/küçük harf ve Türkçe karakter duyarsız. */
+const TR = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' };
+const normalAd = (v) => String(v || '').trim().replace(/İ/g, 'i').replace(/I/g, 'ı').toLowerCase()
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[çğıöşüâîû]/g, (c) => TR[c])
+  .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const trTarih = (v) => (v ? new Date(`${v}T00:00:00`).toLocaleDateString('tr-TR') : '—');
 
 /** Geçerlilik durumu: 'dolmus' | 'yaklasiyor' | 'gecerli' | null */
@@ -192,13 +197,25 @@ function Kayitlar({ liste, f, setF, fid, dosyalar, onYuklendi, baslikAlani, gece
   );
 }
 
-function FirmaFormu({ kayit, kategoriler, onGeri, onKaydedildi, onSilindi }) {
+function FirmaFormu({ kayit, kategoriler, digerleri = [], onGeri, onKaydedildi, onSilindi }) {
   const [f, setF] = useState(() => ({ ...BOS_FIRMA, ...(kayit || {}) }));
   const [dosyalar, setDosyalar] = useState(kayit?.dosyalar || []);
   const [kaydediliyor, setKaydediliyor] = useState(false);
   const [silOnay, setSilOnay] = useState(false);
   const logoGirdi = useRef(null);
   const fid = kayit?.id;
+  // Aynı unvan/kısa ad başka bir firmada varsa (kayıt eşleşmesi tek anlamlı kalsın) uyarı
+  const cakisan = (deger) => {
+    const n = normalAd(deger);
+    return n ? digerleri.find((x) => x.id !== fid && [x.unvan, x.kisa_ad].some((y) => normalAd(y) === n)) : null;
+  };
+  const unvanCakisma = cakisan(f.unvan);
+  const kisaCakisma = cakisan(f.kisa_ad);
+  const Uyari = ({ firma }) => (firma ? (
+    <p className="flex items-center gap-1 text-xs font-medium text-red-700" role="alert" data-testid="pk-mukerrer">
+      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />Bu firma kayıtlı: {firma.unvan}
+    </p>
+  ) : null);
   const d = (alan, ek = {}) => ({ value: f[alan] || '', onChange: (e) => setF((o) => ({ ...o, [alan]: e.target.value })), className: 'h-11', ...ek });
   const ekle = (liste) => setF((o) => ({ ...o, [liste]: [...o[liste], YENI[liste]()] }));
   const yuklendi = (x) => setDosyalar((o) => [...o, x]);
@@ -256,8 +273,14 @@ function FirmaFormu({ kayit, kategoriler, onGeri, onKaydedildi, onSilindi }) {
             <p className="text-xs text-gray-500 sm:max-w-[7rem]">{fid ? 'PNG/JPG/WEBP, en çok 2 MB' : 'Logo için önce kaydedin'}</p>
           </div>
           <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
-            <Alan etiket="Firma unvanı" zorunlu className="sm:col-span-2"><Input {...d('unvan')} required minLength={2} maxLength={250} data-testid="pk-unvan" /></Alan>
-            <Alan etiket="Kısa adı"><Input {...d('kisa_ad')} maxLength={80} /></Alan>
+            <Alan etiket="Firma unvanı" zorunlu className="sm:col-span-2">
+              <Input {...d('unvan')} required minLength={2} maxLength={250} data-testid="pk-unvan" aria-invalid={!!unvanCakisma} />
+              <Uyari firma={unvanCakisma} />
+            </Alan>
+            <Alan etiket="Kısa adı">
+              <Input {...d('kisa_ad')} maxLength={80} aria-invalid={!!kisaCakisma} data-testid="pk-kisa-ad" />
+              <Uyari firma={kisaCakisma} />
+            </Alan>
             <Alan etiket="Sorumlu müdür / teknik yönetici"><Input {...d('sorumlu_mudur')} maxLength={120} /></Alan>
             <Alan etiket="Adres" className="sm:col-span-2">
               <Textarea value={f.adres || ''} onChange={(e) => setF((o) => ({ ...o, adres: e.target.value }))} rows={2} maxLength={500} />
@@ -350,7 +373,7 @@ function FirmaFormu({ kayit, kategoriler, onGeri, onKaydedildi, onSilindi }) {
       </Bolum>
 
       <div className="sticky bottom-20 z-20 rounded-xl border bg-white/95 p-3 shadow-lg backdrop-blur md:bottom-6 md:ml-auto md:w-fit">
-        <Button type="submit" disabled={kaydediliyor} className="h-12 w-full bg-cyan-700 text-white hover:bg-cyan-800 md:w-auto md:px-8" data-testid="pk-kaydet">
+        <Button type="submit" disabled={kaydediliyor || !!unvanCakisma || !!kisaCakisma} className="h-12 w-full bg-cyan-700 text-white hover:bg-cyan-800 md:w-auto md:px-8" data-testid="pk-kaydet">
           {kaydediliyor ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}{fid ? 'Kaydet' : 'Firmayı oluştur'}
         </Button>
       </div>
@@ -399,7 +422,7 @@ export default function PeriyodikKontrolFirmalari({ onSayi }) {
 
   if (acik) {
     return (
-      <FirmaFormu key={acik.id || 'yeni'} kayit={acik.id ? acik : null} kategoriler={kategoriler}
+      <FirmaFormu key={acik.id || 'yeni'} kayit={acik.id ? acik : null} kategoriler={kategoriler} digerleri={sirali}
         onGeri={() => { setAcik(null); yukle(); }}
         onKaydedildi={(k) => { setAcik(k); yukle(); }}
         onSilindi={() => { setAcik(null); yukle(); }} />
