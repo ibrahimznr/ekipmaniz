@@ -221,12 +221,11 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
     }
   };
 
-  // When project is selected, auto-fill city (lokasyon)
+  // Proje seçilince firma (projenin firması) ve şehir (lokasyon) otomatik dolar
   const handleProjeChange = (projeId) => {
-    setFormData(prev => ({ ...prev, proje_id: projeId }));
-    
-    // Find selected project and auto-fill city
     const selectedProje = projeler.find(p => p.id === projeId);
+    setFormData(prev => ({ ...prev, proje_id: projeId, ...(selectedProje?.firma_adi ? { firma: selectedProje.firma_adi } : {}) }));
+    
     if (selectedProje && selectedProje.lokasyon) {
       // Try to match project location with city list
       const matchingCity = sehirler.find(s => 
@@ -242,6 +241,8 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
       }
     }
   };
+
+  const projeFirmasi = projeler.find(p => p.id === formData.proje_id)?.firma_adi || '';
 
   const fetchSehirler = async () => {
     try {
@@ -680,17 +681,21 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
                 </Select>
               </div>
 
-              {/* Firma */}
+              {/* Firma: projenin firması varsa ondan gelir ve değiştirilemez */}
               <div className="space-y-2">
                 <Label htmlFor="firma">Firma Adı *</Label>
                 <Input
                   id="firma"
                   value={formData.firma}
                   onChange={(e) => handleChange('firma', e.target.value)}
-                  placeholder="Firma adı"
+                  placeholder={formData.proje_id ? 'Firma adı' : 'Önce proje seçin'}
                   required
                   disabled={isHeaderLocked}
+                  readOnly={!!projeFirmasi}
+                  className={projeFirmasi ? 'bg-slate-50' : undefined}
+                  data-testid="firma-input"
                 />
+                {projeFirmasi && !isHeaderLocked && <p className="text-xs text-gray-500">Seçilen projenin firması.</p>}
               </div>
 
               {/* Kategori */}
