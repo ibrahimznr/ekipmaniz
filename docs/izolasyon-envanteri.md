@@ -351,6 +351,13 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | periyodik | `/api/periyodik/is-emirleri/{is_emri_id}/eposta` | POST | ✔ | ✔ | ✔ | ✅ | – | `periyodik_create`; SMTP yoksa 503; e-postada yalnız link |
 | periyodik | `/api/periyodik/public/{token}` | GET | – | – | – | ✅ | – | anonim; geçerli link token'ı; yalnız onaylı muayenelerin özet alanları; IP hız sınırı |
 | periyodik | `/api/periyodik/public/{token}/pdf/{rapor_id}` | GET | – | – | – | ✅ | – | anonim; rapor o linkin onaylı muayenesi olmalı; IP hız sınırı |
+| pk_firmalari | `/api/pk-firmalari` | GET | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; liste |
+| pk_firmalari | `/api/pk-firmalari` | POST | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; firma bilgileri + akreditasyon, ölçü aleti, muayene belgesi listeleri; tarih doğrulaması |
+| pk_firmalari | `/api/pk-firmalari/{fid}` | GET | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; tekil |
+| pk_firmalari | `/api/pk-firmalari/{fid}` | PUT | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; kayda bağlı olmayan yüklü dosyalar silinir; dosya_id yalnız bu firmanın dosyası olabilir |
+| pk_firmalari | `/api/pk-firmalari/{fid}` | DELETE | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; firma ve GridFS dosyaları silinir |
+| pk_firmalari | `/api/pk-firmalari/{fid}/dosyalar` | POST | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; logo (JPG/PNG/WEBP ≤2 MB) / belge (PDF/görsel ≤20 MB), GridFS `pk_firma` |
+| pk_firmalari | `/api/pk-firmalari/{fid}/dosyalar/{dosya_id}` | GET | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; yalnız o firmanın dosyası; nosniff |
 | portal | `/api/portal/admin/firmalar` | GET | ✔ | – | – | ✅ | test_portal | yalnız platform admin; sistemdeki firmalar + firma kartları |
 | portal | `/api/portal/admin/firmalar` | POST | ✔ | – | – | ✅ | test_portal | yalnız platform admin; firma kartı (unvan, adres, yetkili); ad mevcut firmayla eşleşirse kanonik yazım |
 | portal | `/api/portal/admin/firmalar/{kart_id}` | PUT | ✔ | – | – | ✅ | test_portal | yalnız platform admin; firma adı değişmez |

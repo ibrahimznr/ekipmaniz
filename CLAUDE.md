@@ -160,8 +160,8 @@ tek-oturum kuralı (`SESSION_EXPIRED_OTHER_DEVICE`) ve hız sınırı (429). Yen
 
 ## İzolasyon envanteri
 
-Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (480 uç nokta).
-Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-12; ✅427 · ⚪53 · ❌0):
+Uç nokta bazında tam tablo: [`docs/izolasyon-envanteri.md`](docs/izolasyon-envanteri.md) (487 uç nokta).
+Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-12; ✅434 · ⚪53 · ❌0):
 
 | Router | Durum | Not |
 |---|---|---|
@@ -182,6 +182,7 @@ Yeni uç nokta eklerken o tabloya da satır ekleyin. Router özeti (2026-12-12; 
 | ekstralar (`/api/ekstralar`) | ✅ | link/giriş ekranı yönetimi yalnızca platform admin; `/public/*` anonim: geçerli link token'ı ya da giriş ekranında açık uygulama, kelime havuzu salt-okunur (sahibi linki oluşturan admin), IP hız sınırı |
 | periyodik (`/api/periyodik`) | ✅ | iş emri/muayene `firma_adi` (proje firmasıyla `require_write_firma`); kabul/muayene yalnız atanmış personel; onay `periyodik_onay_create`, kendi muayenesi onaylanamaz; onaydaki rapor kilitli; `/public/*` geçerli iş emri linki ile yalnız onaylı raporlar |
 | portal (`/api/portal`) | ✅ | müşteri portalı: firma kartı (`portal_firmalari`), firmaya süresiz link + admin'in açtığı hesap; yalnız `raporlar.firma` = hesabın firması ve onaylı raporlar; portal token'ı (`typ: portal`) ana uygulamada geçersiz, yönetim yalnız platform admin |
+| pk_firmalari (`/api/pk-firmalari`) | ✅ | periyodik kontrol (muayene) firmaları: bilgiler, logo, akreditasyon, ölçü aletleri/kalibrasyon, ekipman muayene belgeleri; global, yalnız platform admin; dosyalar GridFS `pk_firma` |
 | yasal (KVKK) | ✅ | public uçlar yalnızca yayındaki/arşiv sürümler; kullanıcı uçları kendi `user_id`'si; yönetim yalnızca platform admin; `user_consents` yalnızca eklenir |
 | kvkk-basvuru, saklama | ✅ | public başvuru e-posta doğrulamalı; kullanıcı kendi başvuruları; yönetim/döküm/silme onayı ve saklama süreleri yalnızca platform admin |
 | auth, ayarlar, kategoriler, static, ziyaretci_mesajlari | ⚪ | firma verisi yok / global ya da admin |

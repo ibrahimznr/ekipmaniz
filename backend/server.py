@@ -58,6 +58,7 @@ from routers import (
     ekstralar_router,
     periyodik_router,
     portal_router,
+    pk_firmalari_router,
     gdraft_router,
     duyurular_router,
     qr_router,
@@ -128,6 +129,7 @@ api_router.include_router(metraj_saha_router)
 api_router.include_router(ekstralar_router)
 api_router.include_router(periyodik_router)
 api_router.include_router(portal_router)
+api_router.include_router(pk_firmalari_router)
 api_router.include_router(metraj_router)
 api_router.include_router(gdraft_router)
 api_router.include_router(duyurular_router)
@@ -227,6 +229,7 @@ async def startup_db():
         await db.portal_hesaplari.create_index("email", unique=True)
         await db.portal_firmalari.create_index("id", unique=True)
         await db.portal_firmalari.create_index("firma_adi", unique=True)
+        await db.pk_firmalari.create_index("id", unique=True)
         await db.periyodik_muayeneler.create_index("is_emri_id")
     except Exception as e:
         logger.error(f"Periyodik kontrol index hatası: {e}")
