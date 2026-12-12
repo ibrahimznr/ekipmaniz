@@ -92,11 +92,21 @@ function YeniIsEmri({ acik, onKapat, onOlustu }) {
   const [f, setF] = useState({ proje_id: '', tarih: BUGUN(), personel_id: '', musteri_adi: '', musteri_eposta: '', aciklama: '', ...ISYERI_BOS });
   const [hizmetler, setHizmetler] = useState([bosHizmet()]);
   const [kaydediliyor, setKaydediliyor] = useState(false);
+  const [firma, setFirma] = useState('');
+
+  // Önce firma seçilir; proje listesi o firmanın açık (Aktif) projeleridir.
+  const firmalar = useMemo(() => [...new Set(projeler.map((p) => p.firma_adi).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'tr')), [projeler]);
+  const firmaProjeleri = useMemo(() => projeler
+    .filter((p) => p.firma_adi === firma && (p.durum || 'Aktif') === 'Aktif')
+    .sort((a, b) => String(a.proje_adi).localeCompare(String(b.proje_adi), 'tr')), [projeler, firma]);
+  useEffect(() => { if (firmalar.length === 1 && !firma) setFirma(firmalar[0]); }, [firmalar, firma]);
 
   useEffect(() => {
     if (!acik) return;
     setF({ proje_id: '', tarih: BUGUN(), personel_id: '', musteri_adi: '', musteri_eposta: '', aciklama: '', ...ISYERI_BOS });
     setHizmetler([bosHizmet()]);
+    setFirma('');
     cachedGet('/api/projeler').then(({ data }) => setProjeler(Array.isArray(data) ? data : [])).catch(() => {});
     cachedGet('/api/kategoriler').then(({ data }) => setKategoriler(Array.isArray(data) ? data : [])).catch(() => {});
   }, [acik]);
@@ -146,10 +156,21 @@ function YeniIsEmri({ acik, onKapat, onOlustu }) {
         </DialogHeader>
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm font-medium">Firma *
+              <select className={SECIM} value={firma} data-testid="pk-firma"
+                onChange={(e) => {
+                  const yeni = e.target.value;
+                  setFirma(yeni);
+                  setF((o) => ({ ...o, proje_id: '', personel_id: '', musteri_adi: !o.musteri_adi || o.musteri_adi === firma ? yeni : o.musteri_adi }));
+                }}>
+                <option value="">Firma seçin</option>
+                {firmalar.map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
+            </label>
             <label className="block text-sm font-medium">Proje *
-              <select className={SECIM} value={f.proje_id} onChange={(e) => setF({ ...f, proje_id: e.target.value, personel_id: '' })} data-testid="pk-proje">
-                <option value="">Proje seçin</option>
-                {projeler.map((p) => <option key={p.id} value={p.id}>{p.proje_adi}{p.firma_adi ? ` — ${p.firma_adi}` : ''}</option>)}
+              <select className={SECIM} value={f.proje_id} disabled={!firma} onChange={(e) => setF({ ...f, proje_id: e.target.value, personel_id: '' })} data-testid="pk-proje">
+                <option value="">{!firma ? 'Önce firma seçin' : (firmaProjeleri.length ? 'Proje seçin' : 'Bu firmanın açık projesi yok')}</option>
+                {firmaProjeleri.map((p) => <option key={p.id} value={p.id}>{p.proje_adi}{p.proje_kodu ? ` (${p.proje_kodu})` : ''}</option>)}
               </select>
             </label>
             <label className="block text-sm font-medium">Muayene tarihi *

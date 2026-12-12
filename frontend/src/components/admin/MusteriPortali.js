@@ -15,6 +15,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import FirmaKartiDialog from '@/components/admin/FirmaKartiDialog';
+import FirmaProjeleri from '@/components/admin/FirmaProjeleri';
 
 const hata = (e, v) => {
   const d = e?.response?.data?.detail;
@@ -150,6 +151,8 @@ export default function MusteriPortali({ firmaEkleAcik = false, setFirmaEkleAcik
               )}
             </CardContent>
           </Card>
+
+          <FirmaProjeleri firma={firma} />
 
           <Card>
             <CardContent className="space-y-3 p-4 sm:p-6" data-testid="portal-link-karti">

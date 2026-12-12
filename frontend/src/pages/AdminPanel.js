@@ -517,31 +517,6 @@ const AdminPanel = () => {
     }
   };
 
-  const handleCreateProje = async () => {
-    try {
-      const token = localStorage.getItem('token');
-
-      if (editMode && editingItem) {
-        // Update existing
-        await axios.put(`${API}/projeler/${editingItem.id}`, newProje, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        toast.success('Proje güncellendi');
-      } else {
-        // Create new
-        await axios.post(`${API}/projeler`, newProje, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        toast.success('Proje oluşturuldu');
-      }
-
-      handleCloseDialog('proje');
-      fetchProjeler();
-    } catch (error) {
-      toast.error(error.response?.data?.detail || (editMode ? 'Proje güncellenemedi' : 'Proje oluşturulamadı'));
-    }
-  };
-
   const handleCreateBilesenAdi = async () => {
     try {
       const token = localStorage.getItem('token');
@@ -1107,7 +1082,6 @@ const AdminPanel = () => {
                   activeSection === 'portal' ? 'Müşteri Portalı' :
                   activeSection === 'pk-firmalari' ? 'Periyodik Kontrol Firmaları' :
                     activeSection === 'kategoriler' ? 'Kategori Yönetimi' :
-                      activeSection === 'projeler' ? 'Proje Yönetimi' :
                         activeSection === 'bilesen-adlari' ? 'İskele Bileşen Adları Yönetimi' :
                           'Kalibrasyon Cihazları Yönetimi'
                 ) : 'Sistem ayarlarını ve verileri yönetin'}
@@ -1182,27 +1156,6 @@ const AdminPanel = () => {
                     <div>
                       <h3 className="font-semibold text-gray-800 text-lg">Roller</h3>
                       <p className="text-sm text-gray-500">{roller.length + 1} rol</p>
-                    </div>
-                  </div>
-                  <ChevronRight className="h-5 w-5 text-gray-400" />
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Projeler Card */}
-            <Card
-              className="cursor-pointer hover:shadow-lg transition-all duration-200 border-l-4 border-l-indigo-500 hover:border-l-indigo-600"
-              onClick={() => setActiveSection('projeler')}
-            >
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-600 flex items-center justify-center shadow-md">
-                      <FolderKanban className="h-6 w-6 text-white" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-gray-800 text-lg">Projeler</h3>
-                      <p className="text-sm text-gray-500">{projeler.length} proje</p>
                     </div>
                   </div>
                   <ChevronRight className="h-5 w-5 text-gray-400" />
@@ -1749,116 +1702,6 @@ const AdminPanel = () => {
           </div>
         )}
 
-        {/* Projeler Section */}
-        {activeSection === 'projeler' && (
-          <div className="space-y-4">
-            <div className="flex justify-between items-center">
-              <div className="flex items-center gap-3">
-                <Checkbox
-                  checked={selectedProjeler.length === projeler.length && projeler.length > 0}
-                  onCheckedChange={() => handleSelectAll('proje')}
-                />
-                <p className="text-gray-600">{projeler.length} proje {selectedProjeler.length > 0 && `(${selectedProjeler.length} seçili)`}</p>
-              </div>
-              <div className="flex gap-2">
-                {selectedProjeler.length > 0 && (
-                  <Button
-                    variant="destructive"
-                    onClick={() => handleBulkDelete('proje')}
-                    data-testid="bulk-delete-projects-button"
-                  >
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    Seçilenleri Sil ({selectedProjeler.length})
-                  </Button>
-                )}
-                <Button
-                  onClick={() => setShowProjeDialog(true)}
-                  className="bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700 text-white"
-                  data-testid="create-project-button"
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Yeni Proje
-                </Button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {projeler.map((proje) => (
-                <Card key={proje.id} className="card-hover shadow-md" data-testid={`project-card-${proje.id}`}>
-                  <CardContent className="p-6">
-                    <div className="flex items-start gap-3">
-                      <Checkbox
-                        checked={selectedProjeler.includes(proje.id)}
-                        onCheckedChange={() => handleToggleSelect(proje.id, 'proje')}
-                        className="mt-1"
-                      />
-                      <div
-                        className="flex-1 cursor-pointer"
-                        onClick={() => handleEditClick(proje, 'proje')}
-                      >
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-gray-800 mb-1 hover:text-blue-600">{proje.proje_adi}</h3>
-                            {proje.firma_adi && (
-                              <p className="text-sm text-indigo-600 font-medium mb-2">🏢 {proje.firma_adi}</p>
-                            )}
-                            {proje.proje_kodu && (
-                              <p className="text-xs text-blue-600 mb-1 font-mono">{proje.proje_kodu}</p>
-                            )}
-                            {proje.durum && (
-                              <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium mb-2 ${proje.durum === 'Aktif' ? 'bg-green-100 text-green-800' :
-                                proje.durum === 'Tamamlandı' ? 'bg-blue-100 text-blue-800' :
-                                  proje.durum === 'Askıda' ? 'bg-yellow-100 text-yellow-800' :
-                                    'bg-gray-100 text-gray-800'
-                                }`}>
-                                {proje.durum}
-                              </span>
-                            )}
-                            {proje.lokasyon && (
-                              <p className="text-xs text-gray-500 mb-1">📍 {proje.lokasyon}</p>
-                            )}
-                            {proje.aciklama && (
-                              <p className="text-sm text-gray-600 mb-2">{proje.aciklama}</p>
-                            )}
-                            <p className="text-xs text-gray-500 mt-2">
-                              {new Date(proje.created_at).toLocaleDateString('tr-TR')}
-                            </p>
-                          </div>
-                          <div className="flex gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleEditClick(proje, 'proje');
-                              }}
-                              className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                            >
-                              <span className="text-xs">Düzenle</span>
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDeleteClick(proje, 'proje');
-                              }}
-                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                              data-testid={`delete-project-${proje.id}`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </div>
-        )}
-
         {/* İskele Bileşen Adları Section */}
         {activeSection === 'bilesen-adlari' && (
           <div className="space-y-4">
@@ -2334,125 +2177,6 @@ const AdminPanel = () => {
                   İçe Aktar
                 </>
               )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Create Proje Dialog */}
-      <Dialog open={showProjeDialog} onOpenChange={setShowProjeDialog}>
-        <DialogContent className="max-w-3xl" data-testid="create-project-dialog">
-          <DialogHeader>
-            <DialogTitle>{editMode ? 'Proje Düzenle' : 'Yeni Proje Oluştur'}</DialogTitle>
-            <DialogDescription>
-              Raporlar için yeni bir proje ekleyin
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="proje-adi">Proje Adı *</Label>
-                <Input
-                  id="proje-adi"
-                  placeholder="Örn: Ankara Konut Projesi"
-                  value={newProje.proje_adi}
-                  onChange={(e) => setNewProje({ ...newProje, proje_adi: e.target.value })}
-                  data-testid="project-name-input"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="firma-adi">Firma Adı *</Label>
-                <Input
-                  id="firma-adi"
-                  placeholder="Örn: ABC İnşaat Ltd."
-                  value={newProje.firma_adi}
-                  onChange={(e) => setNewProje({ ...newProje, firma_adi: e.target.value })}
-                  data-testid="project-company-input"
-                  required
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="proje-kodu">Proje Kodu *</Label>
-                <Input
-                  id="proje-kodu"
-                  placeholder="Örn: PRJ-2025-001"
-                  value={newProje.proje_kodu}
-                  onChange={(e) => setNewProje({ ...newProje, proje_kodu: e.target.value })}
-                  data-testid="project-code-input"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="proje-lokasyon">Lokasyon</Label>
-                <Input
-                  id="proje-lokasyon"
-                  placeholder="Proje lokasyonu"
-                  value={newProje.lokasyon}
-                  onChange={(e) => setNewProje({ ...newProje, lokasyon: e.target.value })}
-                  data-testid="project-location-input"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="baslangic-tarihi">Başlangıç Tarihi</Label>
-                <Input
-                  id="baslangic-tarihi"
-                  type="date"
-                  value={newProje.baslangic_tarihi}
-                  onChange={(e) => setNewProje({ ...newProje, baslangic_tarihi: e.target.value })}
-                  data-testid="project-start-date-input"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="bitis-tarihi">Bitiş Tarihi</Label>
-                <Input
-                  id="bitis-tarihi"
-                  type="date"
-                  value={newProje.bitis_tarihi}
-                  onChange={(e) => setNewProje({ ...newProje, bitis_tarihi: e.target.value })}
-                  data-testid="project-end-date-input"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="proje-durum">Durum</Label>
-              <Select value={newProje.durum} onValueChange={(value) => setNewProje({ ...newProje, durum: value })}>
-                <SelectTrigger data-testid="project-status-select">
-                  <SelectValue placeholder="Durum seçin" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Aktif">Aktif</SelectItem>
-                  <SelectItem value="Tamamlandı">Tamamlandı</SelectItem>
-                  <SelectItem value="Askıda">Askıda</SelectItem>
-                  <SelectItem value="İptal">İptal</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="proje-aciklama">Açıklama</Label>
-              <Textarea
-                id="proje-aciklama"
-                placeholder="Proje hakkında detaylı açıklama"
-                value={newProje.aciklama}
-                onChange={(e) => setNewProje({ ...newProje, aciklama: e.target.value })}
-                data-testid="project-description-input"
-                rows={3}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowProjeDialog(false)} data-testid="cancel-project-button">
-              İptal
-            </Button>
-            <Button onClick={handleCreateProje} data-testid="submit-project-button">
-              {editMode ? 'Güncelle' : 'Oluştur'}
             </Button>
           </DialogFooter>
         </DialogContent>
