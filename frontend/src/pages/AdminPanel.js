@@ -38,11 +38,12 @@ import FirmaSelect from '@/components/admin/FirmaSelect';
 import KullaniciIslemDialog from '@/components/admin/KullaniciIslemDialog';
 import RolYonetimi from '@/components/admin/RolYonetimi';
 import MusteriPortali from '@/components/admin/MusteriPortali';
+import PeriyodikKontrolFirmalari from '@/components/admin/PeriyodikKontrolFirmalari';
 import KvkkOnaylariDialog from '@/components/yasal/KvkkOnaylariDialog';
 import api from '@/utils/api';
 import { toast } from 'sonner';
 import { downloadExcel, downloadWithSaveDialog } from '@/utils/fileDownload';
-import { Plus, Trash2, Users, FolderTree, Shield, AlertCircle, FolderKanban, X, Eye, EyeOff, Gauge, ChevronRight, ArrowLeft, Building2, FileText, Save, Download, Upload, FileSpreadsheet, Loader2, Send, Check, Archive, HardDrive, FolderArchive, Database, FileJson, Image, Clock, Ban, Scale, Inbox, UserCog } from 'lucide-react';
+import { Plus, Trash2, Users, FolderTree, Shield, AlertCircle, FolderKanban, X, Eye, EyeOff, Gauge, ChevronRight, ArrowLeft, Building2, FileText, Save, Download, Upload, FileSpreadsheet, Loader2, Send, Check, Archive, HardDrive, FolderArchive, Database, FileJson, Image, Clock, Ban, Scale, Inbox, UserCog, ClipboardCheck } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import YetkiliBilgiAlanlari, { yetkiliDoluMu, yetkiliHatasi, yetkiliYukle } from '@/components/YetkiliBilgiAlanlari';
 
@@ -1104,6 +1105,7 @@ const AdminPanel = () => {
                   activeSection === 'users' ? 'Kullanıcı Yönetimi' :
                   activeSection === 'roller' ? 'Rol Yönetimi' :
                   activeSection === 'portal' ? 'Müşteri Portalı' :
+                  activeSection === 'pk-firmalari' ? 'Periyodik Kontrol Firmaları' :
                     activeSection === 'kategoriler' ? 'Kategori Yönetimi' :
                       activeSection === 'projeler' ? 'Proje Yönetimi' :
                         activeSection === 'bilesen-adlari' ? 'İskele Bileşen Adları Yönetimi' :
@@ -1250,6 +1252,28 @@ const AdminPanel = () => {
               </CardContent>
             </Card>
 
+            {/* Periyodik Kontrol Firmaları Card */}
+            <Card
+              className="cursor-pointer hover:shadow-lg transition-all duration-200 border-l-4 border-l-teal-600 hover:border-l-teal-700"
+              onClick={() => setActiveSection('pk-firmalari')}
+              data-testid="admin-pk-firmalari-kart"
+            >
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-teal-600 to-emerald-600 flex items-center justify-center shadow-md">
+                      <ClipboardCheck className="h-6 w-6 text-white" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-gray-800 text-lg">Periyodik Kontrol Firmaları</h3>
+                      <p className="text-sm text-gray-500">Akreditasyon, ölçü aletleri, belgeler</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-5 w-5 text-gray-400" />
+                </div>
+              </CardContent>
+            </Card>
+
             {/* Kalibrasyon Card */}
             <Card
               className="cursor-pointer hover:shadow-lg transition-all duration-200 border-l-4 border-l-cyan-500 hover:border-l-cyan-600"
@@ -1359,6 +1383,11 @@ const AdminPanel = () => {
               </CardContent>
             </Card>
           </div>
+        )}
+
+        {/* Periyodik Kontrol Firmaları Section */}
+        {activeSection === 'pk-firmalari' && (
+          <PeriyodikKontrolFirmalari />
         )}
 
         {/* Müşteri Portalı Section */}
