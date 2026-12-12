@@ -234,39 +234,20 @@ async def _firma(fid: str) -> dict:
 
 
 async def _yetkililer() -> dict:
-    """PK firma id → periyodik kontrol yetkilileri. Bir kullanıcı en fazla bir firmada sayılır:
-    platform admin `pk_firma_id` ile; diğerleri firma adı PK firmasıyla eşleşip yetkili rolünde
-    (rol `yetkili_bilgisi_zorunlu`) ya da yetkili bilgileri girilmişse."""
-    from services import user_lifecycle as ul
-    from services.firma_names import normalize_firma
-    firmalar = [f async for f in db.pk_firmalari.find({}, {"_id": 0, "id": 1, "unvan": 1, "kisa_ad": 1})]
-    adlar = {}
-    for f in firmalar:
-        for a in (f.get("kisa_ad"), f.get("unvan")):
-            if a:
-                adlar.setdefault(normalize_firma(a), f["id"])
-    yetkili_roller = {r["id"] async for r in db.roller.find({"yetkili_bilgisi_zorunlu": True}, {"_id": 0, "id": 1})}
-    sonuc = {f["id"]: [] for f in firmalar}
-    async for u in db.users.find({"hesap_durumu": {"$nin": sorted(ul.KAPALI_DURUMLAR)}},
-                                 {"_id": 0, "id": 1, "ad": 1, "soyad": 1, "username": 1, "email": 1, "role": 1,
-                                  "rol_id": 1, "firma_adi": 1, "pk_firma_id": 1, "yetkili_bilgileri": 1}):
-        if u.get("role") == "admin":
-            fid = u.get("pk_firma_id")
-        elif u.get("rol_id") in yetkili_roller or u.get("yetkili_bilgileri"):
-            fid = adlar.get(normalize_firma(u.get("firma_adi")))
-        else:
-            fid = None
-        if fid in sonuc:
+    """PK firma id → yetkililerin liste görünümü (services/yetkili.pk_yetkili_haritasi)."""
+    from services.yetkili import pk_yetkili_haritasi, ALANLAR
+    sonuc = {}
+    for fid, us in (await pk_yetkili_haritasi(db)).items():
+        sonuc[fid] = []
+        for u in us:
             yb = u.get("yetkili_bilgileri") or {}
             sonuc[fid].append({
                 "id": u["id"], "ad": " ".join(x for x in (u.get("ad"), u.get("soyad")) if x) or u.get("username"),
                 "email": u.get("email"), "admin": u.get("role") == "admin",
                 "brans": yb.get("brans"), "oda_sicil_no": yb.get("oda_sicil_no"),
-                "bilgiler_tam": all(yb.get(k) for k in ("oda_sicil_no", "brans", "diploma_tarihi", "diploma_no",
-                                                        "bakanlik_kayit_no")),
+                "bilgiler_tam": all(yb.get(k) for k in ALANLAR),
             })
-    for v in sonuc.values():
-        v.sort(key=lambda x: (x["ad"] or "").lower())
+        sonuc[fid].sort(key=lambda x: (x["ad"] or "").lower())
     return sonuc
 
 

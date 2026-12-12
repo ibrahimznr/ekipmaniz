@@ -41,7 +41,9 @@ def _kullanici(anahtar, role, firma, ids):
     _db.users.insert_one({"id": uid, "username": f"pkk-{anahtar}-{RUN}", "email": email, "password": _pwd.hash(pw),
                           "role": role, "firma_adi": firma, "email_verified": True, "is_approved": True,
                           "permissions": {"rapor_view": True, "rapor_create": True, "periyodik_view": True,
-                                          "periyodik_create": True}, "created_at": _now()})
+                                          "periyodik_create": True}, "created_at": _now(),
+                          # periyodik kontrol yetkilisi (iş emri personeli olabilmesi için)
+                          "yetkili_bilgileri": {"oda_sicil_no": "1", "brans": "Makine Mühendisi"}})
     ids.append(uid)
     r = requests.post(f"{API}/auth/login", json={"email": email, "password": pw}, timeout=30)
     assert r.status_code == 200, r.text[:200]

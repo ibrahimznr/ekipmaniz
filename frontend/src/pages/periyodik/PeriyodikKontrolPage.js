@@ -251,9 +251,14 @@ function YeniIsEmri({ acik, onKapat, onOlustu }) {
 
           <label className="block text-sm font-medium">Muayene personeli *
             <select className={SECIM} value={f.personel_id} disabled={!f.proje_id} onChange={(e) => setF({ ...f, personel_id: e.target.value })} data-testid="pk-personel">
-              <option value="">{f.proje_id ? (personel.length ? 'Personel seçin' : 'Ekipman ekleme yetkili personel yok') : 'Önce proje seçin'}</option>
+              <option value="">{f.proje_id ? (personel.length ? 'Personel seçin' : 'Periyodik kontrol yetkilisi yok') : 'Önce proje seçin'}</option>
               {personel.map((p) => <option key={p.id} value={p.id}>{p.ad}</option>)}
             </select>
+            <span className="mt-1 block text-xs font-normal text-gray-500">
+              {f.proje_id && !personel.length
+                ? 'Bu projenin periyodik kontrol firmasında yetkili yok. Müşteri Portalı\'nda müşteriye PK firması atayın ve Kullanıcılar\'dan yetkili tanımlayın.'
+                : 'Yalnız projenin periyodik kontrol firmasının yetkilileri listelenir.'}
+            </span>
           </label>
           <label className="block text-sm font-medium">Açıklama
             <Textarea rows={2} value={f.aciklama} maxLength={2000} onChange={(e) => setF({ ...f, aciklama: e.target.value })} />

@@ -336,7 +336,7 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | ekstralar | `/api/ekstralar/public/kelime/quiz` | GET | – | – | – | ✅ | – | anonim; doğru cevap gönderilmez |
 | ekstralar | `/api/ekstralar/public/kelime/quiz/kontrol` | POST | – | – | – | ✅ | – | anonim; sahibin istatistiklerine yazmaz |
 | ekstralar | `/api/ekstralar/public/kelime/pratik` | POST | – | – | – | ✅ | – | anonim; veritabanına yazmaz |
-| periyodik | `/api/periyodik/personel` | GET | ✔ | ✔ | – | ✅ | – | `periyodik_create`; `scoped_proje`; non-admin yalnız kendi firmasının inspector'ları |
+| periyodik | `/api/periyodik/personel` | GET | ✔ | ✔ | – | ✅ | test_periyodik | `periyodik_create`; `scoped_proje`; yalnız projenin PK firmasının (kendi ya da Müşteri Portalı ataması) `rapor_create` yetkili yetkilileri; non-admin yalnız kapsamındaki kullanıcılar (admin yetkililer hariç); iş emri oluşturma aynı listeyle doğrular |
 | periyodik | `/api/periyodik/is-emirleri` | GET | ✔ | ✔ | – | ✅ | – | `kapsam=benim` → bana atananlar, aksi `periyodik_view`; `apply_firma_scope` |
 | periyodik | `/api/periyodik/is-emirleri` | POST | ✔ | ✔ | ✔ | ✅ | – | `periyodik_create`; proje `scoped_proje`, firma `require_write_firma`; personel aynı firmadan |
 | periyodik | `/api/periyodik/is-emirleri/{is_emri_id}` | GET | ✔ | ✔ | – | ✅ | – | scope'lu; görme: `periyodik_view`/`periyodik_onay_view`/atanmış personel |

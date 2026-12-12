@@ -28,7 +28,7 @@ from database import db
 from routers.auth import get_current_user
 from routers.ekstralar import _hiz
 from services.permissions import (
-    apply_firma_scope, has_permission, musterinin_pk_firma_adlari, require_permission, require_write_firma,
+    apply_firma_scope, firma_kapsaminda, has_permission, require_permission, require_write_firma,
     scoped_proje,
 )
 
@@ -160,20 +160,32 @@ def _paylasim_disari(ie: dict) -> Optional[dict]:
 # ---------------- 1) iş emri ----------------
 @router.get("/personel")
 async def personel_listesi(proje_id: str, user: dict = Depends(get_current_user)):
-    """İş emrine atanabilecek muayene personeli: projenin firmasındaki ekipman ekleme yetkili kullanıcılar."""
+    """İş emrine atanabilecek muayene personeli: projenin periyodik kontrol firmasının yetkilileri."""
     require_permission(user, "periyodik_create")
     proje = await scoped_proje(user, proje_id)
-    flt = {"role": {"$in": ["admin", "inspector"]}}
-    if proje.get("firma_adi"):
-        # projenin firması + Müşteri Portalı'nda bu müşteriye atanmış periyodik kontrol firması
-        firmalar = [proje["firma_adi"], *await musterinin_pk_firma_adlari(proje["firma_adi"])]
-        flt = {"$or": [{"role": "admin"}, {"role": "inspector", "firma_adi": {"$in": firmalar}}]}
-    if user.get("role") != "admin":
-        flt = {"role": "inspector", "firma_adi": user.get("firma_adi") or "__NO_FIRMA_DENY__"}
-    us = await db.users.find(flt, {"_id": 0, "id": 1, "ad": 1, "soyad": 1, "username": 1, "email": 1,
-                                   "role": 1, "permissions": 1}).to_list(1000)
-    out = [{"id": u["id"], "ad": _ad(u)} for u in us if has_permission(u, "rapor_create")]
+    out = [{"id": u["id"], "ad": _ad(u)} for u in await _atanabilir_personel(proje, user)]
     return sorted(out, key=lambda x: x["ad"].lower())
+
+
+async def _atanabilir_personel(proje: dict, user: dict) -> list:
+    """Projenin periyodik kontrol firmalarının (firmanın kendisi bir PK firmasıysa o + Müşteri Portalı
+    ataması) ekipman ekleme yetkili periyodik kontrol yetkilileri. Platform admin bunlardan biri olmak
+    için o PK firmasına atanmış olmalı. Admin olmayan istekte yalnız kendi firma kapsamındaki kullanıcılar."""
+    from services.yetkili import pk_yetkili_haritasi, projenin_pk_firma_idleri
+    ids = await projenin_pk_firma_idleri(db, proje.get("firma_adi"))
+    if not ids:
+        return []
+    harita = await pk_yetkili_haritasi(db)
+    out, gorulen = [], set()
+    for fid in ids:
+        for u in harita.get(fid, []):
+            if u["id"] in gorulen or not has_permission(u, "rapor_create"):
+                continue
+            if user.get("role") != "admin" and (u.get("role") == "admin" or not firma_kapsaminda(user, u.get("firma_adi"))):
+                continue
+            gorulen.add(u["id"])
+            out.append(u)
+    return out
 
 
 @router.get("/is-emirleri")
@@ -215,12 +227,10 @@ async def is_emri_olustur(g: IsEmriGirdi, user: dict = Depends(get_current_user)
         raise HTTPException(422, "SGK sicil numarası yalnız rakamlardan oluşmalı")
     if g.musteri_eposta and not EPOSTA_RE.match(g.musteri_eposta.strip()):
         raise HTTPException(422, "Müşteri e-posta adresi geçersiz")
-    p = await db.users.find_one({"id": g.personel_id}, {"_id": 0, "id": 1, "ad": 1, "soyad": 1, "username": 1,
-                                                       "email": 1, "role": 1, "firma_adi": 1, "permissions": 1})
-    if (not p or p.get("role") not in ("admin", "inspector") or not has_permission(p, "rapor_create")
-            or (p.get("role") != "admin" and firma
-                and p.get("firma_adi") not in [firma, *await musterinin_pk_firma_adlari(firma)])):
-        raise HTTPException(422, "Seçilen muayene personeli bu iş emrine atanamaz")
+    p = next((u for u in await _atanabilir_personel(proje, user) if u["id"] == g.personel_id), None)
+    if not p:
+        raise HTTPException(422, "Seçilen muayene personeli bu iş emrine atanamaz: projenin periyodik kontrol "
+                                 "firmasının yetkilisi değil")
     doc = {
         "id": str(uuid.uuid4()), "is_emri_no": await _yeni_no(), "firma_adi": firma,
         "proje_id": proje["id"], "proje_adi": proje.get("proje_adi"), "sehir": g.sehir or proje.get("sehir"),

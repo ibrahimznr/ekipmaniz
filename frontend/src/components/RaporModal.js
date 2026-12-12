@@ -177,21 +177,24 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
   // 9. bölüm: yeni muayenede yetkili kişi giriş yapan kullanıcıdır. Bilgiler kullanıcının periyodik kontrol
   // yetkilisi bilgilerinden (Kullanıcılar › rol "Periyodik Kontrol … Yetkilisi") gelir: branş → unvan,
   // oda sicil → belge no, diploma no, bakanlık kayıt no. Güncel olması için /auth/me'den okunur
-  // (çevrimdışıysa localStorage'daki kullanıcı). Yetkili bilgisi olmayan kullanıcıda yalnız ad dolar.
+  // (çevrimdışıysa localStorage'daki kullanıcı). Yetkili bilgisi olmayan kullanıcı periyodik kontrol
+  // yetkilisi değildir: alanlar boş kalır (sunucu da aynı kuralı uygular).
+  const [yetkiliDegil, setYetkiliDegil] = useState(false);
   useEffect(() => {
     if (!open || rapor) return undefined;
     let iptal = false;
     const uygula = (u) => {
       if (iptal || !u) return;
       const ad = [u.ad, u.soyad].filter(Boolean).join(' ') || u.username || '';
-      const yb = u.yetkili_bilgileri || {};
+      const yb = u.yetkili_bilgileri || null;
+      setYetkiliDegil(!yb);
       setFormData((prev) => ({
         ...prev,
-        yetkili_adi: ad || prev.yetkili_adi,
-        yetkili_unvan: yb.brans || prev.yetkili_unvan || '',
-        yetkili_belge_no: yb.oda_sicil_no || prev.yetkili_belge_no || '',
-        yetkili_diploma_no: yb.diploma_no || prev.yetkili_diploma_no || '',
-        yetkili_bakanlik_kayit_no: yb.bakanlik_kayit_no || prev.yetkili_bakanlik_kayit_no || '',
+        yetkili_adi: yb ? ad : '',
+        yetkili_unvan: yb?.brans || '',
+        yetkili_belge_no: yb?.oda_sicil_no || '',
+        yetkili_diploma_no: yb?.diploma_no || '',
+        yetkili_bakanlik_kayit_no: yb?.bakanlik_kayit_no || '',
       }));
     };
     let yerel = null;
@@ -789,8 +792,11 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
                       {firmaAletleri.kaynak === 'yetkili' && (
                         <div className="text-xs text-blue-700">Bağlı olduğunuz periyodik kontrol firması.</div>
                       )}
-                      {(firmaAletleri.kaynak === 'proje' || firmaAletleri.kaynak === 'kullanici') && (
-                        <div className="text-xs text-blue-700">Müşteri Portalı'nda bu müşteriye atanmamış; firma adıyla eşleşen kayıt kullanıldı.</div>
+                      {firmaAletleri.kaynak === 'proje' && (
+                        <div className="text-xs text-blue-700">Projenin firması bu periyodik kontrol firması.</div>
+                      )}
+                      {firmaAletleri.kaynak === 'kullanici' && (
+                        <div className="text-xs text-blue-700">Müşteri Portalı'nda bu müşteriye atanmamış; sizin firmanız kullanıldı.</div>
                       )}
                     </>
                   ) : (
@@ -1062,7 +1068,12 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
                     </div>
                   ))}
                 </dl>
-                {!rapor && (
+                {!rapor && yetkiliDegil && (
+                  <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900" data-testid="yetkili-degil-uyari">
+                    Hesabınız bir periyodik kontrol yetkilisi değil; bu bölüm boş kalır. Muayeneyi, periyodik kontrol firmasının yetkilisi kendi hesabıyla girmelidir.
+                  </p>
+                )}
+                {!rapor && !yetkiliDegil && (
                   <p className="text-xs text-gray-500">
                     Hesabınızdaki periyodik kontrol yetkilisi bilgilerinden otomatik yazılır ve formda değiştirilemez.
                     {!(formData.yetkili_belge_no && formData.yetkili_diploma_no && formData.yetkili_bakanlik_kayit_no) && ' Eksik bilgileri Profil › Yetkili bilgileri sayfasından girin.'}

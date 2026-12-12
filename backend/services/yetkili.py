@@ -51,6 +51,54 @@ class YetkiliBilgileri(BaseModel):
         return v
 
 
+async def pk_yetkili_haritasi(db) -> dict:
+    """PK firma id → periyodik kontrol yetkilisi kullanıcı belgeleri. Bir kullanıcı en fazla bir firmada
+    sayılır: platform admin `pk_firma_id` ile; diğerleri firma adı bir PK firmasıyla eşleşip yetkili
+    rolünde (rol `yetkili_bilgisi_zorunlu`) ya da yetkili bilgileri girilmişse. Kapalı hesaplar hariç."""
+    from services import user_lifecycle as ul
+    from services.firma_names import normalize_firma
+    firmalar = [f async for f in db.pk_firmalari.find({}, {"_id": 0, "id": 1, "unvan": 1, "kisa_ad": 1})]
+    adlar = {}
+    for f in firmalar:
+        for a in (f.get("kisa_ad"), f.get("unvan")):
+            if a:
+                adlar.setdefault(normalize_firma(a), f["id"])
+    yetkili_roller = {r["id"] async for r in db.roller.find({"yetkili_bilgisi_zorunlu": True}, {"_id": 0, "id": 1})}
+    sonuc = {f["id"]: [] for f in firmalar}
+    async for u in db.users.find({"hesap_durumu": {"$nin": sorted(ul.KAPALI_DURUMLAR)}},
+                                 {"_id": 0, "id": 1, "ad": 1, "soyad": 1, "username": 1, "email": 1, "role": 1,
+                                  "rol_id": 1, "firma_adi": 1, "pk_firma_id": 1, "yetkili_bilgileri": 1,
+                                  "permissions": 1}):
+        if u.get("role") == "admin":
+            fid = u.get("pk_firma_id")
+        elif u.get("rol_id") in yetkili_roller or u.get("yetkili_bilgileri"):
+            fid = adlar.get(normalize_firma(u.get("firma_adi")))
+        else:
+            fid = None
+        if fid in sonuc:
+            sonuc[fid].append(u)
+    return sonuc
+
+
+async def projenin_pk_firma_idleri(db, musteri_firma) -> list:
+    """Projenin (müşteri) firması için muayeneyi yapabilecek PK firmaları: firmanın kendisi bir PK
+    firmasıysa o, ve Müşteri Portalı'nda bu müşteriye atanmış PK firması."""
+    from services.firma_names import normalize_firma
+    from services.permissions import pk_firmasi_bul
+    if not musteri_firma:
+        return []
+    ids = []
+    kendi = await pk_firmasi_bul(musteri_firma)
+    if kendi:
+        ids.append(kendi["id"])
+    n = normalize_firma(musteri_firma)
+    async for k in db.portal_firmalari.find({"pk_firma_id": {"$nin": [None, ""]}},
+                                            {"_id": 0, "firma_adi": 1, "pk_firma_id": 1}):
+        if normalize_firma(k.get("firma_adi")) == n and k["pk_firma_id"] not in ids:
+            ids.append(k["pk_firma_id"])
+    return ids
+
+
 # Muayene raporunun 9. bölümündeki yetkili alanları (models.rapor.FormAlanlari)
 RAPOR_YETKILI_ALANLARI = ("yetkili_adi", "yetkili_unvan", "yetkili_belge_no", "yetkili_diploma_no",
                           "yetkili_bakanlik_kayit_no")
@@ -58,10 +106,10 @@ RAPOR_YETKILI_ALANLARI = ("yetkili_adi", "yetkili_unvan", "yetkili_belge_no", "y
 
 def rapor_yetkili_alanlari(user: dict) -> dict:
     """Yeni raporda 9. bölüm: raporu oluşturan yetkilinin hesabındaki bilgiler (formda değiştirilemez).
-    Kullanıcının yetkili bilgisi yoksa boş sözlük (gönderilen değerler olduğu gibi kalır)."""
+    Kullanıcının yetkili bilgisi yoksa tüm alanlar boş: istemcinin gönderdiği değer yazılmaz."""
     yb = (user or {}).get("yetkili_bilgileri") or {}
     if not yb:
-        return {}
+        return {k: None for k in RAPOR_YETKILI_ALANLARI}
     ad = " ".join(x for x in ((user.get("ad") or "").strip(), (user.get("soyad") or "").strip()) if x)
     return {
         "yetkili_adi": ad or user.get("username"),
