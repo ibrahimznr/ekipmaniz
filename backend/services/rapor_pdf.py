@@ -492,7 +492,8 @@ def build_rapor_story(rapor: Dict[str, Any], medya_dosyalari: List[Dict[str, Any
     onay_tarihi = tarih_saat((onay.get("onay_tarihi") or "")[:10])
     kv_tablo([
         ("Yetkili Kişi", rapor.get("yetkili_adi")), ("Unvan / Meslek", rapor.get("yetkili_unvan")),
-        ("Belge / Sicil No", rapor.get("yetkili_belge_no")),
+        ("Oda Sicil No", rapor.get("yetkili_belge_no")), ("Diploma No", rapor.get("yetkili_diploma_no")),
+        ("Bakanlık Kayıt No", rapor.get("yetkili_bakanlik_kayit_no")),
         ("Kontrol Tarihi", tarih_saat((rapor.get("kontrol_baslangic") or rapor.get("muayene_tarihi") or "")[:10])),
         ("Onaylayan", onay.get("onaylayan_adi")), ("Onay Tarihi", onay_tarihi),
         ("E-imza", "Entegrasyon bekleniyor" if onay else None), ("İmza", None),

@@ -174,20 +174,33 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
     if (open && !rapor && baslangic) setFormData((prev) => ({ ...prev, ...baslangic }));
   }, [open, rapor, baslangic]);
 
-  // 9. bölüm: yeni muayenede yetkili kişi varsayılan olarak giriş yapan kullanıcı
+  // 9. bölüm: yeni muayenede yetkili kişi giriş yapan kullanıcıdır. Bilgiler kullanıcının periyodik kontrol
+  // yetkilisi bilgilerinden (Kullanıcılar › rol "Periyodik Kontrol … Yetkilisi") gelir: branş → unvan,
+  // oda sicil → belge no, diploma no, bakanlık kayıt no. Güncel olması için /auth/me'den okunur
+  // (çevrimdışıysa localStorage'daki kullanıcı). Yetkili bilgisi olmayan kullanıcıda yalnız ad dolar.
   useEffect(() => {
-    if (!open || rapor) return;
-    let u = {};
-    try { u = JSON.parse(localStorage.getItem('user') || '{}'); } catch { u = {}; }
-    const ad = [u.ad, u.soyad].filter(Boolean).join(' ') || u.username || '';
-    // Periyodik kontrol yetkilisi bilgileri (Yönetim › Roller): branş → unvan, oda sicil no → belge no
-    const yb = u.yetkili_bilgileri || {};
-    setFormData((prev) => ({
-      ...prev,
-      yetkili_adi: prev.yetkili_adi || ad,
-      yetkili_unvan: prev.yetkili_unvan || yb.brans || '',
-      yetkili_belge_no: prev.yetkili_belge_no || (yb.oda_sicil_no ? `Oda sicil: ${yb.oda_sicil_no}${yb.bakanlik_kayit_no ? ` · Bakanlık: ${yb.bakanlik_kayit_no}` : ''}` : ''),
-    }));
+    if (!open || rapor) return undefined;
+    let iptal = false;
+    const uygula = (u) => {
+      if (iptal || !u) return;
+      const ad = [u.ad, u.soyad].filter(Boolean).join(' ') || u.username || '';
+      const yb = u.yetkili_bilgileri || {};
+      setFormData((prev) => ({
+        ...prev,
+        yetkili_adi: ad || prev.yetkili_adi,
+        yetkili_unvan: yb.brans || prev.yetkili_unvan || '',
+        yetkili_belge_no: yb.oda_sicil_no || prev.yetkili_belge_no || '',
+        yetkili_diploma_no: yb.diploma_no || prev.yetkili_diploma_no || '',
+        yetkili_bakanlik_kayit_no: yb.bakanlik_kayit_no || prev.yetkili_bakanlik_kayit_no || '',
+      }));
+    };
+    let yerel = null;
+    try { yerel = JSON.parse(localStorage.getItem('user') || 'null'); } catch { yerel = null; }
+    uygula(yerel);
+    axios.get(`${API}/auth/me`, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } })
+      .then(({ data }) => uygula(data))
+      .catch(() => {});
+    return () => { iptal = true; };
   }, [open, rapor]);
 
   // Önceden doldurulan kategorinin ekipman türleri, kategori listesi gelince gösterilir
@@ -1032,11 +1045,14 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
               </Bolum>
 
               <Bolum no="9." baslik="Periyodik Kontrolleri Yapmaya Yetkili Kişi Bilgileri ve Onay">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
                   <Alan alan="yetkili_adi" etiket="Adı Soyadı" formData={formData} onChange={handleChange} />
-                  <Alan alan="yetkili_unvan" etiket="Unvan / Meslek" formData={formData} onChange={handleChange} placeholder="Örn: Makine Mühendisi" />
-                  <Alan alan="yetkili_belge_no" etiket="Belge / Sicil No" formData={formData} onChange={handleChange} />
+                  <Alan alan="yetkili_unvan" etiket="Unvan / Meslek (Branş)" formData={formData} onChange={handleChange} placeholder="Örn: Makine Mühendisi" />
+                  <Alan alan="yetkili_belge_no" etiket="Oda Sicil No" formData={formData} onChange={handleChange} />
+                  <Alan alan="yetkili_diploma_no" etiket="Diploma No" formData={formData} onChange={handleChange} />
+                  <Alan alan="yetkili_bakanlik_kayit_no" etiket="Bakanlık Kayıt No" formData={formData} onChange={handleChange} />
                 </div>
+                {!rapor && <p className="text-xs text-gray-500">Kullanıcı hesabınızdaki periyodik kontrol yetkilisi bilgilerinden otomatik doldurulur.</p>}
                 <p className="rounded-md bg-gray-50 p-2 text-xs text-gray-600" data-testid="onay-bilgisi">
                   {rapor?.periyodik_onay?.onaylayan_adi
                     ? `Onaylayan: ${rapor.periyodik_onay.onaylayan_adi} · ${new Date(rapor.periyodik_onay.onay_tarihi).toLocaleDateString('tr-TR')} · E-imza: entegrasyon bekleniyor`

@@ -69,7 +69,7 @@ export const kusurNedeniHatasi = (f) => {
 
 const METIN_ALANLARI = [
   'muayene_tarihi', 'kontrol_baslangic', 'kontrol_bitis', 'kontrol_turu', 'kontrol_standardi', 'kontrol_metodu', 'uretici', 'kanaat',
-  'sonraki_kontrol_tarihi', 'yetkili_adi', 'yetkili_unvan', 'yetkili_belge_no',
+  'sonraki_kontrol_tarihi', 'yetkili_adi', 'yetkili_unvan', 'yetkili_belge_no', 'yetkili_diploma_no', 'yetkili_bakanlik_kayit_no',
 ];
 
 /** Yeni formun boş değerleri. */

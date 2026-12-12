@@ -54,7 +54,9 @@ class FormAlanlari(BaseModel):
     sonraki_kontrol_tarihi: Optional[str] = Field(**_K)
     yetkili_adi: Optional[str] = Field(**_K)
     yetkili_unvan: Optional[str] = Field(**_K)
-    yetkili_belge_no: Optional[str] = Field(**_K)
+    yetkili_belge_no: Optional[str] = Field(**_K)          # oda sicil no
+    yetkili_diploma_no: Optional[str] = Field(**_K)
+    yetkili_bakanlik_kayit_no: Optional[str] = Field(**_K)
 
     @model_validator(mode="after")
     def _kontrol_suresi(self):

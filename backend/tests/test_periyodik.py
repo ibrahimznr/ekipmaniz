@@ -62,6 +62,7 @@ FORM = {
     "kusurlar": [{"kriter": "Halat", "aciklama": "Halat: Tel kopukluğu", "derece": "Ağır", "oneri": "Halatı değiştirin"}],
     "kanaat": "Kusur giderildikten sonra kullanılabilir.", "sonraki_kontrol_tarihi": "2027-12-15",
     "yetkili_adi": "Test Mühendis", "yetkili_unvan": "Makine Mühendisi", "yetkili_belge_no": "MMO-0000",
+    "yetkili_diploma_no": "D-0000", "yetkili_bakanlik_kayit_no": "K0000000",
 }
 
 
