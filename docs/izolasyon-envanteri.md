@@ -353,6 +353,7 @@ Durum, güvenlik turu (2026-12-07) sonrası koda göredir. Otomatik tarama "fonk
 | periyodik | `/api/periyodik/public/{token}/pdf/{rapor_id}` | GET | – | – | – | ✅ | – | anonim; rapor o linkin onaylı muayenesi olmalı; IP hız sınırı |
 | pk_firmalari | `/api/pk-firmalari` | GET | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; liste |
 | pk_firmalari | `/api/pk-firmalari` | POST | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; firma bilgileri + akreditasyon, ölçü aleti, muayene belgesi listeleri; tarih doğrulaması |
+| pk_firmalari | `/api/pk-firmalari/olcu-aletleri` | GET | ✔ | – | – | ✅ | test_pk_firmalari | giriş yapmış kullanıcı; proje `scoped_proje` (başka firmanın projesi 404); projenin firmasıyla (yoksa kullanıcının firmasıyla) eşleşen PK firmasının ölçü aletleri |
 | pk_firmalari | `/api/pk-firmalari/{fid}` | GET | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; tekil |
 | pk_firmalari | `/api/pk-firmalari/{fid}` | PUT | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; kayda bağlı olmayan yüklü dosyalar silinir; dosya_id yalnız bu firmanın dosyası olabilir |
 | pk_firmalari | `/api/pk-firmalari/{fid}` | DELETE | ✔ | – | – | ✅ | test_pk_firmalari | yalnız platform admin; firma ve GridFS dosyaları silinir |

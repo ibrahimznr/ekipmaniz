@@ -239,6 +239,34 @@ async def listele(current_user: dict = Depends(get_current_user)):
     return [_cikti(d) async for d in db.pk_firmalari.find({}, {"_id": 0}).sort("unvan", 1)]
 
 
+@router.get("/olcu-aletleri")
+async def projenin_olcu_aletleri(proje_id: str, current_user: dict = Depends(get_current_user)):
+    """Ekipman (muayene) formu için ölçü aletleri: projenin firmasıyla eşleşen periyodik kontrol
+    firmasının, yoksa kullanıcının kendi firmasınınkiler. Proje kullanıcının göremediği bir projeyse 404
+    (scoped_proje); non-admin yalnız kendi firmasının projesini görebildiği için başka firmanın
+    aletleri dönmez. Yanıtta yalnız form için gereken alanlar ve geçerlilik durumu var."""
+    from services.firma_names import normalize_firma
+    from services.permissions import scoped_proje
+    proje = await scoped_proje(current_user, proje_id, {"_id": 0, "firma_adi": 1})
+    adaylar = [a for a in (proje.get("firma_adi"), current_user.get("firma_adi")) if a]
+    firmalar = [f async for f in db.pk_firmalari.find({"aktif": {"$ne": False}},
+                                                      {"_id": 0, "unvan": 1, "kisa_ad": 1, "olcu_aletleri": 1})]
+    bugun = date.today().isoformat()
+    for aday in adaylar:
+        n = normalize_firma(aday)
+        f = next((x for x in firmalar if n in (normalize_firma(x.get("kisa_ad")), normalize_firma(x["unvan"]))), None)
+        if f:
+            aletler = [{
+                "alet": k.get("alet_adi"),
+                "marka_seri": " / ".join(v for v in (k.get("marka_model"), k.get("seri_no")) if v) or None,
+                "kalibrasyon_tarihi": k.get("kalibrasyon_tarihi"),
+                "gecerlilik_tarihi": k.get("gecerlilik_tarihi"),
+                "suresi_dolmus": bool(k.get("gecerlilik_tarihi") and k["gecerlilik_tarihi"] < bugun),
+            } for k in f.get("olcu_aletleri") or []]
+            return {"firma": f["unvan"], "eslesen": aday, "aletler": aletler}
+    return {"firma": None, "eslesen": None, "aletler": []}
+
+
 @router.get("/{fid}")
 async def getir(fid: str, current_user: dict = Depends(get_current_user)):
     _admin(current_user)

@@ -48,9 +48,16 @@ const API = `${BACKEND_URL}/api`;
 
 // baslangic: yeni kayıtta önceden doldurulacak alanlar (ör. periyodik kontrol iş emrinden kategori/tür/şehir)
 // onCreated(rapor): sunucuda oluşan her yeni kayıt için çağrılır (iş emrine bağlamak için)
+const gecerliAletler = (d) => (d?.aletler || []).filter((a) => !a.suresi_dolmus).map((a) => ({
+  alet: a.alet || '', marka_seri: a.marka_seri || '', kalibrasyon_tarihi: a.kalibrasyon_tarihi || '', gecerlilik_tarihi: a.gecerlilik_tarihi || '',
+}));
+const olcumListesiBos = (l) => !(l || []).some((x) => Object.values(x || {}).some((v) => String(v || '').trim()));
+
 const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultProjeName, baslangic, onCreated }) => {
   const [loading, setLoading] = useState(false);
   const [projeler, setProjeler] = useState([]);
+  // Projenin firmasının (Yönetim › Periyodik Kontrol Firmaları) ölçü aletleri: {firma, aletler}
+  const [firmaAletleri, setFirmaAletleri] = useState(null);
   const [sehirler, setSehirler] = useState([]);
   const [kategoriler, setKategoriler] = useState([]);
   const [altKategoriler, setAltKategoriler] = useState([]);
@@ -211,6 +218,30 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
       }
     }
   }, [defaultProjeId, projeler, sehirler, rapor, open]);
+
+  // Ölçü aletleri projenin firmasından: proje değişince alınır; yeni ekipmanda bölüm boşsa
+  // kalibrasyonu geçerli aletlerle otomatik doldurulur (elle düzenlenebilir).
+  useEffect(() => {
+    if (!open || !formData.proje_id) { setFirmaAletleri(null); return undefined; }
+    let iptal = false;
+    cachedGet('/api/pk-firmalari/olcu-aletleri', { params: { proje_id: formData.proje_id } })
+      .then(({ data }) => {
+        if (iptal) return;
+        setFirmaAletleri(data);
+        const gecerli = gecerliAletler(data);
+        if (!rapor && gecerli.length) {
+          setFormData((prev) => (olcumListesiBos(prev.olcum_aletleri) ? { ...prev, olcum_aletleri: gecerli } : prev));
+        }
+      })
+      .catch(() => { if (!iptal) setFirmaAletleri(null); });
+    return () => { iptal = true; };
+  }, [open, formData.proje_id, rapor]);
+
+  const firmaAletleriniDoldur = () => {
+    const gecerli = gecerliAletler(firmaAletleri);
+    setFormData((prev) => ({ ...prev, olcum_aletleri: gecerli }));
+    toast.success(`${gecerli.length} ölçü aleti ${firmaAletleri.firma} kayıtlarından alındı`);
+  };
 
   const fetchProjeler = async () => {
     try {
@@ -866,6 +897,25 @@ const RaporModal = ({ open, onClose, rapor, onSuccess, defaultProjeId, defaultPr
                 <ListeEditor alan="olcum_aletleri" deger={formData.olcum_aletleri} onChange={(v) => handleChange('olcum_aletleri', v)} ekleEtiketi="Ölçüm aleti ekle"
                   sutunlar={[{ alan: 'alet', etiket: 'Ölçüm aleti', genis: true }, { alan: 'marka_seri', etiket: 'Marka / seri no' },
                     { alan: 'kalibrasyon_tarihi', etiket: 'Kalibrasyon tarihi', tip: 'tarih' }, { alan: 'gecerlilik_tarihi', etiket: 'Kalibrasyon geçerliliği', tip: 'tarih' }]} />
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-600" data-testid="olcum-kaynak">
+                  {firmaAletleri?.firma ? (
+                    <>
+                      <span>Kaynak: <b>{firmaAletleri.firma}</b> ölçü aletleri ({firmaAletleri.aletler.length})</span>
+                      {firmaAletleri.aletler.some((a) => a.suresi_dolmus) && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">
+                          {firmaAletleri.aletler.filter((a) => a.suresi_dolmus).length} aletin kalibrasyonu dolmuş, eklenmedi
+                        </span>
+                      )}
+                      {gecerliAletler(firmaAletleri).length > 0 && (
+                        <Button type="button" variant="ghost" size="sm" className="h-8 text-blue-700" onClick={firmaAletleriniDoldur} data-testid="olcum-firmadan-doldur">
+                          Firmanın ölçü aletlerinden yeniden doldur
+                        </Button>
+                      )}
+                    </>
+                  ) : formData.proje_id && firmaAletleri ? (
+                    <span>Bu projenin firması için kayıtlı ölçü aleti yok (Yönetim › Periyodik Kontrol Firmaları).</span>
+                  ) : null}
+                </div>
               </Bolum>
 
               <Bolum no="5." baslik="Muayene Kriterleri ve Testler">

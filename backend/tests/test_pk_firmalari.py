@@ -185,3 +185,33 @@ def test_kayit_yalniz_pk_firmasi(env):
             _db.user_consents.delete_many({"user_id": u["id"]})
             _db.users.delete_one({"id": u["id"]})
         _db.notifications.delete_many({"message": {"$regex": f"pkfkayit.*{RUN}"}})
+
+
+def test_projenin_olcu_aletleri(env):
+    """Ekipman formu: projenin firmasıyla eşleşen PK firmasının ölçü aletleri; başka firmanın projesi 404."""
+    admin, uye, anon = env["admin"], env["uye"], requests.Session()
+    firma = f"TEST_PKF_{RUN}"
+    _db.pk_firmalari.insert_one({"id": f"oa-{RUN}", "unvan": f"Ölçü Firması Ltd. {RUN}", "kisa_ad": firma.lower(), "aktif": True,
+                                 "olcu_aletleri": [
+                                     {"id": "a1", "alet_adi": "Yük hücresi", "marka_model": "X", "seri_no": "S1",
+                                      "kalibrasyon_tarihi": "2026-01-01", "gecerlilik_tarihi": "2099-01-01"},
+                                     {"id": "a2", "alet_adi": "Eski metre", "kalibrasyon_tarihi": "2020-01-01",
+                                      "gecerlilik_tarihi": "2021-01-01"}]})
+    p1, p2 = f"oa-p1-{RUN}", f"oa-p2-{RUN}"
+    _db.projeler.insert_many([{"id": p1, "proje_adi": f"OA1 {RUN}", "firma_adi": firma, "created_at": _now()},
+                              {"id": p2, "proje_adi": f"OA2 {RUN}", "firma_adi": f"BASKA_{RUN}", "created_at": _now()}])
+    try:
+        U = f"{P}/olcu-aletleri"
+        assert anon.get(U, params={"proje_id": p1}).status_code == 401
+        d = _ok(uye.get(U, params={"proje_id": p1}), "üye kendi projesi")
+        assert d["firma"] == f"Ölçü Firması Ltd. {RUN}" and len(d["aletler"]) == 2
+        a1, a2 = d["aletler"]
+        assert a1 == {"alet": "Yük hücresi", "marka_seri": "X / S1", "kalibrasyon_tarihi": "2026-01-01",
+                      "gecerlilik_tarihi": "2099-01-01", "suresi_dolmus": False}
+        assert a2["suresi_dolmus"] is True and a2["marka_seri"] is None
+        assert uye.get(U, params={"proje_id": p2}).status_code == 404          # başka firmanın projesi
+        assert _ok(admin.get(U, params={"proje_id": p1}), "admin")["aletler"]
+        assert _ok(admin.get(U, params={"proje_id": p2}), "eşleşmeyen")["aletler"] == []
+    finally:
+        _db.pk_firmalari.delete_one({"id": f"oa-{RUN}"})
+        _db.projeler.delete_many({"id": {"$in": [p1, p2]}})
